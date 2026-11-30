@@ -3,6 +3,8 @@
 // la divisione delle prenotazioni in sezioni e la schermata "Le mie prenotazioni".
 package it.unical.geosentinel_mobile.refuge
 
+import geosentinel_mobile.shared.generated.resources.booking_cancel_refund_pending
+import geosentinel_mobile.shared.generated.resources.booking_payment_unavailable
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.booking_arrival_past
 import geosentinel_mobile.shared.generated.resources.booking_no_profile
@@ -80,12 +82,20 @@ class BookingTest {
      * arrivata al server.
      */
     private val posts = mutableListOf<Triple<String?, String, Boolean>>()
+    /** Stato e URL con cui il server risponde a una nuova prenotazione. */
+    private var newBooking = { bookingJson("b-new") }
+    /** Risposte di POST /bookings/{id}/payment/sync, in ordine; l'ultima si ripete. */
+    private val syncReplies = ArrayDeque<String>()
+    /** Quante volte è arrivato il sync. */
+    private var syncs = 0
+    /** Se impostato, stato d'errore del sync e dell'annullamento. */
+    private var paymentDown = false
     /** Id delle prenotazioni cancellate con DELETE. */
     private val cancelled = mutableListOf<String>()
 
     /** JSON di una prenotazione con id, stato e data di arrivo indicati. */
     private fun bookingJson(id: String, status: String = "CONFIRMED", checkIn: String = "2026-10-10") =
-        """{"id":"$id","refugeId":"r1","userId":"u1","checkIn":"$checkIn","checkOut":"2026-10-12","guests":2,"status":"$status"}"""
+        """{"id":"$id","refugeId":"r1","userId":"u1","checkIn":"$checkIn","checkOut":"2026-10-12","guests":2,"status":"$status","paidOnline":false}"""
 
     /**
      * Installa le rotte finte di prenotazioni e rifugio, fa l'accesso e restituisce il repository delle prenotazioni
@@ -102,7 +112,7 @@ class BookingTest {
                     posts += Triple(key, (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString(), key in outbox.rows.value)
                     if (offline) throw IOException("rete assente")
                     when (val status = bookingReply) {
-                        null -> respond(bookingJson("b-new"), HttpStatusCode.Created, json)
+                        null -> respond(newBooking(), HttpStatusCode.Created, json)
                         else -> respond(
                             """{"type":"https://geosentinel.dev/problems/$bookingSlug","title":"x","status":${status.value}}""",
                             status,
@@ -116,12 +126,21 @@ class BookingTest {
                         HttpStatusCode.OK,
                         json,
                     )
+                paymentDown && (path.endsWith("/payment/sync") || request.method == HttpMethod.Delete) -> respond(
+                    """{"type":"https://geosentinel.dev/problems/payment-unavailable","title":"x","status":503}""",
+                    HttpStatusCode.ServiceUnavailable,
+                    headersOf(HttpHeaders.ContentType, "application/problem+json"),
+                )
+                request.method == HttpMethod.Post && path.endsWith("/payment/sync") -> {
+                    syncs++
+                    respond(if (syncReplies.size > 1) syncReplies.removeFirst() else syncReplies.first(), HttpStatusCode.OK, json)
+                }
                 request.method == HttpMethod.Delete && path.startsWith("/api/v1/bookings/") -> {
                     cancelled += path.substringAfterLast('/')
                     respond("", HttpStatusCode.NoContent)
                 }
                 request.method == HttpMethod.Get && path == "/api/v1/refuges/r1" ->
-                    respond("""{"id":"r1","name":"Rifugio Monte Botte Donato","location":{"lat":39.278,"lon":16.452},"capacity":4,"managerId":"m1","amenities":[]}""", HttpStatusCode.OK, json)
+                    respond("""{"id":"r1","name":"Rifugio Monte Botte Donato","location":{"lat":39.278,"lon":16.452},"capacity":4,"managerId":"m1","amenities":[],"onlinePayment":false}""", HttpStatusCode.OK, json)
                 else -> null
             }
         }
@@ -573,7 +592,7 @@ class BookingTest {
     fun `prenotazioni divise in prossimo soggiorno in arrivo e passate`() {
         // Crea una prenotazione con le date e lo stato indicati.
         fun booking(id: String, checkIn: LocalDate, checkOut: LocalDate, status: BookingResponse.Status = BookingResponse.Status.CONFIRMED) =
-            BookingResponse(checkIn = checkIn, checkOut = checkOut, guests = 1, id = id, refugeId = "r1", status = status, userId = "u1")
+            BookingResponse(checkIn = checkIn, checkOut = checkOut, guests = 1, id = id, paidOnline = false, refugeId = "r1", status = status, userId = "u1")
         val list = listOf(
             booking("far", day(20), day(22)),
             booking("near", day(3), day(4)),
@@ -627,5 +646,149 @@ class BookingTest {
 
         assertEquals(listOf("b1"), cancelled)
         assertEquals(BookingResponse.Status.CANCELLED, viewModel.state.value.items.first().status)
+    }
+
+
+    // Pagamento online.
+
+    /** JSON di una prenotazione da pagare, con la pagina [url] (null se non è ancora stata creata). */
+    private fun awaitingJson(id: String = "b-new", url: String? = "https://checkout.stripe.com/c/pay/cs_1") =
+        bookingJson(id, status = "PENDING_PAYMENT").dropLast(1) +
+            (url?.let { ""","checkoutUrl":"$it"""" } ?: "") + ""","paymentExpiresAt":"2026-10-05T12:35:00Z"}"""
+
+    /** JSON di una prenotazione pagata e confermata. */
+    private fun paidJson(id: String = "b-new") = bookingJson(id).replace(""""paidOnline":false""", """"paidOnline":true""")
+
+    /** La pagina si apre una volta sola; al ritorno si fa il sync finché è confermata. */
+    @Test
+    fun `da pagare apre la pagina una volta e il sync la conferma`() = runTest {
+        newBooking = { awaitingJson() }
+        syncReplies += listOf(awaitingJson(), awaitingJson(), paidJson())
+        val viewModel = form(client().first)
+
+        viewModel.submit()
+        advanceUntilIdle()
+        assertEquals(BookingDone.AWAITING_PAYMENT, viewModel.state.value.done)
+        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
+        assertTrue(outbox.rows.value.isEmpty(), "la prenotazione esiste: l'azione è chiusa")
+        viewModel.onCheckoutOpened()
+        assertNull(viewModel.state.value.checkoutToOpen)
+
+        viewModel.onPaymentReturn()
+        advanceUntilIdle()
+        assertEquals(BookingDone.BOOKED, viewModel.state.value.done)
+        assertTrue(viewModel.state.value.paidOnline)
+        assertEquals(3, syncs)
+        assertNull(viewModel.state.value.checkoutToOpen, "il ritorno non riapre la pagina")
+    }
+
+    /** Se non si paga il controllo si ferma dopo circa due minuti e resta "Paga ora", che riapre la stessa pagina. */
+    @Test
+    fun `senza pagamento il controllo si ferma e si puo riprovare`() = runTest {
+        newBooking = { awaitingJson() }
+        syncReplies += awaitingJson()
+        val viewModel = form(client().first)
+        viewModel.submit()
+        advanceUntilIdle()
+        viewModel.onCheckoutOpened()
+
+        val start = testScheduler.currentTime
+        viewModel.onPaymentReturn()
+        advanceUntilIdle()
+        assertEquals(8, syncs)
+        assertTrue(testScheduler.currentTime - start <= 130_000)
+        assertEquals(BookingDone.AWAITING_PAYMENT, viewModel.state.value.done)
+        assertFalse(viewModel.state.value.checkingPayment)
+
+        viewModel.payNow()
+        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
+    }
+
+    /** Alla scadenza il server annulla e il foglio lo dice. */
+    @Test
+    fun `pagamento scaduto`() = runTest {
+        newBooking = { awaitingJson() }
+        syncReplies += bookingJson("b-new", status = "CANCELLED")
+        val viewModel = form(client().first)
+        viewModel.submit()
+        advanceUntilIdle()
+        viewModel.onPaymentReturn()
+        advanceUntilIdle()
+        assertEquals(BookingDone.PAYMENT_EXPIRED, viewModel.state.value.done)
+    }
+
+    /** Un 503 sulla prenotazione lascia la chiave in coda: il nuovo tentativo riceve la stessa prenotazione. */
+    @Test
+    fun `pagamento non disponibile resta in coda con la stessa chiave`() = runTest {
+        val (bookings) = client()
+        bookingReply = HttpStatusCode.ServiceUnavailable
+        bookingSlug = "payment-unavailable"
+        assertEquals(BookingOutcome.Queued, bookings.book("u1", payload))
+        assertEquals(setOf("k1"), outbox.rows.value.keys)
+
+        bookingReply = null
+        newBooking = { awaitingJson() }
+        assertIs<BookingOutcome.Booked>(bookings.resendPending("u1").single())
+        assertEquals(setOf("k1"), posts.map { it.first }.toSet())
+        assertTrue(outbox.rows.value.isEmpty())
+    }
+
+    /** Un nuovo tentativo arrivato dopo la scadenza non è una prenotazione riuscita. */
+    @Test
+    fun `nuovo tentativo dopo la scadenza e rifiutato`() = runTest {
+        val (bookings) = client()
+        offline = true
+        bookings.book("u1", payload)
+        offline = false
+        newBooking = { bookingJson("b-new", status = "CANCELLED") }
+        assertIs<BookingOutcome.Rejected>(bookings.resendPending("u1").single())
+        assertEquals(ApiError.Conflict("payment-expired", null), bookings.observeRejected("u1").first().single().error)
+    }
+
+    /** Se la pagina non era stata creata, "Paga ora" la chiede al server e la apre; un 503 mostra il messaggio. */
+    @Test
+    fun `paga ora crea la pagina mancante`() = runTest {
+        newBooking = { awaitingJson(url = null) }
+        syncReplies += awaitingJson()
+        val viewModel = form(client().first)
+        viewModel.submit()
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.checkoutToOpen)
+
+        paymentDown = true
+        viewModel.payNow()
+        advanceUntilIdle()
+        assertEquals(UiMessage(Res.string.booking_payment_unavailable), viewModel.state.value.error)
+        paymentDown = false
+        viewModel.payNow()
+        advanceUntilIdle()
+        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
+        assertNull(viewModel.state.value.error)
+    }
+
+    /** Le prenotazioni da pagare stanno in un gruppo a parte e si possono annullare. */
+    @Test
+    fun `da pagare in un gruppo a parte`() = runTest {
+        val json = Json { ignoreUnknownKeys = true }
+        val awaiting = json.decodeFromString(BookingResponse.serializer(), awaitingJson())
+        val sections = listOf(awaiting).sections(today)
+        assertEquals(listOf("b-new"), sections.awaiting.map { it.id })
+        assertNull(sections.next)
+        assertTrue(sections.past.isEmpty())
+        val (bookings, refuges) = client()
+        assertTrue(MyBookingsViewModel(bookings, refuges, ownerId = { "u1" }, today = { today }).canCancel(awaiting))
+    }
+
+    /** Se il rimborso non è confermato (503) la prenotazione resta com'era e il messaggio lo spiega. */
+    @Test
+    fun `rimborso non ancora confermato`() = runTest {
+        val (bookings, refuges) = client()
+        val viewModel = MyBookingsViewModel(bookings, refuges, ownerId = { "u1" }, today = { today })
+        advanceUntilIdle()
+        paymentDown = true
+        viewModel.cancel("b1")
+        advanceUntilIdle()
+        assertEquals(UiMessage(Res.string.booking_cancel_refund_pending), viewModel.state.value.cancelError)
+        assertEquals(BookingResponse.Status.CONFIRMED, viewModel.state.value.items.first().status)
     }
 }

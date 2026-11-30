@@ -2,6 +2,8 @@
 // sentieri che partono nei dintorni. Ogni parte si carica e fallisce in modo indipendente.
 package it.unical.geosentinel_mobile.refuge.ui
 
+import it.unical.geosentinel_mobile.core.network.ApiError
+import geosentinel_mobile.shared.generated.resources.booking_payment_unavailable
 import androidx.lifecycle.ViewModel
 import it.unical.geosentinel_mobile.core.network.safely
 import androidx.lifecycle.viewModelScope
@@ -127,4 +129,8 @@ private const val MAX_TRAILS_NEAR_REFUGE = 5
 private fun <T> Result<T>.toSection(): Section<T> = fold({ Section.Loaded(it) }, { Section.Failed(it.toUiMessage()) })
 
 /** Messaggio per l'utente da un errore: quello del server o quello generico. Usata anche dagli altri ViewModel dei rifugi. */
+/** Come [toUiMessage], ma un 503 durante un pagamento dice che il pagamento non è disponibile. */
+internal fun Throwable.toPaymentMessage(): UiMessage =
+    if (((this as? ApiException)?.error as? ApiError.Server)?.status == 503) UiMessage(Res.string.booking_payment_unavailable) else toUiMessage()
+
 internal fun Throwable.toUiMessage(): UiMessage = (this as? ApiException)?.error?.uiMessage() ?: UiMessage(Res.string.error_generic)

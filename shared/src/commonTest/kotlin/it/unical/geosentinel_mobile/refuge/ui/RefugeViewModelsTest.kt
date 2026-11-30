@@ -48,7 +48,7 @@ class RefugeViewModelsTest {
     /** Posti letto del rifugio restituiti dal server finto, modificabile per simulare un aggiornamento. */
     private var capacity = 4
     /** JSON del rifugio di prova, calcolato a ogni lettura con la capienza corrente. */
-    private val refugeJson get() = """{"id":"r1","name":"Rifugio Monte Botte Donato","location":{"lat":39.278,"lon":16.452},"capacity":$capacity,"managerId":"m1","amenities":[]}"""
+    private val refugeJson get() = """{"id":"r1","name":"Rifugio Monte Botte Donato","location":{"lat":39.278,"lon":16.452},"capacity":$capacity,"managerId":"m1","amenities":[],"onlinePayment":false}"""
     /** Se vero, le foto arrivano fuori contratto, con un campo obbligatorio mancante. */
     private var mediaBroken = false
     /** Data usata come "oggi" dal ViewModel del dettaglio. */

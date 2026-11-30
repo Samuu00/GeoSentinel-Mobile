@@ -7,6 +7,8 @@ gestori del parco e soccorritori. **Kotlin Multiplatform** (Android + iOS), unic
 
 **28/11: M12 fatta** (prezzo dei rifugi su M10 del backend, scritta da Claude su richiesta: `core/ui/Money.kt` con `formatEuro`/`parseEuroToCents`, `staff/ui/RefugePriceScreen`, totale nel foglio "Prenota", nella conferma e nelle prenotazioni; 397 test host, provata sull'emulatore).
 
+**30/11: M13 fatta** (pagamento con carta su M11 del backend, scritta da Claude su richiesta: `rememberCheckoutLauncher`, `PaymentReturnActivity`, gruppo "Da pagare", rimborso; 405 test host, provata sull'emulatore con Stripe; iOS da compilare in CI e provare).
+
 **Stato (23/11/2026, in ordine di data; progetto di tesi triennale, gira solo in locale):** M0 e M1 fatte (checkpoint aperti: Accessibility Scanner, simulatore iPhone; job `ios` verde dal 12/10).
 M2 fatta: `SecureTokenStore` (Keystore + DataStore cifrato, Keychain), `SessionManager` con login, registrazione,
 logout, refresh unico, nome, cambio password e cancellazione dell'account. M3.1 fatta: mappa (Stradale chiara/scura e

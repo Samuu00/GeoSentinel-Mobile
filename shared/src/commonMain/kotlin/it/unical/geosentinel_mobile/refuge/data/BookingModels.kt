@@ -67,6 +67,9 @@ internal data class RejectionRecord(val booking: BookingPayload, val status: Int
     }
 }
 
+/** Vero se la prenotazione aspetta il pagamento online. */
+val BookingResponse.isAwaitingPayment: Boolean get() = status == BookingResponse.Status.PENDING_PAYMENT
+
 /** Esito di un tentativo di invio di una prenotazione, restituito da [BookingRepository]. */
 sealed interface BookingOutcome {
     /** Prenotazione creata: 201, oppure 200 se era un nuovo tentativo con la stessa chiave già accettato. */

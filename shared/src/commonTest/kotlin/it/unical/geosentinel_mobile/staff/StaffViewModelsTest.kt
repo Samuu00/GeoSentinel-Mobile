@@ -152,7 +152,7 @@ class StaffViewModelsTest {
                         } else {
                             refugeCapacity = capacity
                             respond(
-                                """{"id":"r1","name":"Rifugio","capacity":$refugeCapacity,"location":{"lat":39.3,"lon":16.5},"managerId":"m1","amenities":[]}""",
+                                """{"id":"r1","name":"Rifugio","capacity":$refugeCapacity,"location":{"lat":39.3,"lon":16.5},"managerId":"m1","amenities":[],"onlinePayment":false}""",
                                 HttpStatusCode.OK,
                                 ok,
                             )
@@ -163,7 +163,7 @@ class StaffViewModelsTest {
                         lastPriceBody = sent
                         val price = Regex("\"pricePerNightCents\"\\s*:\\s*(\\d+)").find(sent)?.groupValues?.get(1) ?: "null"
                         respond(
-                            """{"id":"r1","name":"Rifugio","capacity":24,"location":{"lat":39.3,"lon":16.5},"managerId":"m1","amenities":[],"pricePerNightCents":$price}""",
+                            """{"id":"r1","name":"Rifugio","capacity":24,"location":{"lat":39.3,"lon":16.5},"managerId":"m1","amenities":[],"onlinePayment":false,"pricePerNightCents":$price}""",
                             HttpStatusCode.OK,
                             ok,
                         )

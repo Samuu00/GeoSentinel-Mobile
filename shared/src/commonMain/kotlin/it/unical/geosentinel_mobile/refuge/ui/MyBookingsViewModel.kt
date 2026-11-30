@@ -2,6 +2,11 @@
 // rifiutate lette dall'outbox, nomi dei rifugi e annullamento.
 package it.unical.geosentinel_mobile.refuge.ui
 
+import geosentinel_mobile.shared.generated.resources.Res
+import geosentinel_mobile.shared.generated.resources.booking_cancel_refund_pending
+import it.unical.geosentinel_mobile.core.network.ApiError
+import it.unical.geosentinel_mobile.core.network.ApiException
+import it.unical.geosentinel_mobile.refuge.data.isAwaitingPayment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.unical.geosentinel_mobile.api.model.BookingResponse
@@ -41,6 +46,10 @@ data class MyBookingsUiState(
     val cancelling: String? = null,
     /** Errore dell'ultimo annullamento. */
     val cancelError: UiMessage? = null,
+    /** Pagina di pagamento da aprire adesso, una volta sola. */
+    val checkoutToOpen: String? = null,
+    /** Prenotazione di cui si sta preparando o controllando il pagamento. */
+    val checkingPayment: String? = null,
 ) {
     /** Nomi dei rifugi già noti, per id. */
     val refugeNames: Map<String, String> get() = refuges.mapValues { it.value.name }
@@ -50,10 +59,11 @@ data class MyBookingsUiState(
 }
 
 /**
- * Prenotazioni divise in gruppi per la schermata: [next] è il prossimo soggiorno (in corso o il primo in arrivo),
+ * Prenotazioni divise in gruppi per la schermata: [awaiting] quelle da pagare, [next] è il prossimo soggiorno (in corso o il primo in arrivo),
  * [upcoming] gli altri in arrivo dal più vicino, [past] le passate e le annullate dalla più recente.
  */
 data class BookingSections(
+    val awaiting: List<BookingResponse>,
     val next: BookingResponse?,
     val upcoming: List<BookingResponse>,
     val past: List<BookingResponse>,
@@ -65,9 +75,10 @@ data class BookingSections(
  */
 internal fun List<BookingResponse>.sections(today: LocalDate): BookingSections {
     val active = filter { it.status == BookingResponse.Status.CONFIRMED && it.checkOut > today }.sortedBy { it.checkIn }
-    val ids = active.map { it.id }.toSet()
+    val awaiting = filter { it.isAwaitingPayment }.sortedBy { it.paymentExpiresAt }
+    val ids = (active + awaiting).map { it.id }.toSet()
     val past = filterNot { it.id in ids }.sortedByDescending { it.checkIn }
-    return BookingSections(active.firstOrNull(), active.drop(1), past)
+    return BookingSections(awaiting, active.firstOrNull(), active.drop(1), past)
 }
 
 /**
@@ -95,6 +106,9 @@ class MyBookingsViewModel(
     // Prossima pagina da chiedere, job del caricamento in corso e rifugi di cui si è già chiesto il nome.
     private var nextPage = 0
     private var loadJob: Job? = null
+    // Prenotazione di cui si è aperta la pagina di pagamento, e il controllo in corso.
+    private var payingId: String? = null
+    private var paymentJob: Job? = null
     private val namesRequested = mutableSetOf<String>()
 
     // Osserva le prenotazioni in coda e rifiutate dell'utente, rimanda quelle in coda e carica la prima pagina.
@@ -175,9 +189,60 @@ class MyBookingsViewModel(
     /** Giorno corrente del telefono, usato dalla UI per testi come "Tra 3 giorni". */
     fun today(): LocalDate = today.invoke()
 
-    /** Vero se la prenotazione si può annullare: confermata e fino al giorno d'arrivo compreso. È la regola del server, che decide comunque. */
+    /** Vero se la prenotazione si può annullare: da pagare, oppure confermata e fino al giorno d'arrivo compreso. È la regola del server, che decide comunque. */
     fun canCancel(booking: BookingResponse): Boolean =
-        booking.status == BookingResponse.Status.CONFIRMED && booking.checkIn >= today()
+        booking.isAwaitingPayment || booking.status == BookingResponse.Status.CONFIRMED && booking.checkIn >= today()
+
+    /** La UI ha aperto la pagina di pagamento. */
+    fun onCheckoutOpened() = _state.update { it.copy(checkoutToOpen = null) }
+
+    /** "Paga ora": apre la pagina di pagamento, chiedendola al server se non era stata creata. */
+    fun payNow(booking: BookingResponse) {
+        payingId = booking.id
+        val url = booking.checkoutUrl
+        if (url != null) {
+            _state.update { it.copy(checkoutToOpen = url, cancelError = null) }
+        } else {
+            checkPayment(booking.id, openCheckout = true) { bookings.syncPayment(booking.id) }
+        }
+    }
+
+    /** Ritorno dalla pagina di pagamento: si chiede lo stato al server finché è definitivo. */
+    fun onPaymentReturn() {
+        val id = payingId ?: return
+        checkPayment(id, openCheckout = false) { bookings.awaitPayment(id) }
+    }
+
+    private fun checkPayment(id: String, openCheckout: Boolean, request: suspend () -> Result<BookingResponse>) {
+        paymentJob?.cancel()
+        _state.update { it.copy(checkingPayment = id, cancelError = null) }
+        paymentJob = viewModelScope.launch {
+            val result = request()
+            _state.update { state ->
+                result.fold(
+                    onSuccess = { updated ->
+                        state.copy(
+                            items = state.items.map { if (it.id == id) updated else it },
+                            checkingPayment = null,
+                            checkoutToOpen = updated.checkoutUrl.takeIf { openCheckout },
+                        )
+                    },
+                    onFailure = { state.copy(checkingPayment = null, cancelError = it.toPaymentMessage()) },
+                )
+            }
+        }
+    }
+
+    /** Aggiorna dal server le prenotazioni da pagare della lista, per esempio dopo un riavvio durante il pagamento. */
+    private fun syncAwaiting(items: List<BookingResponse>) {
+        items.filter { it.isAwaitingPayment }.forEach { booking ->
+            viewModelScope.launch {
+                bookings.syncPayment(booking.id).onSuccess { updated ->
+                    _state.update { state -> state.copy(items = state.items.map { if (it.id == updated.id) updated else it }) }
+                }
+            }
+        }
+    }
 
     /** Annulla la prenotazione [bookingId]; se riesce, la segna come annullata nella lista senza ricaricarla. */
     fun cancel(bookingId: String) {
@@ -191,7 +256,14 @@ class MyBookingsViewModel(
                         val items = state.items.map { if (it.id == bookingId) it.copy(status = BookingResponse.Status.CANCELLED) else it }
                         state.copy(items = items, cancelling = null)
                     },
-                    onFailure = { state.copy(cancelling = null, cancelError = it.toUiMessage()) },
+                    onFailure = { error ->
+                        val message = if (((error as? ApiException)?.error as? ApiError.Server)?.status == 503) {
+                            UiMessage(Res.string.booking_cancel_refund_pending)
+                        } else {
+                            error.toUiMessage()
+                        }
+                        state.copy(cancelling = null, cancelError = message)
+                    },
                 )
             }
         }
@@ -220,7 +292,10 @@ class MyBookingsViewModel(
                 onFailure = { state.copy(loading = false, loadingMore = false, refreshing = false, error = it.toUiMessage()) },
             )
         }
-        result.onSuccess { paged -> loadNames(paged.content.map { it.refugeId }) }
+        result.onSuccess { paged ->
+            loadNames(paged.content.map { it.refugeId })
+            syncAwaiting(paged.content)
+        }
         // Il server ordina dalla prenotazione più lontana nel futuro: per trovare il prossimo soggiorno si caricano
         // altre pagine finché non si arriva a una prenotazione passata (di solito bastano una o due pagine).
         val current = _state.value

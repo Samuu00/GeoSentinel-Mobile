@@ -2,6 +2,18 @@
 // soggiorno, prenotazioni in arrivo e passate, avvisi dei rifiuti e foglio delle azioni su una prenotazione).
 package it.unical.geosentinel_mobile.refuge.ui
 
+import geosentinel_mobile.shared.generated.resources.booking_cancel_body_refund
+import geosentinel_mobile.shared.generated.resources.my_bookings_awaiting_title
+import geosentinel_mobile.shared.generated.resources.booking_pay_now
+import geosentinel_mobile.shared.generated.resources.booking_status_awaiting
+import geosentinel_mobile.shared.generated.resources.booking_status_refunded
+import geosentinel_mobile.shared.generated.resources.booking_payment_checking
+import geosentinel_mobile.shared.generated.resources.booking_awaiting_until
+import it.unical.geosentinel_mobile.core.ui.rememberCheckoutLauncher
+import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
+import it.unical.geosentinel_mobile.refuge.data.isAwaitingPayment
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import geosentinel_mobile.shared.generated.resources.refuge_per_night_short
 import it.unical.geosentinel_mobile.core.ui.formatEuro
 import androidx.compose.foundation.background
@@ -185,6 +197,15 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
     // ViewModel vive quanto la scheda e altrimenti non saprebbe della prenotazione nuova.
     LaunchedEffect(segment) { if (segment == REFUGES_BOOKINGS) bookingsViewModel.reload() }
 
+    // "Paga ora" di una prenotazione in attesa: si apre la pagina e al ritorno si chiede lo stato al server.
+    val openCheckout = rememberCheckoutLauncher(onReturn = bookingsViewModel::onPaymentReturn)
+    LaunchedEffect(bookings.checkoutToOpen) {
+        bookings.checkoutToOpen?.let { url ->
+            bookingsViewModel.onCheckoutOpened()
+            openCheckout(url)
+        }
+    }
+
     // Id della prenotazione di cui è aperto il foglio delle azioni e di quella in attesa di conferma dell'annullamento.
     var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -225,6 +246,10 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
             booking = opened,
             refuge = bookings.refuges[opened.refugeId],
             canCancel = bookingsViewModel.canCancel(opened),
+            onPay = {
+                actionsFor = null
+                bookingsViewModel.payNow(opened)
+            },
             onOpenRefuge = {
                 actionsFor = null
                 onOpenRefuge(opened.refugeId)
@@ -238,10 +263,11 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
         )
     }
     confirming?.let { id ->
+        val refunds = bookings.items.any { it.id == id && it.paidOnline }
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text(stringResource(Res.string.booking_cancel_title)) },
-            text = { Text(stringResource(Res.string.booking_cancel_body)) },
+            text = { Text(stringResource(if (refunds) Res.string.booking_cancel_body_refund else Res.string.booking_cancel_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = null
@@ -430,6 +456,21 @@ private fun LazyListScope.bookingItems(
         else -> {
             val sections = viewModel.sections(state.items)
             val today = viewModel.today()
+            // Da pagare: in cima, perché il posto si perde alla scadenza.
+            if (sections.awaiting.isNotEmpty()) {
+                item(key = "awaiting-title") { SectionHeader(stringResource(Res.string.my_bookings_awaiting_title)) }
+                sections.awaiting.forEach { booking ->
+                    item(key = "awaiting-" + booking.id) {
+                        AwaitingPayment(
+                            booking,
+                            state.refugeNames[booking.refugeId],
+                            checking = state.checkingPayment == booking.id,
+                            onPay = { viewModel.payNow(booking) },
+                            onClick = { onOpen(booking.id) },
+                        )
+                    }
+                }
+            }
             sections.next?.let { next ->
                 item(key = "next-title") { SectionHeader(stringResource(Res.string.my_bookings_next_title)) }
                 item(key = "next-" + next.id) { NextStay(next, state.refuges[next.refugeId], today) { onOpen(next.id) } }
@@ -495,7 +536,7 @@ private fun LazyListScope.bookingRows(
                         checkOut = row.booking.checkOut,
                         guests = row.booking.guests,
                         totalCents = row.booking.totalPriceCents,
-                        status = row.booking.status.label(),
+                        status = row.booking.statusLabel(),
                         muted = muted,
                         onClick = { onOpen(row.booking.id) },
                     )
@@ -608,6 +649,29 @@ private fun NextStay(booking: BookingResponse, refuge: RefugeResponse?, today: L
     }
 }
 
+/** Prenotazione da pagare: il biglietto con la scadenza del pagamento e "Paga ora". */
+@Composable
+private fun AwaitingPayment(booking: BookingResponse, refugeName: String?, checking: Boolean, onPay: () -> Unit, onClick: () -> Unit) {
+    val expiry = booking.paymentExpiresAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.time
+        ?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
+    Box(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
+        StayTicket(
+            refugeName = refugeName ?: stringResource(Res.string.my_bookings_refuge_unknown),
+            checkIn = booking.checkIn,
+            checkOut = booking.checkOut,
+            guests = booking.guests,
+            note = when {
+                checking -> stringResource(Res.string.booking_payment_checking)
+                expiry != null -> stringResource(Res.string.booking_awaiting_until, expiry)
+                else -> stringResource(Res.string.booking_status_awaiting)
+            },
+            totalCents = booking.totalPriceCents,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+            actions = { PrimaryPillButton(stringResource(Res.string.booking_pay_now), onClick = onPay) },
+        )
+    }
+}
+
 /**
  * Avviso di una prenotazione in coda rifiutata dal server, o scaduta: riquadro nel colore degli errori con il motivo
  * e il pulsante "Ho capito", che lo chiude.
@@ -653,6 +717,7 @@ private fun BookingActionsSheet(
     booking: BookingResponse,
     refuge: RefugeResponse?,
     canCancel: Boolean,
+    onPay: () -> Unit,
     onOpenRefuge: () -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
@@ -673,10 +738,14 @@ private fun BookingActionsSheet(
                     checkIn = booking.checkIn,
                     checkOut = booking.checkOut,
                     guests = booking.guests,
-                    note = booking.status.label(),
+                    note = booking.statusLabel(),
                     totalCents = booking.totalPriceCents,
                 )
                 Spacer(Modifier.height(16.dp))
+                if (booking.isAwaitingPayment) {
+                    PrimaryPillButton(stringResource(Res.string.booking_pay_now), onClick = { close(onPay) })
+                    Spacer(Modifier.height(16.dp))
+                }
                 GroupCard {
                     GroupRow(stringResource(Res.string.refuge_open), icon = AppIcons.House, onClick = { close(onOpenRefuge) })
                     if (refuge != null) {
@@ -712,9 +781,11 @@ private fun BookingActionsSheet(
 
 /** Stato da scrivere accanto a una prenotazione: null per quelle confermate, che sono il caso normale. */
 @Composable
-private fun BookingResponse.Status.label(): String? = when (this) {
+private fun BookingResponse.statusLabel(): String? = when (status) {
     BookingResponse.Status.CONFIRMED -> null
-    BookingResponse.Status.CANCELLED -> stringResource(Res.string.booking_status_cancelled)
+    BookingResponse.Status.PENDING_PAYMENT -> stringResource(Res.string.booking_status_awaiting)
+    BookingResponse.Status.CANCELLED ->
+        stringResource(if (paidOnline) Res.string.booking_status_refunded else Res.string.booking_status_cancelled)
     BookingResponse.Status.unknown_default_open_api -> stringResource(Res.string.booking_status_unknown)
 }
 

@@ -3,6 +3,18 @@
 // riusati in "Le mie prenotazioni", e alcune funzioni per scrivere le date in italiano.
 package it.unical.geosentinel_mobile.refuge.ui
 
+import geosentinel_mobile.shared.generated.resources.booking_pay_online
+import geosentinel_mobile.shared.generated.resources.booking_confirm_and_pay
+import geosentinel_mobile.shared.generated.resources.booking_payment_title
+import geosentinel_mobile.shared.generated.resources.booking_payment_body
+import geosentinel_mobile.shared.generated.resources.booking_payment_body_no_time
+import geosentinel_mobile.shared.generated.resources.booking_payment_checking
+import geosentinel_mobile.shared.generated.resources.booking_pay_now
+import geosentinel_mobile.shared.generated.resources.booking_payment_expired_title
+import geosentinel_mobile.shared.generated.resources.booking_payment_expired_body
+import geosentinel_mobile.shared.generated.resources.booking_paid_body
+import it.unical.geosentinel_mobile.core.ui.rememberCheckoutLauncher
+import kotlinx.datetime.toLocalDateTime
 import geosentinel_mobile.shared.generated.resources.booking_pay_at_refuge
 import geosentinel_mobile.shared.generated.resources.booking_price_breakdown
 import geosentinel_mobile.shared.generated.resources.booking_total
@@ -164,6 +176,7 @@ private const val LargeTextScale = 1.3f
 internal fun BookingSheet(
     refugeName: String,
     pricePerNightCents: Int?,
+    onlinePayment: Boolean,
     viewModel: BookRefugeViewModel,
     onDismiss: () -> Unit,
     onBooked: () -> Unit,
@@ -177,6 +190,15 @@ internal fun BookingSheet(
     )
     val scope = rememberCoroutineScope()
     val close: (then: () -> Unit) -> Unit = { then -> scope.launch { sheetState.hide() }.invokeOnCompletion { then() } }
+
+    // La pagina di pagamento si apre da sola una volta; poi si riapre solo con "Paga ora".
+    val openCheckout = rememberCheckoutLauncher(onReturn = viewModel::onPaymentReturn)
+    LaunchedEffect(state.checkoutToOpen) {
+        state.checkoutToOpen?.let { url ->
+            viewModel.onCheckoutOpened()
+            openCheckout(url)
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -195,12 +217,13 @@ internal fun BookingSheet(
             ) {
                 Column(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
                     if (done == null) {
-                        BookingForm(refugeName = refugeName, pricePerNightCents = pricePerNightCents, state = state, viewModel = viewModel, onCancel = { close(onDismiss) })
+                        BookingForm(refugeName = refugeName, pricePerNightCents = pricePerNightCents, onlinePayment = onlinePayment, state = state, viewModel = viewModel, onCancel = { close(onDismiss) })
                     } else {
                         BookingConfirmation(
                             refugeName = refugeName,
                             state = state,
-                            booked = done == BookingDone.BOOKED,
+                            done = done,
+                            onPay = viewModel::payNow,
                             onDone = { close(onBooked) },
                             onOpenBookings = { close(onOpenBookings) },
                         )
@@ -213,7 +236,7 @@ internal fun BookingSheet(
 
 /** Form della prenotazione: barra con "Annulla", calendario, persone, riepilogo, errore e pulsante di conferma. */
 @Composable
-private fun BookingForm(refugeName: String, pricePerNightCents: Int?, state: BookRefugeUiState, viewModel: BookRefugeViewModel, onCancel: () -> Unit) {
+private fun BookingForm(refugeName: String, pricePerNightCents: Int?, onlinePayment: Boolean, state: BookRefugeUiState, viewModel: BookRefugeViewModel, onCancel: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     // Barra del foglio come nei fogli di iOS: "Annulla" a sinistra e titolo al centro.
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -292,20 +315,20 @@ private fun BookingForm(refugeName: String, pricePerNightCents: Int?, state: Boo
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
     )
-    PriceSummary(pricePerNightCents, state.nights, state.guests)
+    PriceSummary(pricePerNightCents, onlinePayment, state.nights, state.guests)
     FormErrorBanner(state.error?.resolve())
     if (state.error != null) Spacer(Modifier.height(12.dp))
-    PrimaryPillButton(stringResource(Res.string.booking_confirm), onClick = viewModel::submit, loading = state.submitting)
+    PrimaryPillButton(stringResource(if (onlinePayment) Res.string.booking_confirm_and_pay else Res.string.booking_confirm), onClick = viewModel::submit, loading = state.submitting)
 }
 
 /**
- * Riepilogo del prezzo prima della conferma, in una card: a sinistra il calcolo (prezzo × notti × persone) e "Si paga
- * in rifugio", a destra il totale in grande. È indicativo e calcolato come il server: l'importo che fa fede arriva con
+ * Riepilogo del prezzo prima della conferma, in una card: a sinistra il calcolo (prezzo × notti × persone) e come si
+ * paga, a destra il totale in grande. È indicativo e calcolato come il server: l'importo che fa fede arriva con
  * la prenotazione. Senza prezzo la card dice di chiederlo al rifugio. Regione "live": lo screen reader rilegge il
  * totale quando cambiano date o persone.
  */
 @Composable
-private fun PriceSummary(pricePerNightCents: Int?, nights: Int, guests: Int) {
+private fun PriceSummary(pricePerNightCents: Int?, onlinePayment: Boolean, nights: Int, guests: Int) {
     val colors = MaterialTheme.colorScheme
     val total = stayTotalCents(pricePerNightCents, nights, guests)
     GroupCard(Modifier.padding(bottom = 16.dp)) {
@@ -334,7 +357,7 @@ private fun PriceSummary(pricePerNightCents: Int?, nights: Int, guests: Int) {
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Text(
-                    stringResource(Res.string.booking_pay_at_refuge),
+                    stringResource(if (onlinePayment) Res.string.booking_pay_online else Res.string.booking_pay_at_refuge),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -533,18 +556,37 @@ private fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onCh
 
 /**
  * Schermata di conferma nel foglio, con la spunta animata, una vibrazione di conferma e il biglietto del soggiorno.
- * [booked] distingue la prenotazione creata da quella rimasta in coda, che ha un testo diverso.
+ * [done] distingue la prenotazione creata da quella in coda, da pagare o scaduta: la spunta compare solo per le prime
+ * due. Quella da pagare ha "Paga ora" e si aggiorna da sola al ritorno dalla pagina di pagamento.
  */
 @Composable
-private fun BookingConfirmation(refugeName: String, state: BookRefugeUiState, booked: Boolean, onDone: () -> Unit, onOpenBookings: () -> Unit) {
+private fun BookingConfirmation(refugeName: String, state: BookRefugeUiState, done: BookingDone, onPay: () -> Unit, onDone: () -> Unit, onOpenBookings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(Unit) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    val success = done == BookingDone.BOOKED || done == BookingDone.QUEUED
+    if (success) LaunchedEffect(Unit) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    val expiry = state.paymentExpiresAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.time
+        ?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
+    val title = when (done) {
+        BookingDone.BOOKED -> Res.string.booking_done_title
+        BookingDone.QUEUED -> Res.string.booking_queued_title
+        BookingDone.AWAITING_PAYMENT -> Res.string.booking_payment_title
+        BookingDone.PAYMENT_EXPIRED -> Res.string.booking_payment_expired_title
+    }
+    val body = when (done) {
+        BookingDone.BOOKED -> stringResource(if (state.paidOnline) Res.string.booking_paid_body else Res.string.booking_done_body)
+        BookingDone.QUEUED -> stringResource(Res.string.booking_queued_body)
+        BookingDone.AWAITING_PAYMENT ->
+            if (expiry != null) stringResource(Res.string.booking_payment_body, expiry) else stringResource(Res.string.booking_payment_body_no_time)
+        BookingDone.PAYMENT_EXPIRED -> stringResource(Res.string.booking_payment_expired_body)
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        AnimatedCheck()
-        Spacer(Modifier.height(24.dp))
+        if (success) {
+            AnimatedCheck()
+            Spacer(Modifier.height(24.dp))
+        }
         Text(
-            stringResource(if (booked) Res.string.booking_done_title else Res.string.booking_queued_title),
+            stringResource(title),
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics {
@@ -554,7 +596,7 @@ private fun BookingConfirmation(refugeName: String, state: BookRefugeUiState, bo
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            stringResource(if (booked) Res.string.booking_done_body else Res.string.booking_queued_body),
+            body,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -564,7 +606,21 @@ private fun BookingConfirmation(refugeName: String, state: BookRefugeUiState, bo
         // Nel biglietto il totale che ha calcolato il server, quello che fa fede (in coda non c'è ancora).
         StayTicket(refugeName, state.arrival, state.departure, state.guests, totalCents = state.bookedTotalCents)
         Spacer(Modifier.height(24.dp))
-        PrimaryPillButton(stringResource(Res.string.booking_done), onClick = onDone)
+        if (done == BookingDone.AWAITING_PAYMENT) {
+            FormErrorBanner(state.error?.resolve())
+            if (state.error != null) Spacer(Modifier.height(12.dp))
+            if (state.checkingPayment) {
+                Text(
+                    stringResource(Res.string.booking_payment_checking),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            PrimaryPillButton(stringResource(Res.string.booking_pay_now), onClick = onPay)
+        } else {
+            PrimaryPillButton(stringResource(Res.string.booking_done), onClick = onDone)
+        }
         TextButton(onClick = onOpenBookings, modifier = Modifier.heightIn(min = 48.dp).padding(top = 4.dp)) {
             Text(stringResource(Res.string.booking_see_bookings), fontWeight = FontWeight.SemiBold)
         }

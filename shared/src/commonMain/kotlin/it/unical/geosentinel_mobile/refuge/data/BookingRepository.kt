@@ -5,6 +5,7 @@ package it.unical.geosentinel_mobile.refuge.data
 
 import io.ktor.client.HttpClient
 import it.unical.geosentinel_mobile.api.BookingsApi
+import it.unical.geosentinel_mobile.api.model.BookingResponse
 import it.unical.geosentinel_mobile.api.model.CreateBookingRequest
 import it.unical.geosentinel_mobile.api.model.PagedModelBookingResponse
 import it.unical.geosentinel_mobile.core.db.ActionKind
@@ -16,6 +17,7 @@ import it.unical.geosentinel_mobile.core.network.ContractViolationException
 import it.unical.geosentinel_mobile.core.network.apiCall
 import it.unical.geosentinel_mobile.core.network.isTransient
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -24,6 +26,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -171,8 +174,14 @@ class BookingRepository(
         val failure = result.exceptionOrNull()
         return when {
             failure == null -> {
-                outbox.delete(key)
-                BookingOutcome.Booked(result.getOrThrow())
+                val booking = result.getOrThrow()
+                if (booking.status == BookingResponse.Status.CANCELLED) {
+                    // Nuovo tentativo arrivato dopo la scadenza del pagamento: la prenotazione non esiste più.
+                    BookingOutcome.Rejected(ApiException(ApiError.Conflict("payment-expired", null)))
+                } else {
+                    outbox.delete(key)
+                    BookingOutcome.Booked(booking)
+                }
             }
             (failure as? ApiException)?.error?.isTransient() == true -> BookingOutcome.Queued
             // Cosa fare della riga lo decide il chiamante: dal form la toglie, dalla coda la segna come rifiutata.
@@ -183,12 +192,33 @@ class BookingRepository(
     private companion object {
         /** Età oltre la quale una prenotazione in coda non si invia più e si considera scaduta. */
         val MaxQueueAge = 24.hours
+        /** Attese tra un controllo del pagamento e il successivo: in tutto circa due minuti. */
+        val PaymentPolling = listOf(2, 3, 5, 10, 20, 30, 45).map { it.seconds }
     }
 
     /** Una pagina delle prenotazioni dell'utente, dalla più lontana nel futuro (il server ordina per check-in decrescente). */
     suspend fun mine(page: Int, size: Int = MY_BOOKINGS_PAGE_SIZE): Result<PagedModelBookingResponse> =
         apiCall { bookingsApi.findMyBookings(page = page, size = size) }
 
-    /** Annulla la prenotazione [bookingId] sul server. */
+    /**
+     * Chiede al server lo stato del pagamento di [bookingId]. Il server crea anche la pagina di pagamento, se mancava.
+     */
+    suspend fun syncPayment(bookingId: String): Result<BookingResponse> = apiCall { bookingsApi.syncBookingPayment(bookingId) }
+
+    /**
+     * Dopo il ritorno dalla pagina di pagamento chiede lo stato finché non è definitivo, con attese crescenti e al
+     * massimo per circa due minuti. Se non cambia restituisce l'ultima risposta: ci pensa poi il server da solo.
+     */
+    suspend fun awaitPayment(bookingId: String): Result<BookingResponse> {
+        var last = syncPayment(bookingId)
+        for (wait in PaymentPolling) {
+            if (last.getOrNull()?.isAwaitingPayment == false) break
+            delay(wait)
+            last = syncPayment(bookingId)
+        }
+        return last
+    }
+
+    /** Annulla la prenotazione [bookingId] sul server; se era pagata, il server la rimborsa. */
     suspend fun cancel(bookingId: String): Result<Unit> = apiCall { bookingsApi.cancelBooking(bookingId) }
 }

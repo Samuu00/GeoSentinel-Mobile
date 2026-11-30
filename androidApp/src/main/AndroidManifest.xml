@@ -50,6 +50,21 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Ritorno dalla pagina di pagamento: esportata perché la apre il browser, ma ignora i dati dell'intent. -->
+        <activity
+                android:exported="true"
+                android:name=".PaymentReturnActivity"
+                android:noHistory="true"
+                android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+
+                <data android:host="payments" android:path="/return" android:scheme="geosentinel"/>
+            </intent-filter>
+        </activity>
         <!-- FileProvider per le foto scattate: l'app della fotocamera scrive nella cartella cache/camera tramite un Uri
              temporaneo. Il permesso CAMERA non è dichiarato: dichiararlo obbligherebbe a chiederlo anche per usare l'app
              della fotocamera di sistema. -->

@@ -1980,6 +1980,12 @@ Regole comuni:
 
 ### Milestone 13: pagamento con carta (su M11 del backend)
 
+> **Fatta il 30/11** (scritta da Claude su richiesta), provata sull'emulatore con la sandbox di Stripe. `openCheckout` è
+> `rememberCheckoutLauncher` (`core/ui/CheckoutHelper.kt`): Custom Tab senza dipendenze e `PaymentReturnActivity` su
+> Android, `ASWebAuthenticationSession` su iOS (**mai compilato né provato**: serve il job `ios`). Il ritorno va diretto
+> allo schema dell'app. Le prenotazioni da pagare si risincronizzano a ogni apertura di "Prenotazioni". Una scaduta
+> mostra "Annullata" (il server non distingue il motivo nell'elenco). 405 test host.
+
 - **Scelta:** nessun SDK di Stripe nell'app. Il backend restituisce `checkoutUrl` e l'app lo apre nel browser di
   sistema dentro l'app: `expect fun openCheckout(url: String)` → `ASWebAuthenticationSession` su iOS (si chiude da
   sola al redirect verso `geosentinel://payments/return`, schema di callback), Custom Tab su Android con un intent
@@ -1999,9 +2005,9 @@ Regole comuni:
 - **PayPal (dopo, con il backend):** scelta "Carta" / "PayPal" nel foglio "Prenota"; stesso flusso, cambia solo
   l'URL.
 - Checkpoint:
-  - [ ] `commonTest`: risposta `PENDING_PAYMENT` → `openCheckout` chiamato una volta; sync fino a `CONFIRMED`; dopo 2
+  - [x] `commonTest`: risposta `PENDING_PAYMENT` → `openCheckout` chiamato una volta; sync fino a `CONFIRMED`; dopo 2
     minuti smette e lascia "In attesa"; retry dall'outbox → stesso URL, nessuna seconda apertura
-  - [ ] sull'emulatore, chiavi di test del backend: carta 4242… → confermata; carta rifiutata → in attesa, poi
+  - [x] sull'emulatore, chiavi di test del backend: carta 4242… → confermata; carta rifiutata → in attesa, poi
     annullata alla scadenza; annullamento → rimborso nella dashboard di test
   - [ ] sull'iPhone: il ritorno dal browser riporta nell'app e fa il sync
 

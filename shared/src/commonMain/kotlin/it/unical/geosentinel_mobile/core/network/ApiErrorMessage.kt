@@ -23,6 +23,7 @@ import geosentinel_mobile.shared.generated.resources.error_not_found
 import geosentinel_mobile.shared.generated.resources.error_precondition_required
 import geosentinel_mobile.shared.generated.resources.error_rate_limited
 import geosentinel_mobile.shared.generated.resources.error_rate_limited_seconds
+import geosentinel_mobile.shared.generated.resources.error_payment_expired
 import geosentinel_mobile.shared.generated.resources.error_resource_busy
 import geosentinel_mobile.shared.generated.resources.error_server
 import geosentinel_mobile.shared.generated.resources.error_unauthorized
@@ -57,6 +58,7 @@ internal fun ApiError.messageResource(): StringResource = when (this) {
         "alert-already-taken" -> Res.string.error_alert_already_taken
         "concurrent-modification" -> Res.string.error_concurrent_modification
         "resource-busy" -> Res.string.error_resource_busy
+        "payment-expired" -> Res.string.error_payment_expired
         "account-managed" -> Res.string.error_account_managed
         else -> Res.string.error_conflict
     }

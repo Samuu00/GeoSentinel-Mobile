@@ -71,7 +71,7 @@ class BookingSheetTest {
                     with(backend) { problem(HttpStatusCode.Conflict, "capacity-exceeded") }
                 } else {
                     respond(
-                        """{"id":"b1","refugeId":"r1","userId":"u1","checkIn":"2026-10-10","checkOut":"2026-10-11","guests":2,"status":"CONFIRMED"}""",
+                        """{"id":"b1","refugeId":"r1","userId":"u1","checkIn":"2026-10-10","checkOut":"2026-10-11","guests":2,"status":"CONFIRMED","paidOnline":false}""",
                         HttpStatusCode.Created,
                         json,
                     )
@@ -91,7 +91,7 @@ class BookingSheetTest {
         )
         viewModel.open(today)
         compose.setContent {
-            TestTheme { BookingSheet("Rifugio Monte Botte Donato", pricePerNightCents, viewModel, onDismiss = {}, onBooked = {}, onOpenBookings = {}) }
+            TestTheme { BookingSheet("Rifugio Monte Botte Donato", pricePerNightCents, onlinePayment = false, viewModel, onDismiss = {}, onBooked = {}, onOpenBookings = {}) }
         }
         compose.waitForText("Conferma")
     }

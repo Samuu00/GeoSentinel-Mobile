@@ -341,7 +341,7 @@ private fun BookingHost(refuge: RefugeResponse, arrival: String, guests: Int, on
         viewModel.open(arrival.takeIf { it.isNotEmpty() }?.let(LocalDate::parse))
         viewModel.onGuestsChange(guests)
     }
-    BookingSheet(refuge.name, refuge.pricePerNightCents, viewModel, onDismiss = onClose, onBooked = onBooked, onOpenBookings = onOpenBookings)
+    BookingSheet(refuge.name, refuge.pricePerNightCents, refuge.onlinePayment, viewModel, onDismiss = onClose, onBooked = onBooked, onOpenBookings = onOpenBookings)
 }
 
 // Testata.
