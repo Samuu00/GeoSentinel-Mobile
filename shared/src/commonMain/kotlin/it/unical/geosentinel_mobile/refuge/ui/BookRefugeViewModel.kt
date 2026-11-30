@@ -7,12 +7,12 @@ import androidx.lifecycle.viewModelScope
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.booking_arrival_past
 import geosentinel_mobile.shared.generated.resources.booking_no_profile
-import it.unical.geosentinel_mobile.api.model.BookingResponse
 import it.unical.geosentinel_mobile.refuge.data.AVAILABILITY_NIGHTS
 import it.unical.geosentinel_mobile.refuge.data.BookingOutcome
 import it.unical.geosentinel_mobile.refuge.data.BookingPayload
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
 import it.unical.geosentinel_mobile.refuge.data.NightAvailability
+import it.unical.geosentinel_mobile.refuge.data.isAwaitingPayment
 import it.unical.geosentinel_mobile.core.ui.UiMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +28,6 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 /** Numero massimo di notti di una prenotazione: il server ne accetta al massimo 14, come il calendario del dettaglio. */
 const val MAX_BOOKING_NIGHTS = AVAILABILITY_NIGHTS
@@ -41,10 +40,9 @@ const val CALENDAR_PAGE_DAYS = 14
 
 /**
  * Esito dell'invio che fa passare il foglio alla conferma: BOOKED se la prenotazione è stata creata, QUEUED se è
- * rimasta in coda e partirà da sola più tardi, AWAITING_PAYMENT se è creata ma va pagata online, PAYMENT_EXPIRED se
- * il tempo per pagare è scaduto.
+ * rimasta in coda e partirà da sola più tardi.
  */
-enum class BookingDone { BOOKED, QUEUED, AWAITING_PAYMENT, PAYMENT_EXPIRED }
+enum class BookingDone { BOOKED, QUEUED }
 
 /** Stato del foglio "Prenota": soggiorno scelto, calendario caricato ed esito dell'invio. */
 data class BookRefugeUiState(
@@ -65,14 +63,8 @@ data class BookRefugeUiState(
     val done: BookingDone? = null,
     /** Totale in centesimi restituito dal server con la prenotazione creata (null se senza prezzo o ancora in coda). */
     val bookedTotalCents: Int? = null,
-    /** Vero se la prenotazione confermata è stata pagata online. */
-    val paidOnline: Boolean = false,
-    /** Scadenza del pagamento in attesa. */
-    val paymentExpiresAt: Instant? = null,
-    /** Pagina di pagamento da aprire adesso, una volta sola; null quando non c'è niente da aprire. */
-    val checkoutToOpen: String? = null,
-    /** Vero mentre si controlla il pagamento con il server. */
-    val checkingPayment: Boolean = false,
+    /** Prenotazione creata e da pagare online: il foglio si chiude e si apre la pagina di pagamento. */
+    val toPay: String? = null,
     val error: UiMessage? = null,
 ) {
     /** Giorno di partenza, ricavato da arrivo e numero di notti. */
@@ -127,10 +119,6 @@ class BookRefugeViewModel(
     val state: StateFlow<BookRefugeUiState> = _state.asStateFlow()
 
     private var pageJob: Job? = null
-    // Prenotazione da pagare, la sua pagina e il controllo in corso.
-    private var bookingId: String? = null
-    private var checkoutUrl: String? = null
-    private var paymentJob: Job? = null
     // Vero se il foglio è stato aperto da "Prenota" senza un giorno: appena si leggono i posti, l'arrivo diventa
     // la prima notte libera.
     private var pickFirstFree = false
@@ -141,15 +129,13 @@ class BookRefugeViewModel(
      * conferma di una prenotazione precedente.
      */
     fun open(arrival: LocalDate?) {
-        if (_state.value.submitting) return
-        paymentJob?.cancel()
-        bookingId = null
-        checkoutUrl = null
+        // Una prenotazione da pagare non ancora aperta (per esempio dopo una rotazione) ha la precedenza sul form.
+        if (_state.value.submitting || _state.value.toPay != null) return
         val start = arrival?.takeIf { it >= today() } ?: today()
         pickFirstFree = arrival == null
         _state.update {
-            it.copy(arrival = start, nights = 1, pickingDeparture = true, pageStart = mondayOf(start), done = null, bookedTotalCents = null, paidOnline = false,
-                paymentExpiresAt = null, checkoutToOpen = null, checkingPayment = false, error = null)
+            it.copy(arrival = start, nights = 1, pickingDeparture = true, pageStart = mondayOf(start), done = null, bookedTotalCents = null,
+                error = null)
         }
         loadPage(mondayOf(start))
     }
@@ -202,7 +188,7 @@ class BookRefugeViewModel(
         val current = _state.value
         // Protezione dal doppio tocco: ogni invio genera una chiave nuova, quindi un secondo invio creerebbe una
         // seconda prenotazione.
-        if (current.submitting || current.done != null) return
+        if (current.submitting || current.done != null || current.toPay != null) return
         if (current.arrival < today()) {
             _state.update { it.copy(error = UiMessage(Res.string.booking_arrival_past)) }
             return
@@ -217,7 +203,9 @@ class BookRefugeViewModel(
             val outcome = bookings.book(owner, BookingPayload(refugeId, current.arrival, current.departure, current.guests))
             _state.update { state ->
                 when (outcome) {
-                    is BookingOutcome.Booked -> state.copy(submitting = false).with(outcome.booking, openCheckout = true)
+                    is BookingOutcome.Booked ->
+                        if (outcome.booking.isAwaitingPayment) state.copy(submitting = false, toPay = outcome.booking.id)
+                        else state.copy(submitting = false, done = BookingDone.BOOKED, bookedTotalCents = outcome.booking.totalPriceCents)
                     BookingOutcome.Queued -> state.copy(submitting = false, done = BookingDone.QUEUED)
                     // Rifiuto (per esempio posti esauriti o date non valide): le scelte restano, così l'utente le può
                     // cambiare e riprovare.
@@ -227,58 +215,8 @@ class BookRefugeViewModel(
         }
     }
 
-    /** La UI ha aperto la pagina di pagamento: non va riaperta da sola, per esempio dopo una rotazione. */
-    fun onCheckoutOpened() = _state.update { it.copy(checkoutToOpen = null) }
-
-    /** "Paga ora": riapre la stessa pagina di pagamento, o la chiede al server se non era stata creata. */
-    fun payNow() {
-        val id = bookingId ?: return
-        if (_state.value.done != BookingDone.AWAITING_PAYMENT) return
-        checkoutUrl?.let { url ->
-            _state.update { it.copy(checkoutToOpen = url, error = null) }
-            return
-        }
-        if (paymentJob?.isActive == true) return
-        paymentJob = checkPayment(openCheckout = true) { bookings.syncPayment(id) }
-    }
-
-    /** Ritorno dalla pagina di pagamento: non conferma niente, si chiede lo stato al server. */
-    fun onPaymentReturn() {
-        val id = bookingId ?: return
-        if (_state.value.done != BookingDone.AWAITING_PAYMENT) return
-        paymentJob?.cancel()
-        paymentJob = checkPayment(openCheckout = false) { bookings.awaitPayment(id) }
-    }
-
-    private fun checkPayment(openCheckout: Boolean, request: suspend () -> Result<BookingResponse>): Job {
-        _state.update { it.copy(checkingPayment = true, error = null) }
-        return viewModelScope.launch {
-            val result = request()
-            _state.update { state ->
-                result.fold(
-                    onSuccess = { state.copy(checkingPayment = false).with(it, openCheckout) },
-                    onFailure = { state.copy(checkingPayment = false, error = it.toPaymentMessage()) },
-                )
-            }
-        }
-    }
-
-    /** Porta nello stato del foglio la prenotazione ricevuta dal server. */
-    private fun BookRefugeUiState.with(booking: BookingResponse, openCheckout: Boolean): BookRefugeUiState {
-        bookingId = booking.id
-        checkoutUrl = booking.checkoutUrl
-        return copy(
-            done = when (booking.status) {
-                BookingResponse.Status.PENDING_PAYMENT -> BookingDone.AWAITING_PAYMENT
-                BookingResponse.Status.CANCELLED -> BookingDone.PAYMENT_EXPIRED
-                else -> BookingDone.BOOKED
-            },
-            bookedTotalCents = booking.totalPriceCents,
-            paidOnline = booking.paidOnline,
-            paymentExpiresAt = booking.paymentExpiresAt,
-            checkoutToOpen = booking.checkoutUrl.takeIf { openCheckout },
-        )
-    }
+    /** La UI sta aprendo la pagina di pagamento: alla prossima apertura il foglio riparte dal form. */
+    fun onPayOpened() = _state.update { it.copy(toPay = null) }
 
     /**
      * Carica i posti liberi della pagina che parte da [start]. Chiede solo le notti da oggi in poi, perché il server
@@ -319,7 +257,7 @@ class BookRefugeViewModel(
 
     /** Applica [change] allo stato, a meno che ci sia un invio in corso o la conferma sia già mostrata. */
     private fun edit(change: BookRefugeUiState.() -> BookRefugeUiState) {
-        if (_state.value.submitting || _state.value.done != null) return
+        if (_state.value.submitting || _state.value.done != null || _state.value.toPay != null) return
         _state.update { it.change().copy(error = null) }
     }
 }

@@ -53,6 +53,10 @@ class BookingSheetTest {
     private val outbox = FakeOutboxDao()
     /** Corpi delle richieste POST /bookings ricevute dal server finto. */
     private val posts = mutableListOf<String>()
+    /** Se vero, la prenotazione creata va pagata online. */
+    private var toPay = false
+    /** Prenotazione per cui il foglio ha chiesto la pagina di pagamento. */
+    private var paying: String? = null
     /** Se vero, il server risponde 409 con lo slug "capacity-exceeded" (posti esauriti). */
     private var full = false
     /** Data di oggi nel fuso del dispositivo: il foglio parte con l'arrivo impostato a oggi. */
@@ -71,7 +75,7 @@ class BookingSheetTest {
                     with(backend) { problem(HttpStatusCode.Conflict, "capacity-exceeded") }
                 } else {
                     respond(
-                        """{"id":"b1","refugeId":"r1","userId":"u1","checkIn":"2026-10-10","checkOut":"2026-10-11","guests":2,"status":"CONFIRMED","paidOnline":false}""",
+                        """{"id":"b1","refugeId":"r1","userId":"u1","checkIn":"2026-10-10","checkOut":"2026-10-11","guests":2,"status":"${if (toPay) "PENDING_PAYMENT" else "CONFIRMED"}","paidOnline":false}""",
                         HttpStatusCode.Created,
                         json,
                     )
@@ -91,7 +95,7 @@ class BookingSheetTest {
         )
         viewModel.open(today)
         compose.setContent {
-            TestTheme { BookingSheet("Rifugio Monte Botte Donato", pricePerNightCents, onlinePayment = false, viewModel, onDismiss = {}, onBooked = {}, onOpenBookings = {}) }
+            TestTheme { BookingSheet("Rifugio Monte Botte Donato", pricePerNightCents, onlinePayment = false, viewModel, onDismiss = {}, onBooked = {}, onOpenBookings = {}, onPay = { paying = it }) }
         }
         compose.waitForText("Conferma")
     }
@@ -198,6 +202,18 @@ class BookingSheetTest {
         compose.waitForText("Non ci sono abbastanza posti liberi nelle date scelte.")
         confirm().assertExists()
         assertTrue(outbox.rows.value.isEmpty())
+    }
+
+    /** Una prenotazione da pagare chiude il foglio e porta alla pagina di pagamento, senza la conferma. */
+    @Test
+    fun `da pagare apre la pagina di pagamento`() {
+        toPay = true
+        show(capacity = 4, pricePerNightCents = 3500)
+        confirm().performScrollTo().performClick()
+
+        compose.waitFor { paying == "b1" }
+        assertEquals(1, posts.size)
+        assertTrue(compose.onAllNodes(hasText("Prenotazione confermata")).fetchSemanticsNodes().isEmpty())
     }
 
     /** Il numero di persone non può superare la capienza del rifugio: arrivati al massimo il pulsante "più" si disabilita. */

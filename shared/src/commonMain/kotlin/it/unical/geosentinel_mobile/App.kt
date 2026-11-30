@@ -126,6 +126,7 @@ import it.unical.geosentinel_mobile.trail.ui.MapScreen
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
 import it.unical.geosentinel_mobile.refuge.ui.REFUGES_BOOKINGS
 import it.unical.geosentinel_mobile.refuge.ui.REFUGES_EXPLORE
+import it.unical.geosentinel_mobile.refuge.ui.BookingPaymentScreen
 import it.unical.geosentinel_mobile.refuge.ui.RefugeDetailScreen
 import it.unical.geosentinel_mobile.refuge.ui.RefugeListScreen
 import it.unical.geosentinel_mobile.rescue.ui.RescueAlertDetailScreen
@@ -310,6 +311,8 @@ fun App() {
             }
         }
     }
+
+    val openPayment: (String) -> Unit = { id -> navController.navigate(Route.BookingPayment(id)) { launchSingleTop = true } }
 
     val mode = themeMode ?: return
     GeoSentinelTheme(mode) {
@@ -496,7 +499,7 @@ fun App() {
                 composable<Route.Refuges>(
                     // Come per la mappa: il dettaglio entra da destra e la lista scivola via con effetto parallasse.
                     exitTransition = {
-                        val pushed = targetState.destination.hasRoute<Route.RefugeDetail>()
+                        val pushed = targetState.destination.hasRoute<Route.RefugeDetail>() || targetState.destination.hasRoute<Route.BookingPayment>()
                         if (pushed) slideOutHorizontally(tween(PushMillis)) { -it / 4 } else fadeOut(tween(100))
                     },
                     popEnterTransition = { slideInHorizontally(tween(PopMillis)) { -it / 4 } },
@@ -505,6 +508,18 @@ fun App() {
                         segment = refugesSegment,
                         onSegment = { refugesSegment = it },
                         onOpenRefuge = { id -> navController.navigate(Route.RefugeDetail(id)) { launchSingleTop = true } },
+                        onPay = openPayment,
+                    )
+                }
+                composable<Route.BookingPayment>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) { entry ->
+                    BookingPaymentScreen(
+                        entry.toRoute<Route.BookingPayment>().bookingId,
+                        // Chiude solo questa pagina, anche se l'esito arriva mentre si sta già tornando indietro.
+                        onBack = { navController.popBackStack<Route.BookingPayment>(inclusive = true) },
+                        onOpenBookings = openMyBookings,
                     )
                 }
                 composable<Route.RefugeDetail>(
@@ -517,6 +532,7 @@ fun App() {
                         onBack = { navController.popBackStack() },
                         onOpenTrail = { id -> navController.navigate(Route.TrailDetail(id)) { launchSingleTop = true } },
                         onOpenBookings = openMyBookings,
+                        onPay = openPayment,
                         // Modifica dei posti letto: per il gestore di questo rifugio o per un ADMIN; il server risponde
                         // comunque 403 agli altri.
                         canManage = { refuge -> role == UserRole.ADMIN || (role.canManagePark() && refuge.managerId == userId) },

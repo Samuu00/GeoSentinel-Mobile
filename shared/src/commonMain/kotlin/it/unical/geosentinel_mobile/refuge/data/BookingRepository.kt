@@ -8,6 +8,7 @@ import it.unical.geosentinel_mobile.api.BookingsApi
 import it.unical.geosentinel_mobile.api.model.BookingResponse
 import it.unical.geosentinel_mobile.api.model.CreateBookingRequest
 import it.unical.geosentinel_mobile.api.model.PagedModelBookingResponse
+import it.unical.geosentinel_mobile.api.model.StartCheckoutRequest
 import it.unical.geosentinel_mobile.core.db.ActionKind
 import it.unical.geosentinel_mobile.core.db.OutboxDao
 import it.unical.geosentinel_mobile.core.db.PendingActionEntity
@@ -200,9 +201,17 @@ class BookingRepository(
     suspend fun mine(page: Int, size: Int = MY_BOOKINGS_PAGE_SIZE): Result<PagedModelBookingResponse> =
         apiCall { bookingsApi.findMyBookings(page = page, size = size) }
 
+    /** Legge la prenotazione [bookingId]. */
+    suspend fun get(bookingId: String): Result<BookingResponse> = apiCall { bookingsApi.getBooking(bookingId) }
+
     /**
-     * Chiede al server lo stato del pagamento di [bookingId]. Il server crea anche la pagina di pagamento, se mancava.
+     * Chiede la pagina di pagamento di [bookingId] con [method]. Con lo stesso metodo il server restituisce la stessa
+     * pagina; con un altro chiude quella di prima. Se la prenotazione non è più da pagare non c'è niente da aprire.
      */
+    suspend fun startCheckout(bookingId: String, method: StartCheckoutRequest.Method): Result<BookingResponse> =
+        apiCall { bookingsApi.startBookingCheckout(bookingId, StartCheckoutRequest(method)) }
+
+    /** Chiede al server lo stato del pagamento di [bookingId]. */
     suspend fun syncPayment(bookingId: String): Result<BookingResponse> = apiCall { bookingsApi.syncBookingPayment(bookingId) }
 
     /**

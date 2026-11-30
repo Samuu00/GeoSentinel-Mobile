@@ -558,11 +558,20 @@
     <string name="booking_total">Totale</string>
     <string name="booking_price_breakdown">%1$s × %2$s × %3$s</string>
     <string name="booking_pay_at_refuge">Si paga in rifugio</string>
-    <string name="booking_pay_online">Si paga subito con carta</string>
+    <string name="booking_pay_online">Si paga online, con carta o PayPal</string>
     <string name="booking_confirm_and_pay">Conferma e paga</string>
-    <string name="booking_payment_title">Completa il pagamento</string>
-    <string name="booking_payment_body">Il posto è tenuto per te fino alle %1$s. La pagina di pagamento è di Stripe: GeoSentinel non vede i dati della carta.</string>
-    <string name="booking_payment_body_no_time">Il posto è tenuto per te per circa mezz\'ora. La pagina di pagamento è di Stripe: GeoSentinel non vede i dati della carta.</string>
+    <string name="booking_payment_body">Il posto è tenuto per te fino alle %1$s. La pagina di pagamento è di Stripe: GeoSentinel non vede i dati della carta né del conto PayPal.</string>
+    <string name="booking_payment_choose_title">Come vuoi pagare?</string>
+    <string name="booking_payment_done_title">Pagamento</string>
+    <string name="booking_payment_cancel_pending">L'annullamento non è ancora confermato: si completa da solo, oppure riprova tra poco.</string>
+    <string name="booking_payment_loading">Carico la prenotazione…</string>
+    <string name="booking_payment_card">Carta</string>
+    <string name="booking_payment_paypal">PayPal</string>
+    <string name="booking_payment_opening">Apro la pagina di pagamento…</string>
+    <plurals name="booking_payment_minutes_left">
+        <item quantity="one">Ti resta %1$d minuto</item>
+        <item quantity="other">Ti restano %1$d minuti</item>
+    </plurals>
     <string name="booking_payment_checking">Controllo il pagamento…</string>
     <string name="booking_pay_now">Paga ora</string>
     <string name="booking_payment_expired_title">Pagamento non completato</string>
@@ -572,7 +581,7 @@
     <string name="booking_status_awaiting">Da pagare</string>
     <string name="booking_awaiting_until">Da pagare entro le %1$s</string>
     <string name="booking_status_refunded">Annullata, rimborsata</string>
-    <string name="booking_cancel_body_refund">Il posto torna libero per altri escursionisti. Verrai rimborsato sulla carta usata per pagare.</string>
+    <string name="booking_cancel_body_refund">Il posto torna libero per altri escursionisti. Verrai rimborsato con lo stesso metodo usato per pagare.</string>
     <string name="booking_cancel_refund_pending">Il rimborso non è ancora confermato: si completa da solo, oppure riprova tra poco.</string>
     <string name="my_bookings_awaiting_title">Da pagare</string>
     <string name="refuge_per_night_short">a notte</string>

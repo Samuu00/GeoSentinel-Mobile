@@ -46,10 +46,6 @@ data class MyBookingsUiState(
     val cancelling: String? = null,
     /** Errore dell'ultimo annullamento. */
     val cancelError: UiMessage? = null,
-    /** Pagina di pagamento da aprire adesso, una volta sola. */
-    val checkoutToOpen: String? = null,
-    /** Prenotazione di cui si sta preparando o controllando il pagamento. */
-    val checkingPayment: String? = null,
 ) {
     /** Nomi dei rifugi già noti, per id. */
     val refugeNames: Map<String, String> get() = refuges.mapValues { it.value.name }
@@ -106,9 +102,6 @@ class MyBookingsViewModel(
     // Prossima pagina da chiedere, job del caricamento in corso e rifugi di cui si è già chiesto il nome.
     private var nextPage = 0
     private var loadJob: Job? = null
-    // Prenotazione di cui si è aperta la pagina di pagamento, e il controllo in corso.
-    private var payingId: String? = null
-    private var paymentJob: Job? = null
     private val namesRequested = mutableSetOf<String>()
 
     // Osserva le prenotazioni in coda e rifiutate dell'utente, rimanda quelle in coda e carica la prima pagina.
@@ -192,46 +185,6 @@ class MyBookingsViewModel(
     /** Vero se la prenotazione si può annullare: da pagare, oppure confermata e fino al giorno d'arrivo compreso. È la regola del server, che decide comunque. */
     fun canCancel(booking: BookingResponse): Boolean =
         booking.isAwaitingPayment || booking.status == BookingResponse.Status.CONFIRMED && booking.checkIn >= today()
-
-    /** La UI ha aperto la pagina di pagamento. */
-    fun onCheckoutOpened() = _state.update { it.copy(checkoutToOpen = null) }
-
-    /** "Paga ora": apre la pagina di pagamento, chiedendola al server se non era stata creata. */
-    fun payNow(booking: BookingResponse) {
-        payingId = booking.id
-        val url = booking.checkoutUrl
-        if (url != null) {
-            _state.update { it.copy(checkoutToOpen = url, cancelError = null) }
-        } else {
-            checkPayment(booking.id, openCheckout = true) { bookings.syncPayment(booking.id) }
-        }
-    }
-
-    /** Ritorno dalla pagina di pagamento: si chiede lo stato al server finché è definitivo. */
-    fun onPaymentReturn() {
-        val id = payingId ?: return
-        checkPayment(id, openCheckout = false) { bookings.awaitPayment(id) }
-    }
-
-    private fun checkPayment(id: String, openCheckout: Boolean, request: suspend () -> Result<BookingResponse>) {
-        paymentJob?.cancel()
-        _state.update { it.copy(checkingPayment = id, cancelError = null) }
-        paymentJob = viewModelScope.launch {
-            val result = request()
-            _state.update { state ->
-                result.fold(
-                    onSuccess = { updated ->
-                        state.copy(
-                            items = state.items.map { if (it.id == id) updated else it },
-                            checkingPayment = null,
-                            checkoutToOpen = updated.checkoutUrl.takeIf { openCheckout },
-                        )
-                    },
-                    onFailure = { state.copy(checkingPayment = null, cancelError = it.toPaymentMessage()) },
-                )
-            }
-        }
-    }
 
     /** Aggiorna dal server le prenotazioni da pagare della lista, per esempio dopo un riavvio durante il pagamento. */
     private fun syncAwaiting(items: List<BookingResponse>) {

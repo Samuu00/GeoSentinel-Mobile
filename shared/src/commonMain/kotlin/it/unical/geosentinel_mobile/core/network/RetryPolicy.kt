@@ -40,6 +40,8 @@ object GeoSentinelRetryPolicy {
      */
     fun shouldRetry(response: HttpResponse): Boolean {
         if (response.status !in retryableStatuses) return false
+        // Pagamenti: l'utente aspetta con i pulsanti disattivati, quindi l'errore si mostra subito e riprova da sé.
+        if (response.status == HttpStatusCode.ServiceUnavailable && "/payment/" in response.call.request.url.encodedPath) return false
         val seconds = retryAfterSeconds(response) ?: return false
         return seconds <= MAX_RETRY_AFTER_SECONDS
     }

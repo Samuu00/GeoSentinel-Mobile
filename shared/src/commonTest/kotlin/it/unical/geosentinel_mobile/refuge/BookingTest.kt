@@ -4,6 +4,7 @@
 package it.unical.geosentinel_mobile.refuge
 
 import geosentinel_mobile.shared.generated.resources.booking_cancel_refund_pending
+import geosentinel_mobile.shared.generated.resources.booking_payment_cancel_pending
 import geosentinel_mobile.shared.generated.resources.booking_payment_unavailable
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.booking_arrival_past
@@ -15,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import it.unical.geosentinel_mobile.api.model.BookingResponse
+import it.unical.geosentinel_mobile.api.model.StartCheckoutRequest
 import it.unical.geosentinel_mobile.core.db.FakeOutboxDao
 import it.unical.geosentinel_mobile.core.db.PendingActionEntity
 import it.unical.geosentinel_mobile.core.session.FakeBackend
@@ -25,7 +27,9 @@ import it.unical.geosentinel_mobile.refuge.data.BookingOutcome
 import it.unical.geosentinel_mobile.refuge.data.BookingPayload
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
 import it.unical.geosentinel_mobile.refuge.data.RefugeRepository
+import it.unical.geosentinel_mobile.refuge.data.isAwaitingPayment
 import it.unical.geosentinel_mobile.refuge.ui.BookRefugeViewModel
+import it.unical.geosentinel_mobile.refuge.ui.BookingPaymentViewModel
 import it.unical.geosentinel_mobile.refuge.ui.BookingDone
 import it.unical.geosentinel_mobile.refuge.ui.MyBookingsViewModel
 import it.unical.geosentinel_mobile.refuge.ui.sections
@@ -36,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -88,7 +93,13 @@ class BookingTest {
     private val syncReplies = ArrayDeque<String>()
     /** Quante volte è arrivato il sync. */
     private var syncs = 0
-    /** Se impostato, stato d'errore del sync e dell'annullamento. */
+    /** Corpi di POST /bookings/{id}/payment/checkout, in ordine. */
+    private val checkouts = mutableListOf<String>()
+    /** Risposta alla scelta del metodo, dato il numero della richiesta. */
+    private var checkoutReply: (Int) -> String = { awaitingJson(url = "https://checkout.stripe.com/c/pay/cs_$it", method = if ("PAYPAL" in checkouts.last()) "PAYPAL" else "CARD") }
+    /** Slug del 409 alla scelta del metodo, se impostato. */
+    private var checkoutSlug: String? = null
+    /** Se impostato, stato d'errore del sync, della scelta e dell'annullamento. */
     private var paymentDown = false
     /** Id delle prenotazioni cancellate con DELETE. */
     private val cancelled = mutableListOf<String>()
@@ -126,11 +137,22 @@ class BookingTest {
                         HttpStatusCode.OK,
                         json,
                     )
-                paymentDown && (path.endsWith("/payment/sync") || request.method == HttpMethod.Delete) -> respond(
+                paymentDown && (path.endsWith("/payment/sync") || path.endsWith("/payment/checkout") || request.method == HttpMethod.Delete) -> respond(
                     """{"type":"https://geosentinel.dev/problems/payment-unavailable","title":"x","status":503}""",
                     HttpStatusCode.ServiceUnavailable,
                     headersOf(HttpHeaders.ContentType, "application/problem+json"),
                 )
+                request.method == HttpMethod.Post && path.endsWith("/payment/checkout") -> {
+                    checkouts += (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                    val slug = checkoutSlug
+                    if (slug == null) respond(checkoutReply(checkouts.size), HttpStatusCode.OK, json)
+                    else respond(
+                        """{"type":"https://geosentinel.dev/problems/$slug","title":"x","status":409}""",
+                        HttpStatusCode.Conflict,
+                        headersOf(HttpHeaders.ContentType, "application/problem+json"),
+                    )
+                }
+                request.method == HttpMethod.Get && path == "/api/v1/bookings/b-new" -> respond(newBooking(), HttpStatusCode.OK, json)
                 request.method == HttpMethod.Post && path.endsWith("/payment/sync") -> {
                     syncs++
                     respond(if (syncReplies.size > 1) syncReplies.removeFirst() else syncReplies.first(), HttpStatusCode.OK, json)
@@ -651,44 +673,101 @@ class BookingTest {
 
     // Pagamento online.
 
-    /** JSON di una prenotazione da pagare, con la pagina [url] (null se non è ancora stata creata). */
-    private fun awaitingJson(id: String = "b-new", url: String? = "https://checkout.stripe.com/c/pay/cs_1") =
+    /** JSON di una prenotazione da pagare; senza [url] il metodo non è ancora stato scelto. */
+    private fun awaitingJson(id: String = "b-new", url: String? = null, method: String = "CARD") =
         bookingJson(id, status = "PENDING_PAYMENT").dropLast(1) +
-            (url?.let { ""","checkoutUrl":"$it"""" } ?: "") + ""","paymentExpiresAt":"2026-10-05T12:35:00Z"}"""
+            (url?.let { ""","checkoutUrl":"$it","paymentMethod":"$method"""" } ?: "") + ""","paymentExpiresAt":"2026-10-05T12:35:00Z"}"""
 
     /** JSON di una prenotazione pagata e confermata. */
     private fun paidJson(id: String = "b-new") = bookingJson(id).replace(""""paidOnline":false""", """"paidOnline":true""")
 
-    /** La pagina si apre una volta sola; al ritorno si fa il sync finché è confermata. */
-    @Test
-    fun `da pagare apre la pagina una volta e il sync la conferma`() = runTest {
+    /** Pagina di pagamento della prenotazione "b-new", già caricata. */
+    private suspend fun TestScope.payment(): BookingPaymentViewModel {
         newBooking = { awaitingJson() }
-        syncReplies += listOf(awaitingJson(), awaitingJson(), paidJson())
-        val viewModel = form(client().first)
+        val (bookings, refuges) = client()
+        val viewModel = BookingPaymentViewModel("b-new", bookings, refuges)
+        advanceUntilIdle()
+        return viewModel
+    }
 
+    /** Da pagare: il foglio passa alla pagina di pagamento, l'azione in coda è chiusa e nessuna pagina si apre da sola. */
+    @Test
+    fun `da pagare porta alla pagina di pagamento senza aprire niente`() = runTest {
+        newBooking = { awaitingJson() }
+        val viewModel = form(client().first)
         viewModel.submit()
         advanceUntilIdle()
-        assertEquals(BookingDone.AWAITING_PAYMENT, viewModel.state.value.done)
-        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
+        assertEquals("b-new", viewModel.state.value.toPay)
+        assertNull(viewModel.state.value.done)
         assertTrue(outbox.rows.value.isEmpty(), "la prenotazione esiste: l'azione è chiusa")
+        assertTrue(checkouts.isEmpty())
+
+        // Mentre il foglio si chiude un altro tocco non prenota di nuovo.
+        viewModel.submit()
+        advanceUntilIdle()
+        assertEquals(1, posts.size)
+        // Ricreato (rotazione) prima di aprire la pagina: il pagamento non si perde.
+        viewModel.open(null)
+        assertEquals("b-new", viewModel.state.value.toPay)
+        // Aperta la pagina, il foglio riparte da capo.
+        viewModel.onPayOpened()
+        viewModel.open(null)
+        assertNull(viewModel.state.value.toPay)
+    }
+
+    /** Una scelta, una richiesta, anche con più tocchi; la pagina si apre una volta e il ritorno fa il sync. */
+    @Test
+    fun `una scelta una richiesta e il sync la conferma`() = runTest {
+        syncReplies += listOf(awaitingJson(), awaitingJson(), paidJson())
+        val viewModel = payment()
+        assertEquals("Rifugio Monte Botte Donato", viewModel.state.value.refugeName)
+
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        assertTrue(viewModel.state.value.busy)
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        viewModel.choose(StartCheckoutRequest.Method.PAYPAL)
+        advanceUntilIdle()
+        assertEquals(listOf("""{"method":"CARD"}"""), checkouts)
+        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
+        assertFalse(viewModel.state.value.busy)
         viewModel.onCheckoutOpened()
         assertNull(viewModel.state.value.checkoutToOpen)
 
         viewModel.onPaymentReturn()
         advanceUntilIdle()
-        assertEquals(BookingDone.BOOKED, viewModel.state.value.done)
-        assertTrue(viewModel.state.value.paidOnline)
+        assertEquals(BookingResponse.Status.CONFIRMED, viewModel.state.value.booking?.status)
+        assertEquals(true, viewModel.state.value.booking?.paidOnline)
         assertEquals(3, syncs)
         assertNull(viewModel.state.value.checkoutToOpen, "il ritorno non riapre la pagina")
     }
 
-    /** Se non si paga il controllo si ferma dopo circa due minuti e resta "Paga ora", che riapre la stessa pagina. */
+    /** Un cambio di metodo ferma il controllo in corso e apre il nuovo URL. */
     @Test
-    fun `senza pagamento il controllo si ferma e si puo riprovare`() = runTest {
-        newBooking = { awaitingJson() }
+    fun `cambio di metodo ferma il controllo e apre la nuova pagina`() = runTest {
         syncReplies += awaitingJson()
-        val viewModel = form(client().first)
-        viewModel.submit()
+        val viewModel = payment()
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        advanceUntilIdle()
+        viewModel.onCheckoutOpened()
+        viewModel.onPaymentReturn()
+        advanceTimeBy(1_000)
+        assertTrue(viewModel.state.value.checking)
+        val before = syncs
+
+        viewModel.choose(StartCheckoutRequest.Method.PAYPAL)
+        advanceUntilIdle()
+        assertEquals(listOf("""{"method":"CARD"}""", """{"method":"PAYPAL"}"""), checkouts)
+        assertEquals("https://checkout.stripe.com/c/pay/cs_2", viewModel.state.value.checkoutToOpen)
+        assertFalse(viewModel.state.value.checking)
+        assertEquals(before, syncs, "il controllo di prima è fermo")
+    }
+
+    /** Se non si paga il controllo si ferma dopo circa due minuti e si può ancora scegliere. */
+    @Test
+    fun `senza pagamento il controllo si ferma e si puo scegliere ancora`() = runTest {
+        syncReplies += awaitingJson()
+        val viewModel = payment()
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
         advanceUntilIdle()
         viewModel.onCheckoutOpened()
 
@@ -697,24 +776,116 @@ class BookingTest {
         advanceUntilIdle()
         assertEquals(8, syncs)
         assertTrue(testScheduler.currentTime - start <= 130_000)
-        assertEquals(BookingDone.AWAITING_PAYMENT, viewModel.state.value.done)
-        assertFalse(viewModel.state.value.checkingPayment)
+        assertTrue(viewModel.state.value.booking!!.isAwaitingPayment)
+        assertFalse(viewModel.state.value.checking)
 
-        viewModel.payNow()
-        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        advanceUntilIdle()
+        assertEquals("https://checkout.stripe.com/c/pay/cs_2", viewModel.state.value.checkoutToOpen)
     }
 
-    /** Alla scadenza il server annulla e il foglio lo dice. */
+    /** Il pagamento era già arrivato: confermata senza aprire pagine. */
+    @Test
+    fun `pagata durante la scelta non apre pagine`() = runTest {
+        checkoutReply = { paidJson() }
+        val viewModel = payment()
+        viewModel.choose(StartCheckoutRequest.Method.PAYPAL)
+        advanceUntilIdle()
+        assertEquals(BookingResponse.Status.CONFIRMED, viewModel.state.value.booking?.status)
+        assertNull(viewModel.state.value.checkoutToOpen)
+        assertNull(viewModel.state.value.error)
+    }
+
+    /** La pagina di un altro metodo, scelto da un altro dispositivo, non si apre. */
+    @Test
+    fun `la pagina di un altro metodo non si apre`() = runTest {
+        checkoutReply = { awaitingJson(url = "https://checkout.stripe.com/c/pay/cs_x", method = "CARD") }
+        val viewModel = payment()
+        viewModel.choose(StartCheckoutRequest.Method.PAYPAL)
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.checkoutToOpen)
+        assertEquals(UiMessage(Res.string.booking_payment_unavailable), viewModel.state.value.error)
+        assertFalse(viewModel.state.value.busy)
+    }
+
+    /** 409 alla scelta: il tempo è finito, e non si può più scegliere. */
+    @Test
+    fun `scelta dopo la scadenza`() = runTest {
+        checkoutSlug = "payment-expired"
+        val viewModel = payment()
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        advanceUntilIdle()
+        assertEquals(BookingResponse.Status.CANCELLED, viewModel.state.value.booking?.status)
+        viewModel.choose(StartCheckoutRequest.Method.PAYPAL)
+        advanceUntilIdle()
+        assertEquals(1, checkouts.size)
+    }
+
+    /** Alla fine del tempo si chiede lo stato al server, che ha annullato. */
     @Test
     fun `pagamento scaduto`() = runTest {
-        newBooking = { awaitingJson() }
         syncReplies += bookingJson("b-new", status = "CANCELLED")
-        val viewModel = form(client().first)
-        viewModel.submit()
+        val viewModel = payment()
+        viewModel.onExpired()
         advanceUntilIdle()
+        assertEquals(BookingResponse.Status.CANCELLED, viewModel.state.value.booking?.status)
+    }
+
+    /** La fine del tempo non ferma il controllo in corso dopo il ritorno dal browser. */
+    @Test
+    fun `la scadenza non ferma il controllo in corso`() = runTest {
+        syncReplies += listOf(awaitingJson(), awaitingJson(), paidJson())
+        val viewModel = payment()
         viewModel.onPaymentReturn()
+        advanceTimeBy(1_000)
+        viewModel.onExpired()
         advanceUntilIdle()
-        assertEquals(BookingDone.PAYMENT_EXPIRED, viewModel.state.value.done)
+        assertEquals(BookingResponse.Status.CONFIRMED, viewModel.state.value.booking?.status)
+        assertEquals(3, syncs)
+    }
+
+    /** Una risposta 200 illeggibile (per esempio un captive portal) è un errore, non un crash. */
+    @Test
+    fun `risposta illeggibile alla scelta non fa crashare`() = runTest {
+        checkoutReply = { "<html>" }
+        val viewModel = payment()
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.busy)
+        assertTrue(viewModel.state.value.error != null)
+    }
+
+    /** 503 alla scelta: messaggio, e si può riprovare. */
+    @Test
+    fun `pagamento non disponibile alla scelta si riprova`() = runTest {
+        val viewModel = payment()
+        paymentDown = true
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        advanceUntilIdle()
+        assertEquals(UiMessage(Res.string.booking_payment_unavailable), viewModel.state.value.error)
+        assertFalse(viewModel.state.value.busy)
+        paymentDown = false
+        viewModel.choose(StartCheckoutRequest.Method.CARD)
+        advanceUntilIdle()
+        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
+        assertNull(viewModel.state.value.error)
+    }
+
+    /** "Annulla prenotazione" annulla sul server e chiude la pagina; con un errore si resta. */
+    @Test
+    fun `annullamento dalla pagina di pagamento`() = runTest {
+        val viewModel = payment()
+        paymentDown = true
+        viewModel.cancel()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.cancelled)
+        assertEquals(UiMessage(Res.string.booking_payment_cancel_pending), viewModel.state.value.error)
+        paymentDown = false
+        viewModel.cancel()
+        viewModel.cancel()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.cancelled)
+        assertEquals(listOf("b-new"), cancelled)
     }
 
     /** Un 503 sulla prenotazione lascia la chiave in coda: il nuovo tentativo riceve la stessa prenotazione. */
@@ -743,27 +914,6 @@ class BookingTest {
         newBooking = { bookingJson("b-new", status = "CANCELLED") }
         assertIs<BookingOutcome.Rejected>(bookings.resendPending("u1").single())
         assertEquals(ApiError.Conflict("payment-expired", null), bookings.observeRejected("u1").first().single().error)
-    }
-
-    /** Se la pagina non era stata creata, "Paga ora" la chiede al server e la apre; un 503 mostra il messaggio. */
-    @Test
-    fun `paga ora crea la pagina mancante`() = runTest {
-        newBooking = { awaitingJson(url = null) }
-        syncReplies += awaitingJson()
-        val viewModel = form(client().first)
-        viewModel.submit()
-        advanceUntilIdle()
-        assertNull(viewModel.state.value.checkoutToOpen)
-
-        paymentDown = true
-        viewModel.payNow()
-        advanceUntilIdle()
-        assertEquals(UiMessage(Res.string.booking_payment_unavailable), viewModel.state.value.error)
-        paymentDown = false
-        viewModel.payNow()
-        advanceUntilIdle()
-        assertEquals("https://checkout.stripe.com/c/pay/cs_1", viewModel.state.value.checkoutToOpen)
-        assertNull(viewModel.state.value.error)
     }
 
     /** Le prenotazioni da pagare stanno in un gruppo a parte e si possono annullare. */

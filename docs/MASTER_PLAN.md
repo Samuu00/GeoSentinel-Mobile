@@ -2002,14 +2002,39 @@ Regole comuni:
   "Verrai rimborsato".
 - **Errori:** `payment-unavailable` (503) → "Pagamento non disponibile, riprova tra poco"; `payment-expired` (409) →
   ricarica la prenotazione.
-- **PayPal (dopo, con il backend):** scelta "Carta" / "PayPal" nel foglio "Prenota"; stesso flusso, cambia solo
-  l'URL.
+- **PayPal:** vedi M13.1.
 - Checkpoint:
   - [x] `commonTest`: risposta `PENDING_PAYMENT` → `openCheckout` chiamato una volta; sync fino a `CONFIRMED`; dopo 2
     minuti smette e lascia "In attesa"; retry dall'outbox → stesso URL, nessuna seconda apertura
   - [x] sull'emulatore, chiavi di test del backend: carta 4242… → confermata; carta rifiutata → in attesa, poi
     annullata alla scadenza; annullamento → rimborso nella dashboard di test
   - [ ] sull'iPhone: il ritorno dal browser riporta nell'app e fa il sync
+
+#### M13.1: pagina "Come vuoi pagare?" (su M11.1 del backend, deciso il 30/11)
+
+- **Pagina transitoria** dopo "Conferma" e da "Paga ora": rifugio, date, totale, tempo che resta, due righe grandi
+  **Carta** e **PayPal**, in fondo "Annulla prenotazione" (con conferma). Una rotta propria, non un foglio sopra il
+  foglio "Prenota": serve sia da lì sia da "Prenotazioni".
+- **Scelta:** `POST /bookings/{id}/payment/checkout` con il metodo, poi `rememberCheckoutLauncher` apre `checkoutUrl`.
+  Doppio tocco protetto: durante la richiesta le due righe sono disattivate.
+- **Ritorno:** come in M13, `awaitPayment`. Confermata → conferma del foglio; annullata → "Pagamento non completato";
+  ancora in attesa → si resta nella pagina e si può cambiare metodo. Un cambio di metodo ferma il controllo in corso.
+- **Errori:** 503 → "Pagamento non disponibile, riprova tra poco"; 409 `payment-expired` → "Pagamento non completato".
+- **Outbox:** invariata. La prenotazione rimandata dalla coda arriva in "Da pagare" e si paga da lì.
+- L'app non apre più da sola la pagina di Stripe dopo la prenotazione.
+- **Pulsanti (cambiato il 30/11 su richiesta):** rettangolari e uno sopra l'altro, bianchi in entrambi i temi: portafoglio
+  verde dell'app con "Carta", logo originale di PayPal come vettore nel codice (`refuge/ui/PaymentMethodButton.kt`).
+- **Fatta il 30/11** (scritta da Claude su richiesta): `Route.BookingPayment`, `BookingPaymentScreen` e
+  `BookingPaymentViewModel`; la conferma del foglio è `BookingConfirmation`, riusata dalla pagina. Alla fine del tempo la
+  pagina chiede da sola lo stato. Bug trovato sull'emulatore e corretto: riaprendo "Prenota" il foglio ritrovava il
+  pagamento precedente (`BookingHost` ora mostra il foglio solo dopo `open()`). Review del 30/11 applicata: risposte
+  illeggibili senza crash, rotazione mentre si apre la pagina, Indietro durante l'annullamento, controllo alla scadenza,
+  testo del 503 sull'annullamento, nessun ritentativo automatico sui 503 di `/payment/`.
+- Checkpoint:
+  - [x] `commonTest`: una scelta, una richiesta; cambio di metodo → seconda richiesta e nuovo URL; pagamento arrivato
+    durante la scelta → confermata senza aprire pagine; 409 → scaduta
+  - [x] sull'emulatore: carta, PayPal approvato, PayPal rifiutato e poi carta, "Paga ora" da "Prenotazioni", rimborso
+  - [ ] sull'iPhone: ritorno da PayPal nell'app
 
 ### Milestone 14: impianti sciistici e skipass (su M12 del backend)
 

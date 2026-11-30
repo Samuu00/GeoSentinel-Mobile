@@ -50,6 +50,8 @@ sealed interface Route {
 
     /** Pagina del rifugio con l'id dato. */
     @Serializable data class RefugeDetail(val refugeId: String) : Route
+    /** Pagina "Come vuoi pagare?" della prenotazione con l'id dato, dal foglio "Prenota" e da "Paga ora". */
+    @Serializable data class BookingPayment(val bookingId: String) : Route
 
     // Soccorso: dettaglio aperto dalla scheda Allerte, dalla mappa o dal tocco su una notifica push.
 
@@ -107,7 +109,7 @@ val FormRoutes = setOf(
 
 // Tutte le schermate senza barra in basso: i form, i dettagli di sentiero, rifugio e allerta, le liste personali
 // (che hanno il proprio pulsante Indietro) e l'SOS, che resta una schermata unica senza distrazioni.
-val NoBottomBarRoutes = FormRoutes + Route.TrailDetail::class + Route.RefugeDetail::class + Route.AlertDetail::class +
+val NoBottomBarRoutes = FormRoutes + Route.TrailDetail::class + Route.RefugeDetail::class + Route.BookingPayment::class + Route.AlertDetail::class +
     Route.MyHazards::class + Route.HazardQueue::class + Route.TicketDetail::class + Route.SosEmergency::class + Route.Credits::class
 
 /**

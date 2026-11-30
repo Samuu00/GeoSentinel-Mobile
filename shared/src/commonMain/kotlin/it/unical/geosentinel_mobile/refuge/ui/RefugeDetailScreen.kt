@@ -197,6 +197,7 @@ fun RefugeDetailScreen(
     onBack: () -> Unit,
     onOpenTrail: (String) -> Unit,
     onOpenBookings: () -> Unit,
+    onPay: (bookingId: String) -> Unit,
     canManage: (RefugeResponse) -> Boolean = { false },
     onEditCapacity: (RefugeResponse) -> Unit = {},
     onEditPrice: (RefugeResponse) -> Unit = {},
@@ -324,6 +325,10 @@ fun RefugeDetailScreen(
                     sheetArrival = null
                     onOpenBookings()
                 },
+                onPay = { bookingId ->
+                    sheetArrival = null
+                    onPay(bookingId)
+                },
             )
         }
     }
@@ -335,13 +340,18 @@ fun RefugeDetailScreen(
  * [arrival] (vuota: nessun giorno scelto) e da [guests] persone.
  */
 @Composable
-private fun BookingHost(refuge: RefugeResponse, arrival: String, guests: Int, onClose: () -> Unit, onBooked: () -> Unit, onOpenBookings: () -> Unit) {
+private fun BookingHost(refuge: RefugeResponse, arrival: String, guests: Int, onClose: () -> Unit, onBooked: () -> Unit, onOpenBookings: () -> Unit, onPay: (String) -> Unit) {
     val viewModel = koinViewModel<BookRefugeViewModel>(key = "book-${refuge.id}") { parametersOf(refuge.id, refuge.capacity) }
+    // Il foglio compare solo dopo open(): il ViewModel vive quanto la pagina e prima mostrerebbe l'esito precedente, o
+    // riporterebbe al pagamento di una prenotazione già chiusa.
+    var ready by remember(arrival) { mutableStateOf(false) }
     LaunchedEffect(arrival) {
         viewModel.open(arrival.takeIf { it.isNotEmpty() }?.let(LocalDate::parse))
         viewModel.onGuestsChange(guests)
+        ready = true
     }
-    BookingSheet(refuge.name, refuge.pricePerNightCents, refuge.onlinePayment, viewModel, onDismiss = onClose, onBooked = onBooked, onOpenBookings = onOpenBookings)
+    if (!ready) return
+    BookingSheet(refuge.name, refuge.pricePerNightCents, refuge.onlinePayment, viewModel, onDismiss = onClose, onBooked = onBooked, onOpenBookings = onOpenBookings, onPay = onPay)
 }
 
 // Testata.

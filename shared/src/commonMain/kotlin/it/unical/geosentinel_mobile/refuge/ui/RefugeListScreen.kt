@@ -7,13 +7,9 @@ import geosentinel_mobile.shared.generated.resources.my_bookings_awaiting_title
 import geosentinel_mobile.shared.generated.resources.booking_pay_now
 import geosentinel_mobile.shared.generated.resources.booking_status_awaiting
 import geosentinel_mobile.shared.generated.resources.booking_status_refunded
-import geosentinel_mobile.shared.generated.resources.booking_payment_checking
 import geosentinel_mobile.shared.generated.resources.booking_awaiting_until
-import it.unical.geosentinel_mobile.core.ui.rememberCheckoutLauncher
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.refuge.data.isAwaitingPayment
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import geosentinel_mobile.shared.generated.resources.refuge_per_night_short
 import it.unical.geosentinel_mobile.core.ui.formatEuro
 import androidx.compose.foundation.background
@@ -168,13 +164,14 @@ const val REFUGES_BOOKINGS = 1
  * mappa, quando serve).
  *
  * Prenotazioni: il prossimo soggiorno come un biglietto, poi le prenotazioni in arrivo e quelle passate. Un tocco su
- * una prenotazione apre un foglio con le azioni (apri il rifugio, indicazioni, chiamata, annulla).
+ * una prenotazione apre un foglio con le azioni (apri il rifugio, indicazioni, chiamata, annulla). "Paga ora" apre la
+ * pagina di pagamento ([onPay]).
  *
  * Il segmento scelto ([segment]) è tenuto da App, così "Vedi le prenotazioni" (dal foglio "Prenota" o dal Profilo)
  * apre direttamente la vista giusta.
  */
 @Composable
-fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (String) -> Unit) {
+fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (String) -> Unit, onPay: (String) -> Unit) {
     val listViewModel = koinViewModel<RefugeListViewModel>()
     val bookingsViewModel = koinViewModel<MyBookingsViewModel>()
     val list by listViewModel.state.collectAsStateWithLifecycle()
@@ -196,15 +193,6 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
     // A ogni apertura delle prenotazioni (anche tornando dal foglio "Prenota" di un rifugio) la lista si rilegge: il
     // ViewModel vive quanto la scheda e altrimenti non saprebbe della prenotazione nuova.
     LaunchedEffect(segment) { if (segment == REFUGES_BOOKINGS) bookingsViewModel.reload() }
-
-    // "Paga ora" di una prenotazione in attesa: si apre la pagina e al ritorno si chiede lo stato al server.
-    val openCheckout = rememberCheckoutLauncher(onReturn = bookingsViewModel::onPaymentReturn)
-    LaunchedEffect(bookings.checkoutToOpen) {
-        bookings.checkoutToOpen?.let { url ->
-            bookingsViewModel.onCheckoutOpened()
-            openCheckout(url)
-        }
-    }
 
     // Id della prenotazione di cui è aperto il foglio delle azioni e di quella in attesa di conferma dell'annullamento.
     var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -236,6 +224,7 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
                 viewModel = bookingsViewModel,
                 onExplore = { onSegment(REFUGES_EXPLORE) },
                 onOpen = { actionsFor = it },
+                onPay = onPay,
             )
         }
     }
@@ -248,7 +237,7 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
             canCancel = bookingsViewModel.canCancel(opened),
             onPay = {
                 actionsFor = null
-                bookingsViewModel.payNow(opened)
+                onPay(opened.id)
             },
             onOpenRefuge = {
                 actionsFor = null
@@ -425,6 +414,7 @@ private fun LazyListScope.bookingItems(
     viewModel: MyBookingsViewModel,
     onExplore: () -> Unit,
     onOpen: (String) -> Unit,
+    onPay: (String) -> Unit,
 ) {
     val cancelError = state.cancelError
     if (cancelError != null) {
@@ -464,8 +454,7 @@ private fun LazyListScope.bookingItems(
                         AwaitingPayment(
                             booking,
                             state.refugeNames[booking.refugeId],
-                            checking = state.checkingPayment == booking.id,
-                            onPay = { viewModel.payNow(booking) },
+                            onPay = { onPay(booking.id) },
                             onClick = { onOpen(booking.id) },
                         )
                     }
@@ -651,20 +640,15 @@ private fun NextStay(booking: BookingResponse, refuge: RefugeResponse?, today: L
 
 /** Prenotazione da pagare: il biglietto con la scadenza del pagamento e "Paga ora". */
 @Composable
-private fun AwaitingPayment(booking: BookingResponse, refugeName: String?, checking: Boolean, onPay: () -> Unit, onClick: () -> Unit) {
-    val expiry = booking.paymentExpiresAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.time
-        ?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
+private fun AwaitingPayment(booking: BookingResponse, refugeName: String?, onPay: () -> Unit, onClick: () -> Unit) {
+    val expiry = booking.paymentExpiresAt?.hourLabel()
     Box(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
         StayTicket(
             refugeName = refugeName ?: stringResource(Res.string.my_bookings_refuge_unknown),
             checkIn = booking.checkIn,
             checkOut = booking.checkOut,
             guests = booking.guests,
-            note = when {
-                checking -> stringResource(Res.string.booking_payment_checking)
-                expiry != null -> stringResource(Res.string.booking_awaiting_until, expiry)
-                else -> stringResource(Res.string.booking_status_awaiting)
-            },
+            note = if (expiry != null) stringResource(Res.string.booking_awaiting_until, expiry) else stringResource(Res.string.booking_status_awaiting),
             totalCents = booking.totalPriceCents,
             modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
             actions = { PrimaryPillButton(stringResource(Res.string.booking_pay_now), onClick = onPay) },

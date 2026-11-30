@@ -9,6 +9,8 @@ gestori del parco e soccorritori. **Kotlin Multiplatform** (Android + iOS), unic
 
 **30/11: M13 fatta** (pagamento con carta su M11 del backend, scritta da Claude su richiesta: `rememberCheckoutLauncher`, `PaymentReturnActivity`, gruppo "Da pagare", rimborso; 405 test host, provata sull'emulatore con Stripe; iOS da compilare in CI e provare).
 
+**30/11: M13.1 fatta** (pagina "Come vuoi pagare?" con carta o PayPal su M11.1 del backend, scritta da Claude su richiesta: `Route.BookingPayment`, `refuge/ui/BookingPayment*`, `PaymentMethodButton` con il portafoglio verde per la carta e il logo originale di PayPal; 414 test host, provata sull'emulatore; iPhone da provare).
+
 **Stato (23/11/2026, in ordine di data; progetto di tesi triennale, gira solo in locale):** M0 e M1 fatte (checkpoint aperti: Accessibility Scanner, simulatore iPhone; job `ios` verde dal 12/10).
 M2 fatta: `SecureTokenStore` (Keystore + DataStore cifrato, Keychain), `SessionManager` con login, registrazione,
 logout, refresh unico, nome, cambio password e cancellazione dell'account. M3.1 fatta: mappa (Stradale chiara/scura e
@@ -178,7 +180,7 @@ shared/src/
 - **Interfaccia:**
   - colori solo da `MaterialTheme.colorScheme`, mai esadecimali nei componenti (eccezioni: `EmergencyRed`, le
     anteprime del selettore della mappa, che riproducono i colori degli stili, i segnaposti della mappa (`Marker*`,
-    `LocationBlue`, nomi sopra la mappa) e il pulsante "Continua con Google",
+    `LocationBlue`, nomi sopra la mappa), i pulsanti di pagamento (`PaymentMethodButton`) e il pulsante "Continua con Google",
     che segue le linee guida di Google in `auth/ui/GoogleSignInButton.kt`);
   - il rosso solo per SOS, pericoli `CRITICAL` e sentieri `CLOSED` (questi sempre tratteggiati e con l'etichetta "Chiuso"); gli errori usano il ruolo `error` del tema (prugna);
   - contrasto almeno WCAG AA, verificato in chiaro e in scuro;

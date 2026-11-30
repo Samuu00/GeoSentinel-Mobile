@@ -39,6 +39,7 @@ import it.unical.geosentinel_mobile.media.data.MediaUploader
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
 import it.unical.geosentinel_mobile.refuge.data.RefugeRepository
 import it.unical.geosentinel_mobile.refuge.ui.BookRefugeViewModel
+import it.unical.geosentinel_mobile.refuge.ui.BookingPaymentViewModel
 import it.unical.geosentinel_mobile.refuge.ui.MyBookingsViewModel
 import it.unical.geosentinel_mobile.refuge.ui.RefugeDetailViewModel
 import it.unical.geosentinel_mobile.refuge.ui.RefugeListViewModel
@@ -213,6 +214,7 @@ fun coreModule(
         val session = get<SessionManager>()
         MyBookingsViewModel(get(), get(), ownerId = { session.currentUserId() })
     }
+    viewModel { (bookingId: String) -> BookingPaymentViewModel(bookingId, get(), get()) }
     // SOS dell'escursionista, che osserva lo stato della sessione.
     viewModel { SosViewModel(get(), get<SessionManager>().state) }
     // Soccorso.
