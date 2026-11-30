@@ -52,12 +52,9 @@ sealed interface NearbyTrails {
 /** Un punto con un nome, usato come destinazione del percorso (un POI toccato o un punto tenuto premuto sulla mappa). */
 data class Place(val name: String, val point: GeoPoint)
 
-/** Punto di partenza del percorso: la posizione dell'utente oppure il centro della mappa (un luogo scelto spostandola). */
-enum class RouteOrigin { MyLocation, MapCenter }
-
 /** Esito del calcolo del percorso. */
 sealed interface RouteResult {
-    /** La schermata deve fornire il punto di partenza (una posizione recente o il centro della mappa). */
+    /** La schermata deve fornire il punto di partenza, la posizione dell'utente. */
     data object WaitingForOrigin : RouteResult
 
     /** Richiesta al server in corso. */
@@ -73,10 +70,10 @@ sealed interface RouteResult {
     data class Failed(val message: UiMessage) : RouteResult
 }
 
-/** Il percorso da A a B in corso di definizione, sul modello delle app di navigazione: destinazione, partenza ed esito. */
-data class RoutePlan(val destination: Place, val origin: RouteOrigin, val result: RouteResult) {
+/** Il percorso dalla posizione dell'utente a un luogo: destinazione ed esito. */
+data class RoutePlan(val destination: Place, val result: RouteResult) {
     /** Nei log niente nomi né posizioni. */
-    override fun toString() = "RoutePlan(origin=$origin, result=${result::class.simpleName})"
+    override fun toString() = "RoutePlan(result=${result::class.simpleName})"
 }
 
 /**
@@ -298,12 +295,12 @@ class TrailMapViewModel(private val repository: TrailRepository) : ViewModel() {
     private var routeJob: Job? = null
 
     /** Azione "Indicazioni" verso [destination]: si parte dalla posizione dell'utente, che la schermata deve fornire. */
-    fun routeTo(destination: Place) = startRoute(RoutePlan(destination, RouteOrigin.MyLocation, RouteResult.WaitingForOrigin))
+    fun routeTo(destination: Place) = startRoute(RoutePlan(destination, RouteResult.WaitingForOrigin))
 
-    /** Cambia il tipo di partenza; la schermata dovrà fornire il nuovo punto. */
-    fun setRouteOrigin(origin: RouteOrigin) {
+    /** "Riprova": torna ad aspettare la posizione dell'utente, verso la stessa destinazione. */
+    fun retryRoute() {
         val plan = _state.value.route ?: return
-        startRoute(plan.copy(origin = origin, result = RouteResult.WaitingForOrigin))
+        startRoute(plan.copy(result = RouteResult.WaitingForOrigin))
     }
 
     /** La schermata fornisce il punto di partenza [from]: parte il calcolo del percorso sul server. */
@@ -343,7 +340,8 @@ class TrailMapViewModel(private val repository: TrailRepository) : ViewModel() {
         val Debounce = 400.milliseconds
 
         /**
-         * Zoom minimo da cui si caricano i sentieri. A zoom 9 la vista copre circa 50 km: si disegnano solo i sentieri
+         * Zoom minimo da cui si caricano i sentieri. Vale anche per POI, rifugi e pericoli, così allontanandosi gli
+         * elementi della mappa scompaiono tutti insieme. A zoom 9 la vista copre circa 50 km: si disegnano solo i sentieri
          * vicini e non tutta la Calabria, che a zoom più bassi rallentava la mappa su iPhone.
          */
         const val MinTrailZoom = 9.0
@@ -353,7 +351,7 @@ class TrailMapViewModel(private val repository: TrailRepository) : ViewModel() {
          * server, quindi la risposta è parziale (fino a 300 POI, i più vicini al centro) e quelli ai bordi arrivano
          * avvicinandosi; sulla mappa quelli che si sovrappongono vengono nascosti.
          */
-        const val MinPoiZoom = 9.0
+        const val MinPoiZoom = MinTrailZoom
 
         /** Margine caricato attorno alla vista su ogni lato, come frazione della sua larghezza e altezza. */
         private const val Margin = 0.5

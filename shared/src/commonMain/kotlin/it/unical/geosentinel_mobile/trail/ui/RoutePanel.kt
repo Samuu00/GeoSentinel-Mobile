@@ -4,10 +4,8 @@ package it.unical.geosentinel_mobile.trail.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -16,11 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,11 +34,11 @@ import androidx.compose.ui.unit.dp
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.route_close
 import geosentinel_mobile.shared.generated.resources.route_from
-import geosentinel_mobile.shared.generated.resources.route_from_map
 import geosentinel_mobile.shared.generated.resources.route_from_me
 import geosentinel_mobile.shared.generated.resources.route_loading
 import geosentinel_mobile.shared.generated.resources.route_summary
 import geosentinel_mobile.shared.generated.resources.route_to
+import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.core.ui.AppIcons
 import it.unical.geosentinel_mobile.core.ui.islandShadow
 import it.unical.geosentinel_mobile.core.ui.resolve
@@ -48,13 +46,12 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Pannello del percorso da A a B, un'isola fluttuante con lo stesso aspetto della card dei POI. Nella riga "Da" si
- * sceglie la partenza tra la posizione dell'utente e il centro della mappa ([onOrigin]); nella riga "A" c'è la
- * destinazione; sotto compaiono lunghezza e numero di sentieri del percorso, l'attesa oppure l'errore. La X chiude il
- * percorso con [onClose].
+ * Pannello del percorso da A a B, un'isola fluttuante con lo stesso aspetto della card dei POI. La riga "Da" è
+ * sempre la posizione dell'utente, la riga "A" la destinazione; sotto compaiono lunghezza e numero di sentieri del
+ * percorso, l'attesa oppure l'errore con "Riprova" ([onRetry]). La X chiude il percorso con [onClose].
  */
 @Composable
-internal fun RoutePanel(plan: RoutePlan, onOrigin: (RouteOrigin) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RoutePanel(plan: RoutePlan, onRetry: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -64,17 +61,9 @@ internal fun RoutePanel(plan: RoutePlan, onOrigin: (RouteOrigin) -> Unit, onClos
         modifier = modifier.widthIn(max = 560.dp).islandShadow(MaterialTheme.shapes.large).pointerInput(Unit) { detectTapGestures() },
     ) {
         Column(Modifier.padding(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, end = 12.dp)) {
                 Label(Res.string.route_from)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    RouteOrigin.entries.forEach { origin ->
-                        FilterChip(
-                            selected = plan.origin == origin,
-                            onClick = { onOrigin(origin) },
-                            label = { Text(stringResource(if (origin == RouteOrigin.MyLocation) Res.string.route_from_me else Res.string.route_from_map), maxLines = 1) },
-                        )
-                    }
-                }
+                Text(stringResource(Res.string.route_from_me), style = MaterialTheme.typography.bodyLarge)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(Res.string.route_to)
@@ -112,7 +101,10 @@ internal fun RoutePanel(plan: RoutePlan, onOrigin: (RouteOrigin) -> Unit, onClos
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    is RouteResult.Failed -> Text(result.message.resolve(), style = MaterialTheme.typography.bodyMedium, color = colors.error)
+                    is RouteResult.Failed -> {
+                        Text(result.message.resolve(), style = MaterialTheme.typography.bodyMedium, color = colors.error, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onRetry) { Text(stringResource(Res.string.trail_retry)) }
+                    }
                 }
             }
         }

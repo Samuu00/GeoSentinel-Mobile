@@ -13,6 +13,7 @@ import it.unical.geosentinel_mobile.api.model.SosAlertResponse
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.toPosition
 import it.unical.geosentinel_mobile.core.ui.theme.EmergencyRed
+import it.unical.geosentinel_mobile.trail.ui.fadeInFrom
 import it.unical.geosentinel_mobile.trail.ui.idClickHandler
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -52,9 +53,13 @@ fun SosAlertMarkers(alerts: List<SosAlertResponse>, light: Color, onAlertClick: 
     }
     val source = rememberGeoJsonSource(GeoJsonData.Features(FeatureCollection(features)))
     val onClick = remember(onAlertClick) { idClickHandler(onAlertClick) }
+    val from = RescueMapViewModel.MinZoom
     CircleLayer(
         id = "allerte-sfondo",
         source = source,
+        minZoom = from.toFloat(),
+        opacity = fadeInFrom(from),
+        strokeOpacity = fadeInFrom(from),
         color = switch(feature["status"], case(SosAlertResponse.Status.ACTIVE.value, const(EmergencyRed)), fallback = const(light)),
         radius = switch(feature["status"], case(SosAlertResponse.Status.ACTIVE.value, const(19.dp)), fallback = const(15.dp)),
         strokeColor = switch(feature["status"], case(SosAlertResponse.Status.ACTIVE.value, const(light)), fallback = const(EmergencyRed)),
@@ -65,6 +70,8 @@ fun SosAlertMarkers(alerts: List<SosAlertResponse>, light: Color, onAlertClick: 
     SymbolLayer(
         id = "allerte-simbolo",
         source = source,
+        minZoom = from.toFloat(),
+        iconOpacity = fadeInFrom(from),
         iconImage = image(rememberVectorPainter(Icons.Filled.Notifications), DpSize(20.dp, 20.dp), drawAsSdf = true),
         iconColor = switch(feature["status"], case(SosAlertResponse.Status.ACTIVE.value, const(light)), fallback = const(EmergencyRed)),
         iconAllowOverlap = const(true),

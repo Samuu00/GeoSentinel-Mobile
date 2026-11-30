@@ -6,6 +6,9 @@ package it.unical.geosentinel_mobile.trail.ui
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -85,6 +88,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -128,6 +133,7 @@ import it.unical.geosentinel_mobile.core.location.GeoPoint
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.distanceTo
 import it.unical.geosentinel_mobile.core.location.toPosition
+import it.unical.geosentinel_mobile.core.ui.rememberReduceMotion
 import it.unical.geosentinel_mobile.core.ui.resolve
 import it.unical.geosentinel_mobile.core.ui.SegmentedControl
 import it.unical.geosentinel_mobile.core.ui.TonalPillButton
@@ -159,6 +165,9 @@ import it.unical.geosentinel_mobile.rescue.ui.SosAlertMarkers
 import it.unical.geosentinel_mobile.trail.data.MapSettings
 import it.unical.geosentinel_mobile.trail.data.MapType
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -178,15 +187,17 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.image
 import androidx.compose.ui.unit.DpSize
 import org.maplibre.compose.location.LocationPermission
 import org.maplibre.compose.location.LocationState
+import org.maplibre.compose.location.HeadingRequest
+import org.maplibre.compose.location.rememberDefaultHeadingProvider
 import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.location.rememberSystemSettingsLauncher
 import org.maplibre.compose.map.MapState
@@ -209,6 +220,19 @@ internal val DefaultArea = GeoPoint(lat = 39.33, lon = 16.55)
 
 /** Zoom iniziale della mappa. */
 private const val DefaultZoom = 9.5
+
+/** Margine tra il percorso e i bordi della parte libera della mappa. */
+private val RouteMargin = 32.dp
+
+/** Margine a destra, dove i comandi della mappa coprirebbero la partenza o l'arrivo. */
+private val RouteControlsMargin = 84.dp
+
+/** Zoom massimo all'apertura di un percorso: uno di pochi metri non deve finire ingrandito al massimo. */
+private const val RouteMaxZoom = 16.0
+
+/** Durata del movimento della camera verso il percorso e del disegno del tracciato che lo segue. */
+private val RouteCameraTime = 500.milliseconds
+private const val RouteDrawMillis = 900
 
 /** Zoom minimo dopo "La mia posizione". */
 private const val MyLocationZoom = 14.0
@@ -335,7 +359,11 @@ fun MapScreen(
     // Provider di posizione predefinito di MapLibre (LocationManager su Android, CLLocationManager su iOS). Non chiede
     // il permesso da solo: se c'è già il pallino compare subito, altrimenti la mappa funziona lo stesso partendo
     // dall'area predefinita.
-    val location = rememberLocationState()
+    // Con la bussola del telefono, per il fascio che mostra dove guarda; la frequenza basta a farlo girare con fluidità.
+    val location = rememberLocationState(
+        headingProvider = rememberDefaultHeadingProvider(),
+        headingRequest = HeadingRequest(minimumInterval = 100.milliseconds),
+    )
     val mapSettings = koinInject<MapSettings>()
     val mapType = rememberSavedMapType()
     val style = rememberMapStyle(mapType)
@@ -381,7 +409,18 @@ fun MapScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     // Foglio "Vicino a te" aperto o chiuso, come l'ha lasciato l'utente (salvato in DataStore).
     val nearMeOpen by mapSettings.nearMeOpen.collectAsState(initial = true)
-    val peekSpace = if (nearMeOpen) PeekSpace else PeekClosedSpace
+    // Spazio coperto in basso: il pannello del percorso, misurato, oppure il foglio "Vicino a te".
+    var routePanelHeight by remember { mutableStateOf(0.dp) }
+    val peekSpace = when {
+        ui.route != null -> routePanelHeight + 8.dp
+        nearMeOpen -> PeekSpace
+        else -> PeekClosedSpace
+    }
+    // Parte del percorso già disegnata, da 0 a 1; un percorso nuovo riparte da zero.
+    val foundRoute = ui.route?.result as? RouteResult.Found
+    val routeDrawn = remember(foundRoute) { Animatable(0f) }
+    val still = rememberReduceMotion()
+    val density = LocalDensity.current
     // POI selezionato. Si usa remember e non rememberSaveable di proposito: tornando sulla mappa da un'altra pagina o
     // scheda la card del POI deve essere chiusa.
     var selectedPoiId by remember { mutableStateOf<String?>(null) }
@@ -401,16 +440,14 @@ fun MapScreen(
         // simboli.
         val plan = ui.route
         (plan?.result as? RouteResult.Found)?.let { found ->
-            val positions = remember(found.path) { found.path.toPositions() }
-            val destination = plan.destination.point.toPosition()
-            if (positions.isNotEmpty()) {
-                RouteConnectors(
-                    remember(found, destination) { listOf(found.from.toPosition() to positions.first(), positions.last() to destination) },
-                    color = colors.tertiary,
-                )
-            }
-            RouteLine(positions, color = colors.tertiary, casing = casing)
-            RouteDestination(destination)
+            AnimatedRoute(
+                from = found.from.toPosition(),
+                path = remember(found.path) { found.path.toPositions() },
+                destination = plan.destination.point.toPosition(),
+                drawn = { routeDrawn.value },
+                color = colors.tertiary,
+                casing = casing,
+            )
         }
         PoiMarkers(
             ui.pois,
@@ -424,6 +461,7 @@ fun MapScreen(
         if (onOpenRefuge != null) {
             RefugeMarkers(refuges, label = mapLabelInk(mapIsDark), halo = mapLabelHalo(mapIsDark), onRefugeClick = onOpenRefuge)
         }
+        if (plan?.result is RouteResult.Found) RouteDestination(plan.destination.point.toPosition())
         // I pericoli stanno sopra sentieri, POI e rifugi: un pericolo non deve restare nascosto.
         HazardMarkers(hazardUi.shown, halo = casing, otherColor = if (dark) MapMutedDark else MapMutedLight) { id ->
             selectedPoiId = null
@@ -433,17 +471,8 @@ fun MapScreen(
         if (onOpenAlert != null) {
             SosAlertMarkers(alerts, light = if (dark) MapMarkerFillDark else MapMarkerFillLight, onAlertClick = onOpenAlert)
         }
-        // Il pallino della posizione sta sopra tutto. Come su iPhone: pallino blu con l'anello bianco, cerchio della
-        // precisione azzurro tenue e cono della direzione.
-        LocationIndicatorLayer(
-            id = "posizione",
-            locationState = location,
-            topImage = image(rememberLocationDot(), DpSize(24.dp, 24.dp)),
-            shadowImage = null,
-            bearingAccuracyColor = const(LocationBlue.copy(alpha = 0.25f)),
-            accuracyRadiusColor = LocationBlue.copy(alpha = 0.12f),
-            accuracyRadiusBorderColor = LocationBlue.copy(alpha = 0.35f),
-        )
+        // Il pallino della posizione sta sopra tutto.
+        UserLocation(location)
     }
     val settings = rememberSystemSettingsLauncher()
     val scope = rememberCoroutineScope()
@@ -525,30 +554,36 @@ fun MapScreen(
         hazardViewModel.onNearbyNoFix()
     }
 
-    // Percorso da A a B: la partenza è la posizione dell'utente oppure il centro della mappa.
+    // Percorso da A a B: la partenza è sempre la posizione dell'utente.
     val route = ui.route
     val waitingForRouteOrigin = route?.result == RouteResult.WaitingForOrigin
-    LaunchedEffect(waitingForRouteOrigin, route?.origin, location.lastLocation) {
+    LaunchedEffect(waitingForRouteOrigin, location.lastLocation) {
         if (!waitingForRouteOrigin) return@LaunchedEffect
-        when (route?.origin) {
-            RouteOrigin.MapCenter -> viewModel.onRouteOrigin(mapState.cameraPosition.target.toGeoPoint())
-            // Qui basta l'ultima posizione nota: aspettarne una nuova rallenterebbe il calcolo del percorso.
-            else -> location.lastLocation?.position?.toGeoPoint()?.let(viewModel::onRouteOrigin)
-        }
+        // Qui basta l'ultima posizione nota: aspettarne una nuova rallenterebbe il calcolo del percorso.
+        location.lastLocation?.position?.toGeoPoint()?.let(viewModel::onRouteOrigin)
     }
-    // L'attesa della posizione parte solo quando il permesso è concesso: altrimenti scadrebbe mentre l'utente legge i
-    // dialoghi, mostrando "posizione non disponibile".
-    LaunchedEffect(waitingForRouteOrigin, route?.origin, location.permission) {
-        if (!waitingForRouteOrigin || route?.origin != RouteOrigin.MyLocation) return@LaunchedEffect
-        if (location.permission !is LocationPermission.Granted) return@LaunchedEffect
+    // L'attesa della posizione parte quando i dialoghi dell'app sono chiusi, altrimenti scadrebbe mentre l'utente li legge,
+    // e riparte quando cambia il permesso. Scade anche se il permesso viene negato nel dialogo di sistema.
+    LaunchedEffect(waitingForRouteOrigin, location.permission, prompt) {
+        if (!waitingForRouteOrigin || prompt != LocationPrompt.None) return@LaunchedEffect
         delay(FixWait)
         viewModel.onRouteNoFix()
     }
-    // Percorso trovato: la mappa lo inquadra tutto, lasciando spazio alla ricerca in alto e al pannello in basso.
-    val foundPath = (route?.result as? RouteResult.Found)?.path
-    LaunchedEffect(foundPath) {
-        val bounds = foundPath?.let { GeoBounds.around(it.toPositions()) } ?: return@LaunchedEffect
-        mapState.fitCameraToBounds(bounds.toBoundingBox(), fitPadding = DpPadding(left = 48.dp, top = 120.dp, right = 48.dp, bottom = bottomBar + 200.dp))
+    // Percorso trovato: la mappa lo inquadra tutto, partenza e arrivo compresi, poi il tracciato si disegna man mano.
+    LaunchedEffect(foundRoute) {
+        val found = foundRoute ?: return@LaunchedEffect
+        val ends = listOfNotNull(found.from.toPosition(), route?.destination?.point?.toPosition())
+        val bounds = GeoBounds.around(found.path.toPositions() + ends) ?: return@LaunchedEffect
+        // In un job a parte: un gesto dell'utente annulla il movimento della camera, ma il percorso va disegnato lo stesso.
+        launch {
+            // Il margine si somma a viewportInsets, che già tiene conto della ricerca in alto e del pannello in basso.
+            val camera = mapState.cameraForBounds(bounds.toBoundingBox(), fitPadding = DpPadding(RouteMargin, RouteMargin, RouteControlsMargin, RouteMargin))
+            mapState.animateCamera(
+                CameraUpdate(target = camera.target, zoom = min(camera.zoom, RouteMaxZoom), bearing = 0.0, tilt = 0.0),
+                CameraAnimation.Ease(if (still) Duration.ZERO else RouteCameraTime),
+            )
+        }.join()
+        if (still) routeDrawn.snapTo(1f) else routeDrawn.animateTo(1f, tween(RouteDrawMillis, easing = FastOutSlowInEasing))
     }
 
     // Scheda scelta nel foglio "Vicino a te"; resta l'ultima scelta.
@@ -580,12 +615,19 @@ fun MapScreen(
         }
     }
 
+    // Chiude il dialogo della posizione. Senza permesso il percorso non può partire: mostra subito l'errore con "Riprova"
+    // (confermando il dialogo, retryRoute lo rimette in attesa).
+    fun dismissPrompt() {
+        prompt = LocationPrompt.None
+        if (goal == LocationGoal.Route) viewModel.onRouteNoFix()
+    }
+
     // Avvia il percorso verso [place], chiudendo le card aperte.
     fun directionsTo(place: Place) {
         selectedPoiId = null
         hazardViewModel.clearSelection()
         viewModel.routeTo(place)
-        // Senza il permesso si spiega e lo si chiede; nel frattempo si può scegliere come partenza il centro della mappa.
+        // Senza il permesso si spiega e lo si chiede.
         withLocation(LocationGoal.Route) {}
     }
     LaunchedEffect(pendingRoute) {
@@ -730,12 +772,13 @@ fun MapScreen(
         if (route != null && selectedPoiId == null && hazardUi.selected == null) {
             RoutePanel(
                 plan = route,
-                onOrigin = viewModel::setRouteOrigin,
+                onRetry = { withLocation(LocationGoal.Route, viewModel::retryRoute) },
                 onClose = viewModel::closeRoute,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp)
+                    .onSizeChanged { size -> routePanelHeight = with(density) { size.height.toDp() } },
             )
         } else if (route == null && selectedPoiId == null && hazardUi.selected == null) {
             NearMePeek(
@@ -864,18 +907,18 @@ fun MapScreen(
                     LocationGoal.Nearby -> viewModel.onNearbyRequested()
                     LocationGoal.NearbyHazards -> hazardViewModel.onNearbyRequested()
                     // Fa ripartire l'attesa della posizione, che nel frattempo potrebbe essere scaduta.
-                    LocationGoal.Route -> viewModel.setRouteOrigin(RouteOrigin.MyLocation)
+                    LocationGoal.Route -> viewModel.retryRoute()
                 }
                 location.requestPermission()
             },
-            onDismiss = { prompt = LocationPrompt.None },
+            onDismiss = ::dismissPrompt,
         )
         LocationPrompt.Denied -> LocationDialog(
             title = Res.string.location_denied_title,
             body = Res.string.location_denied_body,
             confirm = Res.string.location_open_settings,
             onConfirm = { settings.openApplicationSettings() },
-            onDismiss = { prompt = LocationPrompt.None },
+            onDismiss = ::dismissPrompt,
         )
         LocationPrompt.None -> Unit
     }

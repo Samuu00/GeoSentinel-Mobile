@@ -333,4 +333,21 @@ class RefugeViewModelsTest {
 
         assertTrue(calls.isEmpty())
     }
+
+    /** Allontanandosi sotto la soglia i rifugi restano nella lista: li nasconde la mappa in dissolvenza, con il resto. */
+    @Test
+    fun `sulla mappa sotto lo zoom minimo i rifugi gia caricati restano`() = runTest {
+        val viewModel = RefugeMapViewModel(repository())
+        viewModel.setEnabled(true)
+        viewModel.onCameraIdle(GeoBounds.of(16.40, 39.25, 16.50, 39.31), zoom = 12.0)
+        advanceUntilIdle()
+        val shown = viewModel.state.value
+        assertTrue(shown.isNotEmpty())
+
+        viewModel.onCameraIdle(GeoBounds.of(15.0, 38.0, 18.0, 41.0), zoom = RefugeMapViewModel.MinZoom - 1)
+        advanceUntilIdle()
+
+        assertEquals(shown, viewModel.state.value)
+        assertEquals(1, calls.size)
+    }
 }

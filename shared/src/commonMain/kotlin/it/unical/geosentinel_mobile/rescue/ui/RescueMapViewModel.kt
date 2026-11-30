@@ -94,18 +94,13 @@ class RescueMapViewModel(private val rescue: RescueRepository) : ViewModel() {
     }
 
     /**
-     * Carica le allerte per la vista [request]. Sotto [MinZoom] la lista si svuota. Si salta la richiesta se la vista
+     * Carica le allerte per la vista [request]. Sotto [MinZoom] non si chiede nulla e la
+     * lista resta: la nasconde la mappa in dissolvenza. Si salta la richiesta se la vista
      * è dentro un'area caricata da meno di [MaxAge]; il risultato conta come area completa solo se il server non ha
      * tagliato la lista e il raggio è dentro il suo limite.
      */
     private suspend fun load(request: Request) {
-        if (request.zoom < MinZoom) {
-            _state.value = emptyList()
-            _partial.value = true
-            // La lista ora è vuota: tornando a uno zoom più vicino nella stessa area bisogna ricaricare.
-            loaded = null
-            return
-        }
+        if (request.zoom < MinZoom) return
         val previous = loaded
         if (previous != null && request.bounds in previous.bounds && previous.at.elapsedNow() < MaxAge) return
         val area = request.bounds.expandedBy(Margin)

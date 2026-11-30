@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.error_generic
 import geosentinel_mobile.shared.generated.resources.trails_nearby_no_fix
+import it.unical.geosentinel_mobile.trail.ui.TrailMapViewModel
 import it.unical.geosentinel_mobile.api.model.HazardResponse
 import it.unical.geosentinel_mobile.core.location.GeoBounds
 import it.unical.geosentinel_mobile.core.location.GeoPoint
@@ -164,17 +165,13 @@ class HazardMapViewModel(private val hazards: HazardRepository) : ViewModel() {
     }
 
     /**
-     * Carica i pericoli per una richiesta. Sotto lo zoom minimo o fuori dal limite svuota il livello; se la vista è già
+     * Carica i pericoli per una richiesta. Sotto lo zoom minimo non fa nulla (il livello lo nasconde la mappa in
+     * dissolvenza); fuori dal limite svuota il livello; se la vista è già
      * coperta da un caricamento recente non fa nulla; altrimenti chiede al server i pericoli nel cerchio che contiene
      * l'area allargata.
      */
     private suspend fun load(request: Request) {
-        if (request.zoom < MinZoom) {
-            _state.update { it.copy(hazards = emptyList(), failed = false) }
-            // La lista ora è vuota, quindi tornando a uno zoom maggiore nella stessa area bisogna ricaricare.
-            loaded = null
-            return
-        }
+        if (request.zoom < MinZoom) return
         // Vista e area da caricare vengono ritagliate sul limite dei 50 km. Anche l'area salvata in loaded è ritagliata,
         // quindi il confronto "vista contenuta nell'area" resta corretto quando la vista sporge oltre il bordo.
         val view = request.bounds.within(request.limit)
@@ -276,8 +273,8 @@ class HazardMapViewModel(private val hazards: HazardRepository) : ViewModel() {
         /** Attesa dopo l'ultimo movimento della mappa prima di caricare. */
         val Debounce = 400.milliseconds
 
-        /** Zoom minimo da cui si mostrano i pericoli: a zoom 7 l'intera Calabria sta sullo schermo. */
-        const val MinZoom = 7.0
+        /** Zoom minimo da cui si mostrano i pericoli, lo stesso di tutti gli elementi della mappa. */
+        const val MinZoom = TrailMapViewModel.MinTrailZoom
 
         /** Età oltre la quale si richiede di nuovo anche un'area già caricata, perché i pericoli cambiano spesso. */
         val MaxAge = 5.minutes

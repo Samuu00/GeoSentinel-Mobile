@@ -172,9 +172,9 @@ class HazardMapViewModelTest {
         assertEquals(HazardMapUiState(), viewModel.state.value)
     }
 
-    /** Sotto lo zoom minimo non parte nessuna richiesta e il livello si svuota. */
+    /** Sotto lo zoom minimo non parte nessuna richiesta e la lista resta: la nasconde la mappa in dissolvenza. */
     @Test
-    fun `sotto lo zoom minimo niente richiesta e livello vuoto`() = runTest {
+    fun `sotto lo zoom minimo niente richiesta e la lista resta`() = runTest {
         val viewModel = viewModel()
         viewModel.setEnabled(true)
         viewModel.onCameraIdle(sila, zoom = 12.0)
@@ -184,7 +184,7 @@ class HazardMapViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, calls.size)
-        assertTrue(viewModel.state.value.hazards.isEmpty())
+        assertEquals(2, viewModel.state.value.hazards.size)
     }
 
     /** Una vista contenuta nell'area già caricata non richiama il server. */
@@ -201,7 +201,7 @@ class HazardMapViewModelTest {
         assertEquals(1, calls.size)
     }
 
-    /** Dopo uno zoom indietro sotto la soglia e uno di nuovo avanti nella stessa area, i pericoli vengono ricaricati. */
+    /** Dopo uno zoom indietro sotto la soglia e uno di nuovo avanti nella stessa area, i pericoli ci sono ancora senza richiederli. */
     @Test
     fun `dopo uno zoom indietro e uno avanti nella stessa area i pericoli tornano`() = runTest {
         val viewModel = viewModel()
@@ -210,12 +210,11 @@ class HazardMapViewModelTest {
         advanceUntilIdle()
         viewModel.onCameraIdle(sila, zoom = 6.0)
         advanceUntilIdle()
-        assertTrue(viewModel.state.value.hazards.isEmpty())
 
         viewModel.onCameraIdle(sila, zoom = 12.0)
         advanceUntilIdle()
 
-        assertEquals(2, calls.size)
+        assertEquals(1, calls.size)
         assertEquals(2, viewModel.state.value.hazards.size)
     }
 

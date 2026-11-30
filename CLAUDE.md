@@ -11,6 +11,8 @@ gestori del parco e soccorritori. **Kotlin Multiplatform** (Android + iOS), unic
 
 **30/11: M13.1 fatta** (pagina "Come vuoi pagare?" con carta o PayPal su M11.1 del backend, scritta da Claude su richiesta: `Route.BookingPayment`, `refuge/ui/BookingPayment*`, `PaymentMethodButton` con il portafoglio verde per la carta e il logo originale di PayPal; 414 test host, provata sull'emulatore; iPhone da provare).
 
+**30/11: percorso e mappa** (scritto da Claude su richiesta): percorso solo dalla propria posizione (`RouteOrigin` tolto, "Riprova" con `retryRoute`), camera con `cameraForBounds` (il `fitPadding` si somma a `viewportInsets`: mai contare due volte ricerca e pannello), tracciato disegnato man mano con il gradiente di `AnimatedRoute` (`lineMetrics`), segnaposto dell'arrivo sopra POI e rifugi, fascio della bussola (`UserLocation`). Sentieri, POI, rifugi e pericoli hanno **una sola soglia** (`TrailMapViewModel.MinTrailZoom`) e sotto la soglia i ViewModel non svuotano la lista: la dissolvenza la fa la mappa (`fadeInFrom`). Le allerte SOS restano visibili fino a zoom 7, con la stessa dissolvenza. Provato sull'emulatore; iPhone da provare.
+
 **Stato (23/11/2026, in ordine di data; progetto di tesi triennale, gira solo in locale):** M0 e M1 fatte (checkpoint aperti: Accessibility Scanner, simulatore iPhone; job `ios` verde dal 12/10).
 M2 fatta: `SecureTokenStore` (Keystore + DataStore cifrato, Keychain), `SessionManager` con login, registrazione,
 logout, refresh unico, nome, cambio password e cancellazione dell'account. M3.1 fatta: mappa (Stradale chiara/scura e

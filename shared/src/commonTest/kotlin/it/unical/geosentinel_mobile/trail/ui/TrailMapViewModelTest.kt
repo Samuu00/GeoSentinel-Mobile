@@ -319,7 +319,6 @@ class TrailMapViewModelTest {
         val viewModel = viewModel()
         viewModel.routeTo(rifugio)
         assertEquals(RouteResult.WaitingForOrigin, viewModel.state.value.route?.result)
-        assertEquals(RouteOrigin.MyLocation, viewModel.state.value.route?.origin)
 
         viewModel.onRouteOrigin(GeoPoint(lat = 39.30, lon = 16.45))
         advanceUntilIdle()
@@ -344,11 +343,11 @@ class TrailMapViewModelTest {
     }
 
     /**
-     * Chiudere il pannello del percorso scarta la risposta ancora in corso; se manca la posizione, scegliere come
-     * partenza il centro della mappa riporta il pannello in attesa della partenza.
+     * Chiudere il pannello del percorso scarta la risposta ancora in corso; se manca la posizione, "Riprova" riporta il
+     * pannello in attesa della partenza verso la stessa destinazione.
      */
     @Test
-    fun `chiudere il percorso scarta la risposta in volo e cambiare partenza riparte dall attesa`() = runTest {
+    fun `chiudere il percorso scarta la risposta in volo e riprova riparte dall attesa`() = runTest {
         val viewModel = viewModel()
         viewModel.routeTo(rifugio)
         viewModel.onRouteOrigin(GeoPoint(lat = 39.30, lon = 16.45))
@@ -359,8 +358,7 @@ class TrailMapViewModelTest {
         viewModel.routeTo(rifugio)
         viewModel.onRouteNoFix()
         assertIs<RouteResult.Failed>(viewModel.state.value.route?.result)
-        viewModel.setRouteOrigin(RouteOrigin.MapCenter)
-        assertEquals(RouteResult.WaitingForOrigin, viewModel.state.value.route?.result)
-        assertEquals(RouteOrigin.MapCenter, viewModel.state.value.route?.origin)
+        viewModel.retryRoute()
+        assertEquals(RoutePlan(rifugio, RouteResult.WaitingForOrigin), viewModel.state.value.route)
     }
 }

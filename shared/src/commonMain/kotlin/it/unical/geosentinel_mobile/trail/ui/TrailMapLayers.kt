@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
@@ -66,8 +67,10 @@ import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.image
 import org.maplibre.compose.expressions.dsl.interpolate
 import org.maplibre.compose.expressions.dsl.linear
+import org.maplibre.compose.expressions.dsl.step
 import org.maplibre.compose.expressions.dsl.switch
 import org.maplibre.compose.expressions.dsl.zoom
+import org.maplibre.compose.expressions.value.ColorValue
 import org.maplibre.compose.expressions.value.DpValue
 import org.maplibre.compose.expressions.value.FloatValue
 import org.maplibre.compose.expressions.value.LineCap
@@ -75,8 +78,11 @@ import org.maplibre.compose.expressions.value.LineJoin
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.layers.FeaturesClickHandler
 import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.location.LocationState
 import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.GeoJsonOptions
 import org.maplibre.compose.sources.GeoJsonSource
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.util.MaplibreComposable
@@ -120,17 +126,43 @@ fun TrailPath(positions: List<Position>, state: TrailState, casing: Color, unkno
 }
 
 /**
- * Disegna il percorso da A a B evidenziato, come nelle app di navigazione: linea spessa con il bordo chiaro, sopra i
- * sentieri discreti della mappa. [color] è il colore `tertiary` del tema (il pino, usato per l'azione principale), non un
+ * Disegna il percorso dalla posizione dell'utente [from] a [destination], come nelle app di navigazione: linea spessa con
+ * il bordo chiaro sopra i sentieri discreti della mappa e tratti fuori dai sentieri tratteggiati.
+ * [drawn] va da 0 a 1 ed è la parte di percorso già disegnata: si legge solo qui, così durante l'animazione non si
+ * ricompone tutta la schermata. [color] è il colore `tertiary` del tema (il pino, usato per l'azione principale), non un
  * colore di stato.
  */
 @Composable
 @MaplibreComposable
-fun RouteLine(positions: List<Position>, color: Color, casing: Color) {
-    if (positions.size < 2) return
-    val source = rememberGeoJsonSource(GeoJsonData.Features(LineString(positions)))
-    PathLayers("percorso-ab", source, color, casing, dashed = false, onClick = null)
+fun AnimatedRoute(from: Position, path: List<Position>, destination: Position, drawn: () -> Float, color: Color, casing: Color) {
+    val progress = drawn()
+    if (path.isNotEmpty()) {
+        // Il tratto fino al primo sentiero si vede subito, quello fino all'arrivo quando la linea lo raggiunge.
+        val done = progress >= 1f
+        RouteConnectors(remember(from, path, destination, done) { listOfNotNull(from to path.first(), (path.last() to destination).takeIf { done }) }, color)
+    }
+    RouteLine(path, color, casing, progress)
 }
+
+/**
+ * Disegna la parte iniziale [progress] (da 0 a 1) del percorso. Cambia solo il gradiente della linea, trasparente dopo
+ * [progress]: la geometria si carica una volta sola e non a ogni fotogramma.
+ */
+@Composable
+@MaplibreComposable
+private fun RouteLine(positions: List<Position>, color: Color, casing: Color, progress: Float) {
+    if (positions.size < 2) return
+    val data = remember(positions) { GeoJsonData.Features(LineString(positions)) }
+    val source = rememberGeoJsonSource(data, RouteSourceOptions)
+    PathLayers("percorso-ab", source, color, casing, dashed = false, onClick = null, progress = progress)
+}
+
+/** Opzioni della sorgente del percorso: il gradiente lungo la linea richiede le metriche della linea. */
+private val RouteSourceOptions = GeoJsonOptions(lineMetrics = true)
+
+/** Colore lungo la linea: [color] fino a [progress], poi trasparente; null (colore pieno) a linea completa. */
+private fun drawnUpTo(progress: Float, color: Color): Expression<ColorValue>? =
+    if (progress >= 1f) null else step(feature.lineProgress(), const(color), progress to const(Color.Transparent))
 
 /**
  * Disegna i tratti fuori dai sentieri (dalla partenza al primo sentiero e dall'ultimo sentiero all'arrivo) come linee
@@ -138,7 +170,7 @@ fun RouteLine(positions: List<Position>, color: Color, casing: Color) {
  */
 @Composable
 @MaplibreComposable
-fun RouteConnectors(segments: List<Pair<Position, Position>>, color: Color) {
+private fun RouteConnectors(segments: List<Pair<Position, Position>>, color: Color) {
     val features = remember(segments) {
         segments.map { (from, to) -> Feature(geometry = LineString(listOf(from, to)), properties = buildJsonObject {}) }
     }
@@ -146,7 +178,10 @@ fun RouteConnectors(segments: List<Pair<Position, Position>>, color: Color) {
     PathLayers("percorso-fuori", source, color, casing = null, dashed = true, onClick = null)
 }
 
-/** Disegna il segnaposto dell'arrivo, sempre visibile (collisioni disattivate) perché è il punto scelto dall'utente. */
+/**
+ * Disegna il segnaposto dell'arrivo, sempre visibile (collisioni disattivate) perché è il punto scelto dall'utente. Va
+ * dichiarato dopo POI e rifugi, altrimenti il simbolo del luogo scelto lo coprirebbe.
+ */
 @Composable
 @MaplibreComposable
 fun RouteDestination(at: Position) {
@@ -193,6 +228,7 @@ internal const val FadeZoom = 0.6
  * @param onClick gestore del tocco, oppure null se la linea non è toccabile.
  * @param minZoom soglia di zoom da cui il livello compare in dissolvenza; null per una linea sempre visibile.
  * @param width spessore in funzione dello zoom.
+ * @param progress parte iniziale della linea da disegnare, da 0 a 1; sotto 1 la sorgente deve avere le metriche della linea.
  */
 @Composable
 @MaplibreComposable
@@ -205,6 +241,7 @@ private fun PathLayers(
     onClick: FeaturesClickHandler?,
     minZoom: Double? = null,
     width: Expression<DpValue> = LineWidth,
+    progress: Float = 1f,
 ) {
     // Senza soglia (come nel dettaglio del sentiero) la linea è sempre a piena opacità.
     val opacity = minZoom?.let(::fadeInFrom) ?: const(1f)
@@ -215,6 +252,7 @@ private fun PathLayers(
             source = source,
             minZoom = from,
             color = const(casing),
+            gradient = drawnUpTo(progress, casing),
             width = CasingWidth,
             opacity = opacity,
             cap = const(LineCap.Round),
@@ -226,6 +264,7 @@ private fun PathLayers(
         source = source,
         minZoom = from,
         color = const(color),
+        gradient = drawnUpTo(progress, color),
         width = width,
         opacity = opacity,
         cap = const(if (dashed) LineCap.Butt else LineCap.Round),
@@ -352,6 +391,46 @@ private class BadgePainter(private val glyph: Painter, private val fill: Color, 
 
 /** Blu della posizione dell'utente, lo stesso di Apple Maps, riconoscibile come "sei qui". È un colore della mappa, non del tema. */
 internal val LocationBlue = Color(0xFF0A84FF)
+
+/**
+ * Disegna la posizione dell'utente: pallino blu con l'anello bianco, cerchio della precisione e, come nelle app di
+ * navigazione, il fascio che mostra verso dove guarda il telefono (senza bussola il fascio non c'è). La direzione è quella
+ * del telefono e non quella di marcia, che a passo d'uomo è imprecisa. Sta in una funzione a parte perché la bussola cambia
+ * molte volte al secondo e deve ricomporre solo questo livello.
+ */
+@Composable
+@MaplibreComposable
+internal fun UserLocation(location: LocationState) {
+    val fix = location.lastLocation
+    LocationIndicatorLayer(
+        id = "posizione",
+        location = fix?.position,
+        bearing = location.lastHeading?.bearing,
+        accuracyRadius = fix?.horizontalAccuracy,
+        topImage = image(rememberLocationDot(), DpSize(24.dp, 24.dp)),
+        bearingImage = image(remember { HeadingBeamPainter() }, DpSize(96.dp, 96.dp)),
+        shadowImage = null,
+        accuracyRadiusColor = LocationBlue.copy(alpha = 0.12f),
+        accuracyRadiusBorderColor = LocationBlue.copy(alpha = 0.35f),
+    )
+}
+
+/** Painter del fascio della direzione: uno spicchio verso l'alto (nord) che sfuma dal pallino verso l'esterno. */
+private class HeadingBeamPainter : Painter() {
+    override val intrinsicSize: Size get() = Size.Unspecified
+
+    override fun DrawScope.onDraw() {
+        drawArc(
+            Brush.radialGradient(0f to LocationBlue.copy(alpha = 0.75f), 0.3f to LocationBlue.copy(alpha = 0.6f), 1f to LocationBlue.copy(alpha = 0f)),
+            startAngle = -90f - BeamDegrees / 2,
+            sweepAngle = BeamDegrees,
+            useCenter = true,
+        )
+    }
+}
+
+/** Ampiezza del fascio della direzione, in gradi. */
+private const val BeamDegrees = 64f
 
 /** Crea l'immagine del pallino "sei qui" come su iPhone: blu pieno, anello bianco spesso e ombra morbida. */
 @Composable

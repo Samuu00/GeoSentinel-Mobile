@@ -4,6 +4,7 @@ package it.unical.geosentinel_mobile.refuge.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import it.unical.geosentinel_mobile.trail.ui.TrailMapViewModel
 import it.unical.geosentinel_mobile.api.model.RefugeResponse
 import it.unical.geosentinel_mobile.core.location.GeoBounds
 import it.unical.geosentinel_mobile.core.location.within
@@ -73,17 +74,13 @@ class RefugeMapViewModel(private val refuges: RefugeRepository) : ViewModel() {
     }
 
     /**
-     * Carica i rifugi per la vista [request]. Sotto [MinZoom] o fuori dal limite la lista si svuota. Il risultato
+     * Carica i rifugi per la vista [request]. Sotto [MinZoom] non si chiede nulla e la lista resta: la
+     * nasconde la mappa in dissolvenza. Fuori dal limite si svuota. Il risultato
      * conta come area caricata per intero solo se il server non ha tagliato la lista (meno del massimo di risultati)
      * e il raggio è dentro il limite del server.
      */
     private suspend fun load(request: Request) {
-        if (request.zoom < MinZoom) {
-            _state.value = emptyList()
-            // La lista ora è vuota: tornando a uno zoom più vicino nella stessa area bisogna ricaricare.
-            loaded = null
-            return
-        }
+        if (request.zoom < MinZoom) return
         // Vista e area si ritagliano sul limite dei 50 km. Anche l'area salvata è ritagliata, così il confronto con
         // la vista funziona pure vicino al bordo del limite.
         val view = request.bounds.within(request.limit)
@@ -105,8 +102,8 @@ class RefugeMapViewModel(private val refuges: RefugeRepository) : ViewModel() {
     companion object {
         /** Tempo di mappa ferma prima di caricare. */
         val Debounce = 400.milliseconds
-        /** Zoom minimo per mostrare i rifugi, lo stesso dei pericoli: a zoom 7 l'intera Calabria sta sullo schermo. */
-        const val MinZoom = 7.0
+        /** Zoom minimo per mostrare i rifugi, lo stesso di tutti gli elementi della mappa. */
+        const val MinZoom = TrailMapViewModel.MinTrailZoom
         /** Margine aggiunto alla vista su ogni lato, come frazione della sua misura. */
         private const val Margin = 0.5
     }
