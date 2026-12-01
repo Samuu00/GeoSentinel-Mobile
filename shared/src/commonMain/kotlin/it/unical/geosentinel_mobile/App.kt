@@ -3,6 +3,13 @@
 // alla sessione: ripristino della sessione, invio delle azioni rimaste in coda, SOS, notifiche push.
 package it.unical.geosentinel_mobile
 
+import it.unical.geosentinel_mobile.staff.ui.SkiOverrideScreen
+import it.unical.geosentinel_mobile.staff.ui.SkiSettingsScreen
+import it.unical.geosentinel_mobile.ski.ui.SkiResortScreen
+import it.unical.geosentinel_mobile.ski.data.SkiPassRepository
+import it.unical.geosentinel_mobile.refuge.ui.REFUGES_SKI_PASSES
+import it.unical.geosentinel_mobile.payment.ui.PaymentScreen
+import it.unical.geosentinel_mobile.payment.data.PayableKind
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
@@ -126,7 +133,6 @@ import it.unical.geosentinel_mobile.trail.ui.MapScreen
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
 import it.unical.geosentinel_mobile.refuge.ui.REFUGES_BOOKINGS
 import it.unical.geosentinel_mobile.refuge.ui.REFUGES_EXPLORE
-import it.unical.geosentinel_mobile.refuge.ui.BookingPaymentScreen
 import it.unical.geosentinel_mobile.refuge.ui.RefugeDetailScreen
 import it.unical.geosentinel_mobile.refuge.ui.RefugeListScreen
 import it.unical.geosentinel_mobile.rescue.ui.RescueAlertDetailScreen
@@ -197,6 +203,9 @@ fun App() {
     // con poca rete la risposta di /users/me può non arrivare.
     val loggedInNow = sessionState is SessionState.LoggedIn
     LaunchedEffect(loggedInNow) { if (loggedInNow) session.currentUserId()?.let { bookings.resendPending(it) } }
+    // Anche gli skipass in coda ripartono da loggati.
+    val skiPasses = koinInject<SkiPassRepository>()
+    LaunchedEffect(loggedInNow) { if (loggedInNow) session.currentUserId()?.let { skiPasses.resendPending(it) } }
     // SOS: da loggati riparte l'invio rimasto in coda o si rilegge l'allerta attiva (anche senza il profilo, per non
     // dipendere da /users/me con poca rete); da ospite o a sessione chiusa si smette di inviare.
     val sos = koinInject<SosController>()
@@ -283,6 +292,11 @@ fun App() {
             }
         }
     }
+    // A sessione finita lo stato salvato delle schede si scarta, ViewModel compresi: chi accede dopo non deve trovare le
+    // prenotazioni o le allerte dell'utente precedente.
+    LaunchedEffect(loggedIn, loading, navReady) {
+        if (!loggedIn && !loading && navReady) BottomNavItems.forEach { navController.clearBackStack(it.route) }
+    }
     // Se il ruolo cambia (logout, sessione scaduta) e la scheda aperta non è più visibile, si torna alla mappa.
     LaunchedEffect(role, destination, loading) {
         if (loading) return@LaunchedEffect
@@ -299,9 +313,9 @@ fun App() {
     // Segmento della scheda Rifugi (Esplora o Prenotazioni). Sta qui perché "Vedi le prenotazioni" (dal foglio Prenota)
     // e il Profilo aprono direttamente le prenotazioni.
     var refugesSegment by rememberSaveable { mutableStateOf(REFUGES_EXPLORE) }
-    // Apre la scheda Rifugi sul segmento delle prenotazioni.
-    val openMyBookings: () -> Unit = {
-        refugesSegment = REFUGES_BOOKINGS
+    // Apre la scheda Rifugi su un segmento (prenotazioni o skipass).
+    val openRefugesTab: (Int) -> Unit = { segment ->
+        refugesSegment = segment
         // Se la scheda è già nella pila (per esempio dal dettaglio di un rifugio aperto dalla lista) si torna lì;
         // altrimenti si apre come dalla barra in basso, senza ripristinare un dettaglio rimasto nella sua pila.
         if (!navController.popBackStack<Route.Refuges>(inclusive = false)) {
@@ -312,6 +326,10 @@ fun App() {
         }
     }
 
+    val openMyBookings: () -> Unit = { openRefugesTab(REFUGES_BOOKINGS) }
+    val openMySkiPasses: () -> Unit = { openRefugesTab(REFUGES_SKI_PASSES) }
+    val openSkiResort: (String) -> Unit = remember(navController) { { id -> navController.navigate(Route.SkiResort(id)) { launchSingleTop = true } } }
+    val openSkiPassPayment: (String) -> Unit = { id -> navController.navigate(Route.SkiPassPayment(id)) { launchSingleTop = true } }
     val openPayment: (String) -> Unit = { id -> navController.navigate(Route.BookingPayment(id)) { launchSingleTop = true } }
 
     val mode = themeMode ?: return
@@ -379,7 +397,8 @@ fun App() {
                     exitTransition = {
                         val destination = targetState.destination
                         if (destination.hasRoute<Route.SosEmergency>() || destination.hasRoute<Route.TrailDetail>() ||
-                            destination.hasRoute<Route.RefugeDetail>() || destination.hasRoute<Route.AlertDetail>()
+                            destination.hasRoute<Route.RefugeDetail>() || destination.hasRoute<Route.AlertDetail>() ||
+                            destination.hasRoute<Route.SkiResort>()
                         ) {
                             slideOutHorizontally(tween(PushMillis)) { -it / 4 }
                         } else {
@@ -412,6 +431,7 @@ fun App() {
                         },
                         // Le allerte aperte compaiono solo per chi vede la scheda Allerte; il tocco apre il dettaglio.
                         onOpenAlert = if (role.canViewAlerts()) openAlert else null,
+                        onOpenSkiResort = openSkiResort,
                         bottomBar = bottomBar,
                         onOpenProfile = {
                             navController.navigate(Route.Profile) {
@@ -499,7 +519,8 @@ fun App() {
                 composable<Route.Refuges>(
                     // Come per la mappa: il dettaglio entra da destra e la lista scivola via con effetto parallasse.
                     exitTransition = {
-                        val pushed = targetState.destination.hasRoute<Route.RefugeDetail>() || targetState.destination.hasRoute<Route.BookingPayment>()
+                        val pushed = targetState.destination.hasRoute<Route.RefugeDetail>() || targetState.destination.hasRoute<Route.BookingPayment>() ||
+                            targetState.destination.hasRoute<Route.SkiResort>() || targetState.destination.hasRoute<Route.SkiPassPayment>()
                         if (pushed) slideOutHorizontally(tween(PushMillis)) { -it / 4 } else fadeOut(tween(100))
                     },
                     popEnterTransition = { slideInHorizontally(tween(PopMillis)) { -it / 4 } },
@@ -509,13 +530,64 @@ fun App() {
                         onSegment = { refugesSegment = it },
                         onOpenRefuge = { id -> navController.navigate(Route.RefugeDetail(id)) { launchSingleTop = true } },
                         onPay = openPayment,
+                        onOpenSkiResort = openSkiResort,
+                        onPaySkiPass = openSkiPassPayment,
+                        onOpenMap = {
+                            navController.navigate(Route.Map) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                     )
+                }
+                composable<Route.SkiResort>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) { entry ->
+                    val userId = (sessionState as? SessionState.LoggedIn)?.profile?.id
+                    SkiResortScreen(
+                        entry.toRoute<Route.SkiResort>().resortId,
+                        loggedIn = loggedIn,
+                        onBack = { navController.popBackStack() },
+                        onLogin = { navController.navigate(Route.Login) { launchSingleTop = true } },
+                        onOpenPasses = openMySkiPasses,
+                        onPay = openSkiPassPayment,
+                        // Gestione: per il gestore di questo impianto o per un ADMIN; il server risponde comunque 403.
+                        canManage = { resort -> role == UserRole.ADMIN || (role.canManagePark() && userId != null && resort.managerId == userId) },
+                        onSettings = { id -> navController.navigate(Route.SkiSettings(id)) { launchSingleTop = true } },
+                        onOverride = { id -> navController.navigate(Route.SkiOverride(id)) { launchSingleTop = true } },
+                    )
+                }
+                composable<Route.SkiPassPayment>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) { entry ->
+                    PaymentScreen(
+                        PayableKind.SKI_PASS,
+                        entry.toRoute<Route.SkiPassPayment>().passId,
+                        onBack = { navController.popBackStack<Route.SkiPassPayment>(inclusive = true) },
+                        onOpenBookings = openMySkiPasses,
+                    )
+                }
+                composable<Route.SkiSettings>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) { entry ->
+                    SkiSettingsScreen(entry.toRoute<Route.SkiSettings>().resortId, onBack = { navController.popBackStack() })
+                }
+                composable<Route.SkiOverride>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) { entry ->
+                    SkiOverrideScreen(entry.toRoute<Route.SkiOverride>().resortId, onBack = { navController.popBackStack() })
                 }
                 composable<Route.BookingPayment>(
                     enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
                     popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
                 ) { entry ->
-                    BookingPaymentScreen(
+                    PaymentScreen(
+                        PayableKind.STAY,
                         entry.toRoute<Route.BookingPayment>().bookingId,
                         // Chiude solo questa pagina, anche se l'esito arriva mentre si sta già tornando indietro.
                         onBack = { navController.popBackStack<Route.BookingPayment>(inclusive = true) },

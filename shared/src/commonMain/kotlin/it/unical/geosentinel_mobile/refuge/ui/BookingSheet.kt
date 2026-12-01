@@ -222,10 +222,8 @@ internal fun BookingSheet(
                             title = if (done == BookingDone.BOOKED) Res.string.booking_done_title else Res.string.booking_queued_title,
                             body = stringResource(if (done == BookingDone.BOOKED) Res.string.booking_done_body else Res.string.booking_queued_body),
                             success = true,
-                            refugeName = refugeName,
-                            checkIn = state.arrival,
-                            checkOut = state.departure,
-                            guests = state.guests,
+                            name = refugeName,
+                            details = stayLabel(state.arrival, state.departure, state.nights, state.guests),
                             // Il totale che ha calcolato il server, quello che fa fede (in coda non c'è ancora).
                             totalCents = state.bookedTotalCents,
                             onDone = { close(onBooked) },
@@ -381,15 +379,41 @@ private fun PriceSummary(pricePerNightCents: Int?, onlinePayment: Boolean, night
  */
 @Composable
 private fun StayCalendar(state: BookRefugeUiState, onDay: (LocalDate) -> Unit, onPage: (Boolean) -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-    val start = state.pageStart
-    val end = start.plus(DatePeriod(days = CALENDAR_PAGE_DAYS - 1))
     val haptics = LocalHapticFeedback.current
+    TwoWeekCalendar(state.pageStart, canGoBack = state.pageStart > mondayOf(today), canGoForward = true, onPage = onPage) { date, compact, modifier ->
+        DayCell(
+            date = date,
+            state = state,
+            today = today,
+            compact = compact,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onDay(date)
+            },
+            modifier = modifier,
+        )
+    }
+}
+
+/**
+ * Due settimane da lunedì a domenica che partono da [start], con le frecce per cambiare pagina e [cell] per ogni giorno.
+ * [cell] riceve anche se il testo è grande, e allora mostra solo il numero.
+ */
+@Composable
+internal fun TwoWeekCalendar(
+    start: LocalDate,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    onPage: (Boolean) -> Unit,
+    cell: @Composable (date: LocalDate, compact: Boolean, modifier: Modifier) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val end = start.plus(DatePeriod(days = CALENDAR_PAGE_DAYS - 1))
     val compact = LocalDensity.current.fontScale > LargeTextScale
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        IconButton(onClick = { onPage(false) }, enabled = start > mondayOf(today), modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = { onPage(false) }, enabled = canGoBack, modifier = Modifier.size(48.dp)) {
             Icon(AppIcons.ChevronLeft, contentDescription = stringResource(Res.string.booking_calendar_prev))
         }
         Text(
@@ -398,7 +422,7 @@ private fun StayCalendar(state: BookRefugeUiState, onDay: (LocalDate) -> Unit, o
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
         )
-        IconButton(onClick = { onPage(true) }, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = { onPage(true) }, enabled = canGoForward, modifier = Modifier.size(48.dp)) {
             Icon(AppIcons.ChevronRight, contentDescription = stringResource(Res.string.booking_calendar_next))
         }
     }
@@ -418,17 +442,7 @@ private fun StayCalendar(state: BookRefugeUiState, onDay: (LocalDate) -> Unit, o
         Row(Modifier.fillMaxWidth()) {
             (0 until 7).forEach { offset ->
                 val date = start.plus(DatePeriod(days = week * 7 + offset))
-                DayCell(
-                    date = date,
-                    state = state,
-                    today = today,
-                    compact = compact,
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onDay(date)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
+                cell(date, compact, Modifier.weight(1f))
             }
         }
     }
@@ -452,7 +466,6 @@ private fun DayCell(date: LocalDate, state: BookRefugeUiState, today: LocalDate,
         (0 until span).all { state.nightFits(state.arrival.plus(DatePeriod(days = it))) }
     val enabled = date >= today && (state.nightFits(date) || canDepart) && !state.submitting
     val endpoint = isArrival || isDeparture
-    val band = colors.primaryContainer
 
     val bedsLabel = when {
         free == null || date < today -> null
@@ -467,6 +480,45 @@ private fun DayCell(date: LocalDate, state: BookRefugeUiState, today: LocalDate,
     }
     val description = listOfNotNull(date.longLabel(), bedsLabel, roleLabel).joinToString(", ")
 
+    val low = free != null && free <= FEW_BEDS
+    CalendarDay(
+        date = date,
+        today = today,
+        description = description,
+        enabled = enabled,
+        endpoint = endpoint,
+        // Fascia del soggiorno: piena nei giorni in mezzo, solo la metà destra sull'arrivo e solo la metà sinistra
+        // sulla partenza, così si unisce ai cerchi.
+        bandLeft = inStay || isDeparture,
+        bandRight = inStay || isArrival,
+        label = if (compact || free == null || date < today) null else if (free <= 0) "—" else free.toString(),
+        labelColor = if (free != null && free <= 0) colors.onSurfaceVariant else if (low) warningTextColor() else colors.primary,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Giorno di un calendario: il numero, cerchiato se è un estremo ([endpoint]), la fascia colorata dell'intervallo scelto
+ * e sotto [label]. Per lo screen reader è un pulsante con [description].
+ */
+@Composable
+internal fun CalendarDay(
+    date: LocalDate,
+    today: LocalDate,
+    description: String,
+    enabled: Boolean,
+    endpoint: Boolean,
+    bandLeft: Boolean,
+    bandRight: Boolean,
+    label: String?,
+    labelColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val band = colors.primaryContainer
+    val inside = bandLeft && bandRight && !endpoint
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
@@ -485,15 +537,10 @@ private fun DayCell(date: LocalDate, state: BookRefugeUiState, today: LocalDate,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)
-                // Fascia del soggiorno: piena nei giorni in mezzo, solo la metà destra sull'arrivo e solo la metà
-                // sinistra sulla partenza, così si unisce ai cerchi.
                 .drawBehind {
                     val half = size.width / 2
-                    when {
-                        inStay -> drawRect(band)
-                        isArrival -> drawRect(band, topLeft = Offset(half, 0f), size = Size(half, size.height))
-                        isDeparture -> drawRect(band, size = Size(half, size.height))
-                    }
+                    if (bandLeft) drawRect(band, size = Size(half, size.height))
+                    if (bandRight) drawRect(band, topLeft = Offset(half, 0f), size = Size(half, size.height))
                 },
         ) {
             Box(
@@ -506,24 +553,15 @@ private fun DayCell(date: LocalDate, state: BookRefugeUiState, today: LocalDate,
                     fontWeight = if (endpoint || date == today) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {
                         endpoint -> colors.onPrimary
-                        inStay -> colors.onPrimaryContainer
+                        inside -> colors.onPrimaryContainer
                         !enabled -> colors.onSurfaceVariant.copy(alpha = 0.45f)
                         else -> colors.onSurface
                     },
                 )
             }
         }
-        if (!compact && free != null && date >= today) {
-            Text(
-                if (free <= 0) "—" else free.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = when {
-                    free <= 0 -> colors.onSurfaceVariant
-                    free <= FEW_BEDS -> warningTextColor()
-                    else -> colors.primary
-                },
-                modifier = Modifier.padding(top = 2.dp),
-            )
+        if (label != null) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = labelColor, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -533,7 +571,7 @@ private fun DayCell(date: LocalDate, state: BookRefugeUiState, today: LocalDate,
  * annuncia quando cambia.
  */
 @Composable
-private fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
+internal fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
     val less = stringResource(Res.string.booking_less)
     val more = stringResource(Res.string.booking_more)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -559,7 +597,7 @@ private fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onCh
 // Conferma.
 
 /**
- * Esito di una prenotazione, nel foglio e nella pagina di pagamento: titolo, testo, biglietto del soggiorno e pulsanti.
+ * Esito di una prenotazione, nel foglio e nella pagina di pagamento: titolo, testo, biglietto e pulsanti.
  * Con [success] ci sono la spunta animata e una vibrazione di conferma.
  */
 @Composable
@@ -567,13 +605,12 @@ internal fun BookingConfirmation(
     title: StringResource,
     body: String?,
     success: Boolean,
-    refugeName: String,
-    checkIn: LocalDate,
-    checkOut: LocalDate,
-    guests: Int,
+    name: String,
+    details: String,
     totalCents: Int?,
     onDone: () -> Unit,
     onOpenBookings: () -> Unit,
+    openLabel: StringResource = Res.string.booking_see_bookings,
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
@@ -603,11 +640,11 @@ internal fun BookingConfirmation(
             )
         }
         Spacer(Modifier.height(24.dp))
-        StayTicket(refugeName, checkIn, checkOut, guests, totalCents = totalCents)
+        Ticket(name, details, totalCents = totalCents)
         Spacer(Modifier.height(24.dp))
         PrimaryPillButton(stringResource(Res.string.booking_done), onClick = onDone)
         TextButton(onClick = onOpenBookings, modifier = Modifier.heightIn(min = 48.dp).padding(top = 4.dp)) {
-            Text(stringResource(Res.string.booking_see_bookings), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(openLabel), fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -639,12 +676,7 @@ private fun AnimatedCheck() {
 
 // Biglietto del soggiorno, usato nella conferma e in "Prossimo soggiorno" delle prenotazioni.
 
-/**
- * Il soggiorno disegnato come un biglietto: in una fascia colorata l'eventuale [note] in maiuscolo (per esempio
- * "Tra 3 giorni"), il nome del rifugio e la riga con date, notti, persone e, se c'è, il
- * totale copiato sulla prenotazione ([totalCents]). Se ci sono [actions], sotto compare una
- * perforazione tratteggiata e poi la riga delle azioni; senza azioni il biglietto finisce con la fascia.
- */
+/** Il biglietto di un soggiorno in rifugio. */
 @Composable
 internal fun StayTicket(
     refugeName: String,
@@ -655,11 +687,26 @@ internal fun StayTicket(
     note: String? = null,
     totalCents: Int? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
+) = Ticket(refugeName, stayLabel(checkIn, checkOut, null, guests), modifier, note, totalCents, actions)
+
+/**
+ * Una prenotazione disegnata come un biglietto: in una fascia colorata l'eventuale [note] in maiuscolo (per esempio
+ * "Tra 3 giorni"), il nome del luogo, la riga [details] con date e persone e, se c'è, il
+ * totale copiato sulla prenotazione ([totalCents]). Se ci sono [actions], sotto compare una
+ * perforazione tratteggiata e poi la riga delle azioni; senza azioni il biglietto finisce con la fascia.
+ */
+@Composable
+internal fun Ticket(
+    name: String,
+    details: String,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    totalCents: Int? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val card = colors.surfaceContainerLowest
     val page = colors.background
-    val nights = (checkOut.toEpochDays() - checkIn.toEpochDays()).toInt()
     val shape = RoundedCornerShape(26.dp)
     Column(modifier.fillMaxWidth().cardShadow(shape).clip(shape).background(card)) {
         Column(
@@ -673,11 +720,9 @@ internal fun StayTicket(
                 Text(note.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.onPrimaryContainer)
                 Spacer(Modifier.height(6.dp))
             }
-            Text(refugeName, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            Text(name, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
             Text(
-                "${checkIn.shortLabel()} → ${checkOut.shortLabel()} · " +
-                    pluralStringResource(Res.plurals.booking_nights_count, nights, nights) + " · " +
-                    pluralStringResource(Res.plurals.booking_guests_count, guests, guests),
+                details,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurface,
                 modifier = Modifier.padding(top = 6.dp),

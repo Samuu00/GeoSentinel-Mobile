@@ -2,6 +2,12 @@
 // soggiorno, prenotazioni in arrivo e passate, avvisi dei rifiuti e foglio delle azioni su una prenotazione).
 package it.unical.geosentinel_mobile.refuge.ui
 
+import geosentinel_mobile.shared.generated.resources.ski_passes_tab
+import it.unical.geosentinel_mobile.ski.ui.skiPassItems
+import it.unical.geosentinel_mobile.ski.ui.SkiPassDialogs
+import it.unical.geosentinel_mobile.ski.ui.MySkiPassesViewModel
+import it.unical.geosentinel_mobile.core.network.ApiError
+import it.unical.geosentinel_mobile.payment.ui.hourLabel
 import geosentinel_mobile.shared.generated.resources.booking_cancel_body_refund
 import geosentinel_mobile.shared.generated.resources.my_bookings_awaiting_title
 import geosentinel_mobile.shared.generated.resources.booking_pay_now
@@ -9,6 +15,7 @@ import geosentinel_mobile.shared.generated.resources.booking_status_awaiting
 import geosentinel_mobile.shared.generated.resources.booking_status_refunded
 import geosentinel_mobile.shared.generated.resources.booking_awaiting_until
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
+import it.unical.geosentinel_mobile.refuge.data.BookingPayload
 import it.unical.geosentinel_mobile.refuge.data.isAwaitingPayment
 import geosentinel_mobile.shared.generated.resources.refuge_per_night_short
 import it.unical.geosentinel_mobile.core.ui.formatEuro
@@ -131,8 +138,8 @@ import it.unical.geosentinel_mobile.hazard.ui.distanceLabel
 import it.unical.geosentinel_mobile.media.data.MediaRepository
 import it.unical.geosentinel_mobile.media.ui.photoRequest
 import it.unical.geosentinel_mobile.media.ui.rememberSignedUrl
-import it.unical.geosentinel_mobile.refuge.data.PendingBooking
-import it.unical.geosentinel_mobile.refuge.data.RejectedBooking
+import it.unical.geosentinel_mobile.core.db.QueuedBooking
+import it.unical.geosentinel_mobile.core.db.RefusedBooking
 import it.unical.geosentinel_mobile.trail.ui.DefaultArea
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -155,6 +162,8 @@ private val FixWait = 3.seconds
 const val REFUGES_EXPLORE = 0
 /** Indice del segmento "Prenotazioni" della scheda Rifugi. */
 const val REFUGES_BOOKINGS = 1
+/** Indice del segmento "Skipass" della scheda Rifugi. */
+const val REFUGES_SKI_PASSES = 2
 
 /**
  * Scheda Rifugi, con due viste.
@@ -171,12 +180,14 @@ const val REFUGES_BOOKINGS = 1
  * apre direttamente la vista giusta.
  */
 @Composable
-fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (String) -> Unit, onPay: (String) -> Unit) {
+fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (String) -> Unit, onPay: (String) -> Unit, onOpenSkiResort: (String) -> Unit, onPaySkiPass: (String) -> Unit, onOpenMap: () -> Unit) {
     val listViewModel = koinViewModel<RefugeListViewModel>()
     val bookingsViewModel = koinViewModel<MyBookingsViewModel>()
     val list by listViewModel.state.collectAsStateWithLifecycle()
     val covers by listViewModel.covers.collectAsStateWithLifecycle()
     val bookings by bookingsViewModel.state.collectAsStateWithLifecycle()
+    val skiViewModel = koinViewModel<MySkiPassesViewModel>()
+    val skiPasses by skiViewModel.state.collectAsStateWithLifecycle()
     val location = rememberLocationState()
 
     // A ogni ingresso nella scheda (e quando cambia il permesso) i rifugi si ricaricano, perché posti e posizione
@@ -192,7 +203,12 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
 
     // A ogni apertura delle prenotazioni (anche tornando dal foglio "Prenota" di un rifugio) la lista si rilegge: il
     // ViewModel vive quanto la scheda e altrimenti non saprebbe della prenotazione nuova.
-    LaunchedEffect(segment) { if (segment == REFUGES_BOOKINGS) bookingsViewModel.reload() }
+    LaunchedEffect(segment) {
+        when (segment) {
+            REFUGES_BOOKINGS -> bookingsViewModel.reload()
+            REFUGES_SKI_PASSES -> skiViewModel.reload()
+        }
+    }
 
     // Id della prenotazione di cui è aperto il foglio delle azioni e di quella in attesa di conferma dell'annullamento.
     var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -201,23 +217,38 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
     // Prenotazioni in invio o rifiutate: un pallino sul segmento richiama l'attenzione dell'utente.
     val attention = bookings.pending.size + bookings.rejected.size
     val badgeLabel = pluralStringResource(Res.plurals.refuges_tab_bookings_badge, attention, attention)
-    val badges = if (attention > 0) mapOf(REFUGES_BOOKINGS to badgeLabel) else emptyMap()
+    val skiAttention = skiPasses.pending.size + skiPasses.rejected.size
+    val skiBadgeLabel = pluralStringResource(Res.plurals.refuges_tab_bookings_badge, skiAttention, skiAttention)
+    val badges = buildMap {
+        if (attention > 0) put(REFUGES_BOOKINGS, badgeLabel)
+        if (skiAttention > 0) put(REFUGES_SKI_PASSES, skiBadgeLabel)
+    }
 
     LargeTitlePage(
         title = stringResource(Res.string.refuges_title),
         below = {
             SegmentedControl(
-                options = listOf(stringResource(Res.string.refuges_tab_explore), stringResource(Res.string.refuges_tab_bookings)),
+                options = listOf(stringResource(Res.string.refuges_tab_explore), stringResource(Res.string.refuges_tab_bookings), stringResource(Res.string.ski_passes_tab)),
                 selected = segment,
                 onSelect = onSegment,
                 badges = badges,
             )
         },
-        refreshing = segment == REFUGES_BOOKINGS && bookings.refreshing,
-        onRefresh = if (segment == REFUGES_BOOKINGS) bookingsViewModel::refresh else null,
+        refreshing = when (segment) {
+            REFUGES_BOOKINGS -> bookings.refreshing
+            REFUGES_SKI_PASSES -> skiPasses.refreshing
+            else -> false
+        },
+        onRefresh = when (segment) {
+            REFUGES_BOOKINGS -> bookingsViewModel::refresh
+            REFUGES_SKI_PASSES -> skiViewModel::refresh
+            else -> null
+        },
     ) {
         if (segment == REFUGES_EXPLORE) {
             exploreItems(list, covers, onRetry = listViewModel::retry, onCover = listViewModel::loadCover, onOpenRefuge = onOpenRefuge)
+        } else if (segment == REFUGES_SKI_PASSES) {
+            skiPassItems(skiPasses, skiViewModel, onOpenMap = onOpenMap, onPay = onPaySkiPass)
         } else {
             bookingItems(
                 state = bookings,
@@ -228,6 +259,8 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
             )
         }
     }
+
+    if (segment == REFUGES_SKI_PASSES) SkiPassDialogs(skiPasses, skiViewModel, onPay = onPaySkiPass, onOpenResort = onOpenSkiResort)
 
     val opened = actionsFor?.let { id -> bookings.items.firstOrNull { it.id == id } }
     if (opened != null) {
@@ -428,7 +461,12 @@ private fun LazyListScope.bookingItems(
     // non esistono.
     state.rejected.forEach { rejected ->
         item(key = "rejected-" + rejected.key) {
-            RejectedNotice(rejected, state.refugeNames[rejected.payload.refugeId]) { viewModel.dismissRejected(rejected.key) }
+            val payload = rejected.payload
+            RejectedNotice(
+                (state.refugeNames[payload.refugeId] ?: stringResource(Res.string.my_bookings_refuge_unknown)) + " · " +
+                    stayLabel(payload.checkIn, payload.checkOut, null, payload.guests),
+                rejected.error,
+            ) { viewModel.dismissRejected(rejected.key) }
         }
     }
     val error = state.error
@@ -492,7 +530,7 @@ private sealed interface BookingRowData {
     /** Prenotazione ricevuta dal server. */
     data class Server(val booking: BookingResponse) : BookingRowData
     /** Prenotazione ancora in coda nell'outbox. */
-    data class Pending(val pending: PendingBooking) : BookingRowData
+    data class Pending(val pending: QueuedBooking<BookingPayload>) : BookingRowData
 }
 
 /** Aggiunge alla lista un gruppo di righe in una card unica; [group] rende uniche le chiavi, [muted] spegne i colori. */
@@ -520,20 +558,18 @@ private fun LazyListScope.bookingRows(
                 if (index > 0) GroupDivider(84.dp)
                 when (row) {
                     is BookingRowData.Server -> BookingRow(
-                        refugeName = state.refugeNames[row.booking.refugeId],
-                        checkIn = row.booking.checkIn,
-                        checkOut = row.booking.checkOut,
-                        guests = row.booking.guests,
-                        totalCents = row.booking.totalPriceCents,
+                        name = state.refugeNames[row.booking.refugeId] ?: stringResource(Res.string.my_bookings_refuge_unknown),
+                        day = row.booking.checkIn,
+                        details = stayLabel(row.booking.checkIn, row.booking.checkOut, null, row.booking.guests) +
+                            (row.booking.totalPriceCents?.let { " · " + formatEuro(it) } ?: ""),
                         status = row.booking.statusLabel(),
                         muted = muted,
                         onClick = { onOpen(row.booking.id) },
                     )
                     is BookingRowData.Pending -> BookingRow(
-                        refugeName = state.refugeNames[row.pending.payload.refugeId],
-                        checkIn = row.pending.payload.checkIn,
-                        checkOut = row.pending.payload.checkOut,
-                        guests = row.pending.payload.guests,
+                        name = state.refugeNames[row.pending.payload.refugeId] ?: stringResource(Res.string.my_bookings_refuge_unknown),
+                        day = row.pending.payload.checkIn,
+                        details = stayLabel(row.pending.payload.checkIn, row.pending.payload.checkOut, null, row.pending.payload.guests),
                         status = stringResource(Res.string.booking_status_pending),
                         pending = true,
                         onClick = null,
@@ -550,14 +586,12 @@ private fun LazyListScope.bookingRows(
  * anche una rotella. Con [onClick] null la riga non si può toccare.
  */
 @Composable
-private fun BookingRow(
-    refugeName: String?,
-    checkIn: LocalDate,
-    checkOut: LocalDate,
-    guests: Int,
+internal fun BookingRow(
+    name: String,
+    day: LocalDate,
+    details: String,
     status: String?,
     onClick: (() -> Unit)?,
-    totalCents: Int? = null,
     muted: Boolean = false,
     pending: Boolean = false,
 ) {
@@ -571,16 +605,16 @@ private fun BookingRow(
             .semantics(mergeDescendants = true) { }
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        DateBlock(checkIn, muted = muted)
+        DateBlock(day, muted = muted)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                refugeName ?: stringResource(Res.string.my_bookings_refuge_unknown),
+                name,
                 style = MaterialTheme.typography.titleMedium,
                 color = if (muted) colors.onSurfaceVariant else colors.onSurface,
             )
             Text(
-                stayLabel(checkIn, checkOut, null, guests) + (totalCents?.let { " · " + formatEuro(it) } ?: ""),
+                details,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),
@@ -661,8 +695,7 @@ private fun AwaitingPayment(booking: BookingResponse, refugeName: String?, onPay
  * e il pulsante "Ho capito", che lo chiude.
  */
 @Composable
-private fun RejectedNotice(rejected: RejectedBooking, refugeName: String?, onDismiss: () -> Unit) {
-    val payload = rejected.payload
+internal fun RejectedNotice(summary: String, error: ApiError?, onDismiss: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -672,13 +705,12 @@ private fun RejectedNotice(rejected: RejectedBooking, refugeName: String?, onDis
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
             Text(stringResource(Res.string.my_bookings_rejected_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                (refugeName ?: stringResource(Res.string.my_bookings_refuge_unknown)) + " · " +
-                    stayLabel(payload.checkIn, payload.checkOut, null, payload.guests),
+                summary,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 2.dp),
             )
             Text(
-                rejected.error?.uiMessage()?.resolve() ?: stringResource(Res.string.booking_rejected_expired),
+                error?.uiMessage()?.resolve() ?: stringResource(Res.string.booking_rejected_expired),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )

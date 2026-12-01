@@ -4,6 +4,16 @@
 // automaticamente le dipendenze.
 package it.unical.geosentinel_mobile.core.di
 
+import it.unical.geosentinel_mobile.staff.ui.SkiOverrideViewModel
+import it.unical.geosentinel_mobile.staff.ui.SkiSettingsViewModel
+import it.unical.geosentinel_mobile.ski.ui.MySkiPassesViewModel
+import it.unical.geosentinel_mobile.ski.ui.BookSkiPassViewModel
+import it.unical.geosentinel_mobile.ski.ui.SkiResortViewModel
+import it.unical.geosentinel_mobile.ski.ui.SkiMapViewModel
+import it.unical.geosentinel_mobile.ski.data.SkiPassRepository
+import it.unical.geosentinel_mobile.ski.data.SkiRepository
+import it.unical.geosentinel_mobile.payment.ui.PaymentViewModel
+import it.unical.geosentinel_mobile.payment.data.PayableKind
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.RoomDatabase
 import io.ktor.client.HttpClient
@@ -39,7 +49,6 @@ import it.unical.geosentinel_mobile.media.data.MediaUploader
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
 import it.unical.geosentinel_mobile.refuge.data.RefugeRepository
 import it.unical.geosentinel_mobile.refuge.ui.BookRefugeViewModel
-import it.unical.geosentinel_mobile.refuge.ui.BookingPaymentViewModel
 import it.unical.geosentinel_mobile.refuge.ui.MyBookingsViewModel
 import it.unical.geosentinel_mobile.refuge.ui.RefugeDetailViewModel
 import it.unical.geosentinel_mobile.refuge.ui.RefugeListViewModel
@@ -102,6 +111,7 @@ fun coreModule(
     single { createAppDatabase(databaseBuilder()) }
     single { get<AppDatabase>().catalogDao() }
     single { get<AppDatabase>().outboxDao() }
+    single { get<AppDatabase>().skiResortDao() }
     // Un solo DataStore per file: due istanze aperte sullo stesso file fanno lanciare un'eccezione.
     single { PreferenceDataStoreFactory.createWithPath(produceFile = { "$filesDir/$PREFERENCES_FILE_NAME".toPath() }) }
     single { ThemeSettings(get()) }
@@ -145,6 +155,12 @@ fun coreModule(
     single {
         val session = get<SessionManager>()
         BookingRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl, outbox = get(), currentOwner = { session.currentUserId() })
+    }
+    // Impianti sciistici e skipass, con lo stesso outbox delle prenotazioni.
+    single { SkiRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl, dao = get()) }
+    single {
+        val session = get<SessionManager>()
+        SkiPassRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl, outbox = get(), currentOwner = { session.currentUserId() })
     }
     single { SosRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl) }
     // Soccorso: allerte e squadre, per gli operatori.
@@ -214,7 +230,28 @@ fun coreModule(
         val session = get<SessionManager>()
         MyBookingsViewModel(get(), get(), ownerId = { session.currentUserId() })
     }
-    viewModel { (bookingId: String) -> BookingPaymentViewModel(bookingId, get(), get()) }
+    viewModel { (kind: PayableKind, id: String) ->
+        PaymentViewModel(
+            when (kind) {
+                PayableKind.STAY -> get<BookingRepository>().paymentSource(id, get())
+                PayableKind.SKI_PASS -> get<SkiPassRepository>().paymentSource(id)
+            },
+        )
+    }
+    // Impianti sciistici e skipass.
+    viewModel { SkiMapViewModel(get()) }
+    viewModel { (resortId: String) -> SkiResortViewModel(resortId, get()) }
+    viewModel { (resortId: String, resortName: String) ->
+        val session = get<SessionManager>()
+        val ski = get<SkiRepository>()
+        BookSkiPassViewModel(resortId, resortName, get(), ownerId = { session.currentUserId() }, loadDays = { from, days -> ski.availability(resortId, from, days) })
+    }
+    viewModel {
+        val session = get<SessionManager>()
+        MySkiPassesViewModel(get(), ownerId = { session.currentUserId() })
+    }
+    viewModel { (resortId: String) -> SkiSettingsViewModel(resortId, get()) }
+    viewModel { (resortId: String) -> SkiOverrideViewModel(resortId, get()) }
     // SOS dell'escursionista, che osserva lo stato della sessione.
     viewModel { SosViewModel(get(), get<SessionManager>().state) }
     // Soccorso.

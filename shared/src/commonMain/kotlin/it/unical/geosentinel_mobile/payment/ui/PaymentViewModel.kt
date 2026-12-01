@@ -1,21 +1,22 @@
 // ViewModel della pagina "Come vuoi pagare?": scelta tra carta e PayPal, controllo del pagamento al ritorno dal
 // browser e annullamento della prenotazione.
-package it.unical.geosentinel_mobile.refuge.ui
+package it.unical.geosentinel_mobile.payment.ui
 
+import it.unical.geosentinel_mobile.refuge.ui.toUiMessage
+import it.unical.geosentinel_mobile.refuge.ui.toPaymentMessage
+import it.unical.geosentinel_mobile.payment.data.PaymentSource
+import it.unical.geosentinel_mobile.payment.data.PayableStatus
+import it.unical.geosentinel_mobile.payment.data.Payable
+import it.unical.geosentinel_mobile.payment.data.PayMethod
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.booking_payment_cancel_pending
 import geosentinel_mobile.shared.generated.resources.booking_payment_unavailable
-import it.unical.geosentinel_mobile.api.model.BookingResponse
-import it.unical.geosentinel_mobile.api.model.StartCheckoutRequest
 import it.unical.geosentinel_mobile.core.network.ApiError
 import it.unical.geosentinel_mobile.core.network.ApiException
 import it.unical.geosentinel_mobile.core.network.safely
 import it.unical.geosentinel_mobile.core.ui.UiMessage
-import it.unical.geosentinel_mobile.refuge.data.BookingRepository
-import it.unical.geosentinel_mobile.refuge.data.RefugeRepository
-import it.unical.geosentinel_mobile.refuge.data.isAwaitingPayment
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,13 +25,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Stato della pagina di pagamento. */
-data class BookingPaymentUiState(
+data class PaymentUiState(
     /** Prenotazione come l'ha data il server; null mentre si carica. */
-    val booking: BookingResponse? = null,
-    val refugeName: String? = null,
+    val booking: Payable? = null,
+    /** Nome del luogo prenotato. */
+    val name: String? = null,
     val loadError: UiMessage? = null,
     /** Metodo di cui si sta preparando la pagina: finché c'è, i pulsanti sono disattivati. */
-    val opening: StartCheckoutRequest.Method? = null,
+    val opening: PayMethod? = null,
     /** Pagina da aprire adesso, una volta sola. */
     val checkoutToOpen: String? = null,
     /** Vero mentre si controlla il pagamento con il server. */
@@ -44,23 +46,21 @@ data class BookingPaymentUiState(
     val busy: Boolean get() = opening != null || cancelling || cancelled
 
     // toString scritto a mano: date, nomi e pagina di pagamento non devono finire nei log.
-    override fun toString() = "BookingPaymentUiState(loaded=${booking != null}, opening=$opening, checking=$checking, error=${error != null})"
+    override fun toString() = "PaymentUiState(loaded=${booking != null}, opening=$opening, checking=$checking, error=${error != null})"
 }
 
 /**
- * ViewModel della pagina di pagamento della prenotazione [bookingId], aperta dal foglio "Prenota" e da "Paga ora".
+ * ViewModel della pagina di pagamento di una prenotazione o di uno skipass ([source]), aperta dal foglio "Prenota" e da "Paga ora".
  *
  * Ogni scelta chiede la pagina al server, che chiude quella del metodo precedente. Il ritorno dal browser non conferma
  * niente: conta solo lo stato letto dal server.
  */
-class BookingPaymentViewModel(
-    private val bookingId: String,
-    private val bookings: BookingRepository,
-    private val refuges: RefugeRepository,
+class PaymentViewModel(
+    private val source: PaymentSource,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(BookingPaymentUiState())
-    val state: StateFlow<BookingPaymentUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(PaymentUiState())
+    val state: StateFlow<PaymentUiState> = _state.asStateFlow()
 
     // Controllo del pagamento in corso: una nuova scelta lo ferma.
     private var checkJob: Job? = null
@@ -73,11 +73,11 @@ class BookingPaymentViewModel(
     fun load() {
         _state.update { it.copy(loadError = null) }
         viewModelScope.launch {
-            safely { bookings.get(bookingId) }.fold(
+            safely { source.get() }.fold(
                 onSuccess = { found ->
                     // Se nel frattempo è arrivata una risposta più recente (ritorno dal browser) resta quella.
                     _state.update { it.copy(booking = it.booking ?: found) }
-                    safely { refuges.get(found.refugeId) }.onSuccess { refuge -> _state.update { it.copy(refugeName = refuge.name) } }
+                    (found.name ?: source.name())?.let { name -> _state.update { it.copy(name = name) } }
                 },
                 onFailure = { error -> _state.update { it.copy(loadError = error.toUiMessage()) } },
             )
@@ -85,18 +85,18 @@ class BookingPaymentViewModel(
     }
 
     /** Scelta del metodo: chiede la pagina al server e la apre, se si può ancora pagare. */
-    fun choose(method: StartCheckoutRequest.Method) {
+    fun choose(method: PayMethod) {
         val current = _state.value
         if (current.busy || current.booking?.isAwaitingPayment != true) return
         checkJob?.cancel()
         _state.update { it.copy(opening = method, checking = false, checkoutToOpen = null, error = null) }
         viewModelScope.launch {
-            val result = safely { bookings.startCheckout(bookingId, method) }
+            val result = safely { source.startCheckout(method) }
             _state.update { state ->
                 result.fold(
                     onSuccess = { booking ->
                         // Con due dispositivi in gara la pagina può essere di un altro metodo: non si apre.
-                        val url = booking.checkoutUrl.takeIf { booking.isAwaitingPayment && booking.paymentMethod?.value == method.value }
+                        val url = booking.checkoutUrl.takeIf { booking.isAwaitingPayment && booking.paymentMethod == method }
                         state.copy(
                             booking = booking,
                             opening = null,
@@ -106,7 +106,7 @@ class BookingPaymentViewModel(
                     },
                     onFailure = { error ->
                         if (error.isPaymentExpired()) {
-                            state.copy(booking = state.booking?.copy(status = BookingResponse.Status.CANCELLED), opening = null)
+                            state.copy(booking = state.booking?.copy(status = PayableStatus.CANCELLED), opening = null)
                         } else {
                             state.copy(opening = null, error = error.toPaymentMessage())
                         }
@@ -120,14 +120,14 @@ class BookingPaymentViewModel(
     fun onCheckoutOpened() = _state.update { it.copy(checkoutToOpen = null) }
 
     /** Ritorno dal browser: si chiede lo stato al server finché è definitivo. */
-    fun onPaymentReturn() = check { bookings.awaitPayment(bookingId) }
+    fun onPaymentReturn() = check { source.awaitPayment() }
 
     /** Il tempo è finito: il server dice se è scaduta o se era stata pagata in tempo. Un controllo in corso basta già. */
     fun onExpired() {
-        if (checkJob?.isActive != true) check { bookings.awaitPayment(bookingId) }
+        if (checkJob?.isActive != true) check { source.awaitPayment() }
     }
 
-    private fun check(request: suspend () -> Result<BookingResponse>) {
+    private fun check(request: suspend () -> Result<Payable>) {
         val current = _state.value
         if (current.busy || current.booking?.isAwaitingPayment == false) return
         checkJob?.cancel()
@@ -150,7 +150,7 @@ class BookingPaymentViewModel(
         checkJob?.cancel()
         _state.update { it.copy(cancelling = true, checking = false, error = null) }
         viewModelScope.launch {
-            val result = safely { bookings.cancel(bookingId) }
+            val result = safely { source.cancel() }
             _state.update { state ->
                 result.fold(
                     onSuccess = { state.copy(cancelling = false, cancelled = true) },

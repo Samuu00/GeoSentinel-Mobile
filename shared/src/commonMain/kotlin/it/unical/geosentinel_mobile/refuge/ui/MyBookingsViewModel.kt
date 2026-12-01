@@ -12,11 +12,12 @@ import androidx.lifecycle.viewModelScope
 import it.unical.geosentinel_mobile.api.model.BookingResponse
 import it.unical.geosentinel_mobile.api.model.RefugeResponse
 import it.unical.geosentinel_mobile.core.ui.UiMessage
-import it.unical.geosentinel_mobile.refuge.data.BookingOutcome
+import it.unical.geosentinel_mobile.core.db.BookingOutcome
+import it.unical.geosentinel_mobile.refuge.data.BookingPayload
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
-import it.unical.geosentinel_mobile.refuge.data.PendingBooking
+import it.unical.geosentinel_mobile.core.db.QueuedBooking
 import it.unical.geosentinel_mobile.refuge.data.RefugeRepository
-import it.unical.geosentinel_mobile.refuge.data.RejectedBooking
+import it.unical.geosentinel_mobile.core.db.RefusedBooking
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,9 +33,9 @@ import kotlin.time.Clock
 data class MyBookingsUiState(
     val items: List<BookingResponse> = emptyList(),
     /** Prenotazioni in coda nell'outbox, senza ancora una risposta: si mostrano in cima come "in invio". */
-    val pending: List<PendingBooking> = emptyList(),
+    val pending: List<QueuedBooking<BookingPayload>> = emptyList(),
     /** Prenotazioni passate dalla coda e poi rifiutate dal server, o scadute: restano visibili finché l'utente non le chiude. */
-    val rejected: List<RejectedBooking> = emptyList(),
+    val rejected: List<RefusedBooking<BookingPayload>> = emptyList(),
     /** Rifugi delle prenotazioni per id, con nome, telefono e posizione: la prenotazione contiene solo l'id del rifugio. */
     val refuges: Map<String, RefugeResponse> = emptyMap(),
     val loading: Boolean = false,

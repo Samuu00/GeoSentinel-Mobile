@@ -8,7 +8,7 @@ import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.booking_arrival_past
 import geosentinel_mobile.shared.generated.resources.booking_no_profile
 import it.unical.geosentinel_mobile.refuge.data.AVAILABILITY_NIGHTS
-import it.unical.geosentinel_mobile.refuge.data.BookingOutcome
+import it.unical.geosentinel_mobile.core.db.BookingOutcome
 import it.unical.geosentinel_mobile.refuge.data.BookingPayload
 import it.unical.geosentinel_mobile.refuge.data.BookingRepository
 import it.unical.geosentinel_mobile.refuge.data.NightAvailability

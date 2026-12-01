@@ -36,6 +36,9 @@
 > **26/11: pianificate M12–M16** (sezione "Nuove feature" in fondo a §5), sulle M10–M14 del backend: prezzo dei
 > rifugi, pagamento con carta (Stripe, poi PayPal), impianti sciistici con skipass, funghi (stagione e posti),
 > riconoscimento dei funghi da foto con l'AI.
+> **27–30/11: M12, M13 e M13.1 fatte** (prezzo dei rifugi, pagamento con carta, scelta tra carta e PayPal).
+> **30/11: percorso e mappa** ("Dopo M13.1", in §5): percorso animato dalla propria posizione, cono di direzione,
+> dissolvenza unica. 415 test host, CI verde, build `9a45ce0` installata sull'iPhone (da provare).
 > **Cosa manca, in ordine: §9.**
 
 ---
@@ -1606,7 +1609,7 @@ Scritto da Claude su richiesta, fuori dalle milestone. Le parti del backend sono
   5 dp da vicino); ogni livello ha `minZoom` alla sua soglia e compare in dissolvenza (`fadeInFrom`); POI e rifugi
   sono "bollini" (`rememberBadge`, tondo e simbolo in un'immagine sola) in un `SymbolLayer` con le collisioni attive,
   così quelli che si sovrappongono si nascondono e tornano avvicinandosi; i pericoli restano sempre tutti visibili.
-  Soglie: sentieri, rifugi e pericoli da zoom 7 (la Calabria intera), POI da 9. La lista dei sentieri non si svuota
+  Soglie (superate dal 30/11, vedi "Dopo M13.1"): sentieri, rifugi e pericoli da zoom 7 (la Calabria intera), POI da 9. La lista dei sentieri non si svuota
   più sotto soglia (li nasconde la mappa).
 - Il server dà fino a 500 sentieri per riquadro (prima 200: da lontano ogni risposta era troncata e ogni movimento
   richiedeva di nuovo) e 300 POI per richiesta (prima 50). Tutta la Calabria arriva in una richiesta.
@@ -2036,6 +2039,27 @@ Regole comuni:
   - [x] sull'emulatore: carta, PayPal approvato, PayPal rifiutato e poi carta, "Paga ora" da "Prenotazioni", rimborso
   - [ ] sull'iPhone: ritorno da PayPal nell'app
 
+### Dopo M13.1 (30/11): percorso, zoom e cono di direzione
+Scritto da Claude su richiesta; il contratto con il backend non cambia.
+- **Percorso solo dalla propria posizione:** tolti `RouteOrigin` e `setRouteOrigin`; "Riprova" con `retryRoute`; senza
+  permesso o posizione compare l'errore, mai un'attesa infinita.
+- **Tracciato animato:** `AnimatedRoute` disegna la linea con un gradiente (`lineMetrics`), 0,9 s dopo il movimento della
+  camera (0,5 s); intero da subito con il movimento ridotto. Un gesto annulla la camera, non il disegno.
+- **Inquadratura:** `cameraForBounds` su percorso, partenza e arrivo. Il `fitPadding` si somma a `viewportInsets`, che usa
+  l'altezza misurata del pannello: non si contano due volte. Zoom massimo 16, margine a destra per i comandi.
+- **Segnaposto dell'arrivo** sopra POI e rifugi.
+- **Dissolvenza unica:** sentieri, POI, rifugi e pericoli hanno la soglia `MinTrailZoom`; sotto la soglia i ViewModel non
+  svuotano la lista. Ogni nuovo livello (impianti, funghi) usa la stessa soglia e `fadeInFrom`. Eccezione: allerte SOS
+  fino a zoom 7, per sicurezza.
+- **Cono di direzione:** `UserLocation` con la bussola del telefono (`rememberDefaultHeadingProvider`).
+
+**Checkpoint:**
+- [x] 415 test host verdi, CI verde anche su iOS (compilazione e simulatore)
+- [x] emulatore: percorso, animazione, gesto durante l'animazione, dissolvenza di sentieri, POI e rifugi, cono
+- [ ] permesso negato ("Annulla" e "Don't allow"): errore con "Riprova"
+- [ ] dissolvenza di pericoli e allerte SOS
+- [ ] iPhone (build `9a45ce0`): tutto quanto sopra, in particolare il cono
+
 ### Milestone 14: impianti sciistici e skipass (su M12 del backend)
 
 - **Mappa:** livello degli impianti (icona, area con un contorno leggero dallo zoom 12), con le stesse regole dei
@@ -2044,16 +2068,21 @@ Regole comuni:
   "chiuso dal gestore fino al …") e sempre la riga "Stato indicativo: controlla le condizioni della neve prima di
   partire"; stagione, quote, numero di impianti e piste, prezzo dello skipass al giorno.
 - **Prenota skipass:** calendario dei giorni (lo stesso di `BookingSheet`, con i giorni chiusi non selezionabili),
-  da 1 a 7 giorni consecutivi, sciatori da 1 a 10, totale; poi lo stesso pagamento di M13. Outbox con
+  da 1 a 7 giorni consecutivi, sciatori da 1 a 10, totale; poi la stessa pagina "Come vuoi pagare?" di M13.1. Outbox con
   `Idempotency-Key` come le prenotazioni dei rifugi.
 - **I miei skipass:** sezione nelle prenotazioni, separata da quella dei rifugi; annullamento prima del primo giorno.
 - **Gestore:** stagione, prezzo e capienza; "Chiudi" / "Apri" fino a una data (override), con `If-Match` e ricarica
   su 409 come i ticket.
 - Errori: `resort-closed` (422) → "In uno dei giorni scelti l'impianto è chiuso"; `capacity-exceeded` come i rifugi.
 - Checkpoint:
-  - [ ] `commonTest`: giorni chiusi non selezionabili; più di 7 giorni rifiutati; retry dall'outbox senza doppioni
-  - [ ] sull'emulatore: Gambarie, Lorica, Monte Curcio e la località della Sila Piccola sulla mappa; impianto fuori
+  - [x] `commonTest`: giorni chiusi non selezionabili; più di 7 giorni rifiutati; retry dall'outbox senza doppioni
+  - [x] sull'emulatore: Gambarie, Lorica, Monte Curcio e la località della Sila Piccola sulla mappa; impianto fuori
     stagione → "Chiuso, fuori stagione" e niente "Prenota"; override del gestore visibile subito
+  - [ ] iPhone e job `ios` della CI
+- **Fatta l'01/12** (scritta da Claude su richiesta). Differenze: pagina intera invece di un foglio; gli skipass sono un terzo
+  segmento della scheda Rifugi; `If-Match` anche sulle impostazioni; "Prenota" compare se nei prossimi 14 giorni c'è un giorno
+  aperto con posti. Corretto un bug di prima: dopo un cambio di account le schede salvate mostravano i dati dell'utente
+  precedente.
 
 ### Milestone 15: funghi (su M13 del backend)
 
@@ -2065,6 +2094,7 @@ Regole comuni:
 - **Regole della raccolta:** una riga con il link alle regole regionali e del parco (autorizzazione, giorni,
   limiti); testi e fonti li fissa M13 del backend, l'app non li scrive a memoria.
 - **Posti:** livello "Posti dei funghi" sulla mappa, **spento di default**; aggiunta con pressione lunga sulla mappa
+  (**da decidere:** oggi la pressione lunga avvia il percorso; serve un menu o un pulsante)
   (come una segnalazione di pericolo): specie facoltativa dal catalogo, data, nota, interruttore "Visibile a tutti"
   (spento = privato). "I miei posti" nel Profilo: elenco paginato, cambio di visibilità, cancellazione. Gestore:
   "Nascondi" su un posto pubblico.
@@ -2172,7 +2202,7 @@ Scelte esplicite, non dimenticanze:
 3. Chiedimi "review <task>": leggo i file e ti segnalo i problemi con file e riga, senza riscrivere il codice.
 4. Spunta i checkpoint e, a fine milestone, lancia la catena di review di §6.
 
-## 9. Cosa manca (aggiornato al 26/11)
+## 9. Cosa manca (aggiornato al 30/11)
 
 In ordine di priorità. I dettagli stanno nei checkpoint dei singoli task; qui solo l'elenco, per non perdere niente.
 Il progetto è una tesi triennale e gira solo in locale: qui non c'è niente su produzione, store o rilascio.
@@ -2192,11 +2222,12 @@ Il progetto è una tesi triennale e gira solo in locale: qui non c'è niente su 
    installata sull'iPhone contro il backend locale (`http://192.168.1.188:8080`).
 
 ### 9.2 Prossimo lavoro
-1. **Prove sull'iPhone con la build `5d029f6`:** la mappa non lagga più zoomando (senza rilievo); la card del POI ha
+1. **Prove sull'iPhone con la build `9a45ce0`:** checkpoint aperti di "Dopo M13.1", pagamento (M13 e M13.1); la mappa non lagga più zoomando (senza rilievo); la card del POI ha
    solo "Indicazioni"; più login di fila non danno 429. Se la mappa lagga ancora: profilare i livelli dell'app
    (sentieri, POI con le collisioni, dati rimandati a ogni fermata) prima di togliere altro.
 2. **Review non ancora lanciate** (§6): M9; redesign ("Dopo M11"); mappa entro 50 km e percorso ("Dopo il redesign").
-3. **Nuove feature M12–M16** (pianificate il 26/11), ognuna dopo la sua controparte del backend (M10–M14).
+3. **Nuove feature M14–M16**, ognuna dopo la sua controparte del backend (M12–M14). M14 (impianti) è fatta (01/12);
+   la prossima è M15, funghi.
 
 ### 9.3 Prove sull'emulatore (si fanno da qui)
 L'emulatore `Medium_Phone` dal 22/11 si chiude da solo (crash della grafica con `-gpu auto`; anche con

@@ -3,6 +3,9 @@
 // da A a B. Gestisce anche la posizione dell'utente e la richiesta del permesso solo quando serve.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.ski.ui.SkiResortMarkers
+import it.unical.geosentinel_mobile.ski.ui.SkiResortAreas
+import it.unical.geosentinel_mobile.ski.ui.SkiMapViewModel
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedVisibility
@@ -332,6 +335,7 @@ private const val HazardZoom = 15.0
  * @param onOpenRefuge apre un rifugio; i rifugi compaiono sulla mappa solo se non è null, quindi non per l'ospite
  * (le rotte dei rifugi richiedono il login).
  * @param onOpenAlert apre un'allerta SOS; non null solo per gli operatori del soccorso, che vedono le allerte aperte.
+ * @param onOpenSkiResort apre un impianto sciistico, visibile anche all'ospite.
  * @param bottomBar altezza della barra in basso, che galleggia sopra la mappa: la mappa ci passa sotto, i controlli no.
  * @param onOpenProfile apre il Profilo dal tondo dell'utente in alto a destra.
  * @param avatarInitial iniziale del nome dell'utente, se presente.
@@ -347,6 +351,7 @@ fun MapScreen(
     onCreatePoi: ((center: GeoPoint, zoom: Double) -> Unit)?,
     onOpenRefuge: ((String) -> Unit)?,
     onOpenAlert: ((String) -> Unit)?,
+    onOpenSkiResort: (String) -> Unit,
     bottomBar: Dp = 0.dp,
     onOpenProfile: () -> Unit = {},
     avatarInitial: Char? = null,
@@ -377,6 +382,8 @@ fun MapScreen(
     val refugeViewModel = koinViewModel<RefugeMapViewModel>()
     val refuges by refugeViewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(onOpenRefuge != null) { refugeViewModel.setEnabled(onOpenRefuge != null) }
+    val skiViewModel = koinViewModel<SkiMapViewModel>()
+    val skiResorts by skiViewModel.state.collectAsStateWithLifecycle()
     val alertViewModel = koinViewModel<RescueMapViewModel>()
     val alerts by alertViewModel.state.collectAsStateWithLifecycle()
     val alertsPartial by alertViewModel.partial.collectAsStateWithLifecycle()
@@ -435,6 +442,8 @@ fun MapScreen(
         baseStyle = style,
         initialCameraPosition = CameraPosition(target = DefaultArea.toPosition(), zoom = DefaultZoom),
     ) {
+        // L'area degli impianti sta sotto i sentieri.
+        SkiResortAreas(skiResorts)
         TrailLines(ui.trails, unknownColor = if (dark) MapMutedDark else MapMutedLight, onTrailClick = onOpenTrail)
         // L'ordine di dichiarazione decide l'ordine di disegno. Il percorso da A a B sta sopra i sentieri e sotto i
         // simboli.
@@ -458,6 +467,7 @@ fun MapScreen(
                 hazardViewModel.clearSelection()
             },
         )
+        SkiResortMarkers(skiResorts, label = mapLabelInk(mapIsDark), halo = mapLabelHalo(mapIsDark), onResortClick = onOpenSkiResort)
         if (onOpenRefuge != null) {
             RefugeMarkers(refuges, label = mapLabelInk(mapIsDark), halo = mapLabelHalo(mapIsDark), onRefugeClick = onOpenRefuge)
         }
@@ -506,6 +516,7 @@ fun MapScreen(
                 viewModel.onCameraIdle(view, zoom, limit)
                 hazardViewModel.onCameraIdle(view, zoom, limit)
                 refugeViewModel.onCameraIdle(view, zoom, limit)
+                skiViewModel.onCameraIdle(view, zoom, limit)
                 alertViewModel.onCameraIdle(view, zoom)
             }
     }

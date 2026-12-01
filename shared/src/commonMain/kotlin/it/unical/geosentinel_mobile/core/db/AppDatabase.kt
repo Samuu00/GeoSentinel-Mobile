@@ -3,6 +3,8 @@
 // cioè la coda delle azioni dell'utente (prenotazioni, SOS) che devono arrivare al server anche dopo un riavvio.
 package it.unical.geosentinel_mobile.core.db
 
+import it.unical.geosentinel_mobile.ski.data.local.SkiResortEntity
+import it.unical.geosentinel_mobile.ski.data.local.SkiResortDao
 import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
@@ -32,12 +34,14 @@ import kotlinx.coroutines.IO
         CatalogEtagEntity::class,
         // Tabella dell'outbox: le azioni in attesa di una risposta definitiva dal server.
         PendingActionEntity::class,
+        // Cache degli impianti sciistici.
+        SkiResortEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // Il passaggio dalla versione 1 alla 2 aggiunge solo la tabella dell'outbox: la cache del catalogo
+    // La versione 2 aggiunge solo la tabella dell'outbox e la 3 quella degli impianti sciistici: la cache del catalogo
     // resta intatta e Room ricava la migrazione confrontando gli schemi esportati.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class)
 // Sui target diversi da Android Room crea il database attraverso questo costruttore,
@@ -48,6 +52,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun catalogDao(): CatalogDao
     /** Accesso alla coda delle azioni in attesa. */
     abstract fun outboxDao(): OutboxDao
+    /** Accesso alla cache degli impianti sciistici. */
+    abstract fun skiResortDao(): SkiResortDao
 }
 
 /**

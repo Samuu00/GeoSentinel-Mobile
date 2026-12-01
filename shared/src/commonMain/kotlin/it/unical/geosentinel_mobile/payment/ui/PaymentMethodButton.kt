@@ -1,7 +1,8 @@
 // Pulsanti dei metodi di pagamento: il portafoglio verde dell'app per la carta, il logo originale per PayPal (un vettore
 // nel codice, non si scarica niente). Il fondo è bianco in entrambi i temi, perché i colori di PayPal si leggano.
-package it.unical.geosentinel_mobile.refuge.ui
+package it.unical.geosentinel_mobile.payment.ui
 
+import it.unical.geosentinel_mobile.payment.data.PayMethod
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +34,6 @@ import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.booking_payment_card
 import geosentinel_mobile.shared.generated.resources.booking_payment_opening
 import geosentinel_mobile.shared.generated.resources.booking_payment_paypal
-import it.unical.geosentinel_mobile.api.model.StartCheckoutRequest
 import it.unical.geosentinel_mobile.core.ui.AppIcons
 import it.unical.geosentinel_mobile.core.ui.theme.FernLight
 import org.jetbrains.compose.resources.stringResource
@@ -43,7 +43,7 @@ import org.jetbrains.compose.resources.stringResource
  * con [enabled] falso non si tocca.
  */
 @Composable
-internal fun PaymentMethodButton(method: StartCheckoutRequest.Method, loading: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PaymentMethodButton(method: PayMethod, loading: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val content = Color(0xFF1F1F1F)
     OutlinedButton(
         onClick = onClick,
@@ -69,7 +69,7 @@ internal fun PaymentMethodButton(method: StartCheckoutRequest.Method, loading: B
                     liveRegion = LiveRegionMode.Polite
                 },
             )
-            method == StartCheckoutRequest.Method.PAYPAL ->
+            method == PayMethod.PAYPAL ->
                 Image(PayPalLogo, contentDescription = stringResource(Res.string.booking_payment_paypal), modifier = Modifier.height(26.dp).width(92.dp))
             else -> {
                 // Decorativo: il testo dice già "Carta".

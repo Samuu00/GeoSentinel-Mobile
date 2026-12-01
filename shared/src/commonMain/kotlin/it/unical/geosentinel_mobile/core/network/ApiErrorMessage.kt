@@ -3,6 +3,7 @@
 // mostrati all'utente.
 package it.unical.geosentinel_mobile.core.network
 
+import geosentinel_mobile.shared.generated.resources.error_resort_closed
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.error_account_managed
 import geosentinel_mobile.shared.generated.resources.error_age_requirement_not_met
@@ -64,6 +65,7 @@ internal fun ApiError.messageResource(): StringResource = when (this) {
     }
     is ApiError.BusinessRule -> when (slug) {
         "business-rule" -> Res.string.error_business_rule
+        "resort-closed" -> Res.string.error_resort_closed
         "idempotency-key-reused" -> Res.string.error_idempotency_key_reused
         "age-requirement-not-met" -> Res.string.error_age_requirement_not_met
         "media-quota-exceeded" -> Res.string.error_media_quota_exceeded

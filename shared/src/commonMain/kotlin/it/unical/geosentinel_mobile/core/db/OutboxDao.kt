@@ -28,6 +28,10 @@ enum class ActionKind {
     // SOS annullato prima che arrivasse la risposta del server: l'annullamento va verificato sul server (e
     // l'allerta chiusa) anche dopo un riavvio dell'app. Il payload non contiene dati personali.
     SOS_CANCEL,
+    /** Skipass da inviare. */
+    SKI_PASS,
+    /** Skipass in coda poi rifiutato o scaduto, come [BOOKING_REJECTED]. */
+    SKI_PASS_REJECTED,
 }
 
 /**

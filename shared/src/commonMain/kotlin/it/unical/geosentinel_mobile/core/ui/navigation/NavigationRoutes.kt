@@ -53,6 +53,17 @@ sealed interface Route {
     /** Pagina "Come vuoi pagare?" della prenotazione con l'id dato, dal foglio "Prenota" e da "Paga ora". */
     @Serializable data class BookingPayment(val bookingId: String) : Route
 
+    // Impianti sciistici: pagina aperta sopra la mappa, anche per l'ospite.
+
+    /** Pagina dell'impianto con l'id dato. */
+    @Serializable data class SkiResort(val resortId: String) : Route
+    /** Pagina "Come vuoi pagare?" dello skipass con l'id dato. */
+    @Serializable data class SkiPassPayment(val passId: String) : Route
+    /** Stagione, prezzo e capienza dell'impianto, per il suo gestore. */
+    @Serializable data class SkiSettings(val resortId: String) : Route
+    /** Apertura o chiusura dell'impianto fino a una data, per il suo gestore. */
+    @Serializable data class SkiOverride(val resortId: String) : Route
+
     // Soccorso: dettaglio aperto dalla scheda Allerte, dalla mappa o dal tocco su una notifica push.
 
     /** Dettaglio dell'allerta con l'id dato. */
@@ -105,11 +116,12 @@ val FormRoutes = setOf(
     Route.Login::class, Route.Register::class, Route.PasswordReset::class, Route.EditName::class, Route.ChangePassword::class, Route.ReportHazard::class,
     Route.PoiCreate::class, Route.TicketCreate::class,
     Route.RefugeCapacity::class, Route.RefugePrice::class, Route.RescueTeamCreate::class, Route.Mfa::class, Route.MfaReset::class,
+    Route.SkiSettings::class, Route.SkiOverride::class,
 )
 
 // Tutte le schermate senza barra in basso: i form, i dettagli di sentiero, rifugio e allerta, le liste personali
 // (che hanno il proprio pulsante Indietro) e l'SOS, che resta una schermata unica senza distrazioni.
-val NoBottomBarRoutes = FormRoutes + Route.TrailDetail::class + Route.RefugeDetail::class + Route.BookingPayment::class + Route.AlertDetail::class +
+val NoBottomBarRoutes = FormRoutes + Route.TrailDetail::class + Route.RefugeDetail::class + Route.BookingPayment::class + Route.SkiResort::class + Route.SkiPassPayment::class + Route.AlertDetail::class +
     Route.MyHazards::class + Route.HazardQueue::class + Route.TicketDetail::class + Route.SosEmergency::class + Route.Credits::class
 
 /**
