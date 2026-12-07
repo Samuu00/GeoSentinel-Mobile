@@ -139,6 +139,9 @@ import it.unical.geosentinel_mobile.rescue.ui.RescueAlertDetailScreen
 import it.unical.geosentinel_mobile.rescue.ui.RescueAlertsListScreen
 import it.unical.geosentinel_mobile.trail.ui.TrailDetailScreen
 import it.unical.geosentinel_mobile.hazard.ui.MyHazardsScreen
+import it.unical.geosentinel_mobile.mushroom.ui.CreateSpotScreen
+import it.unical.geosentinel_mobile.mushroom.ui.MushroomSpotScreen
+import it.unical.geosentinel_mobile.mushroom.ui.MySpotsScreen
 import it.unical.geosentinel_mobile.hazard.ui.ReportHazardScreen
 import it.unical.geosentinel_mobile.staff.ui.HazardQueueScreen
 import it.unical.geosentinel_mobile.staff.ui.ManagementScreen
@@ -182,6 +185,7 @@ private const val TeamBaseZoom = 10.0
 @Composable
 fun App() {
     val themeSettings = koinInject<ThemeSettings>()
+    val mapSettings = koinInject<it.unical.geosentinel_mobile.trail.data.MapSettings>()
     val session = koinInject<SessionManager>()
     val sessionState by session.state.collectAsState()
     // Il tema è null finché DataStore non ha letto il file (pochi millisecondi): un frame vuoto è preferibile a un lampo
@@ -444,6 +448,15 @@ fun App() {
                         avatarMediaId = (sessionState as? SessionState.LoggedIn)?.profile?.avatarMediaId,
                         pendingRoute = pendingRoute,
                         onPendingRouteTaken = { pendingRoute = null },
+                        // Posti dei funghi: richiedono il login, come le segnalazioni.
+                        onCreateMushroomSpot = if (role.canReportHazards()) {
+                            { at -> navController.navigate(Route.MushroomSpotCreate(at.lat, at.lon)) { launchSingleTop = true } }
+                        } else {
+                            null
+                        },
+                        mushroomOwner = (sessionState as? SessionState.LoggedIn)?.profile?.id?.takeIf { role.canReportHazards() },
+                        canHideMushroomSpots = role.canManagePark(),
+                        onOpenMushroomSpot = { id -> navController.navigate(Route.MushroomSpot(id)) { launchSingleTop = true } },
                     )
                 }
                 composable<Route.TrailDetail>(
@@ -515,6 +528,36 @@ fun App() {
                 ) { entry ->
                     val route = entry.toRoute<Route.ReportHazard>()
                     ReportHazardScreen(route.trailId, GeoPoint(route.lat, route.lon), route.zoom, onBack = { navController.popBackStack() })
+                }
+                composable<Route.MushroomSpotCreate>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) { entry ->
+                    val route = entry.toRoute<Route.MushroomSpotCreate>()
+                    CreateSpotScreen(
+                        GeoPoint(route.lat, route.lon),
+                        onBack = { navController.popBackStack() },
+                        // Il nuovo posto si vede solo con il livello acceso: lo si accende, così l'utente lo ritrova.
+                        onCreated = {
+                            scope.launch { mapSettings.setShowMushroomSpots(true) }
+                            navController.popBackStack()
+                        },
+                    )
+                }
+                composable<Route.MyMushroomSpots>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) {
+                    MySpotsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenSpot = { id -> navController.navigate(Route.MushroomSpot(id)) { launchSingleTop = true } },
+                    )
+                }
+                composable<Route.MushroomSpot>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) { entry ->
+                    MushroomSpotScreen(entry.toRoute<Route.MushroomSpot>().id, onBack = { navController.popBackStack() })
                 }
                 composable<Route.Refuges>(
                     // Come per la mappa: il dettaglio entra da destra e la lista scivola via con effetto parallasse.
@@ -698,6 +741,7 @@ fun App() {
                         onSetPassword = { email -> navController.navigate(Route.PasswordReset(email)) { launchSingleTop = true } },
                         onMfa = { navController.navigate(Route.Mfa) { launchSingleTop = true } },
                         onMyHazards = { navController.navigate(Route.MyHazards) { launchSingleTop = true } },
+                        onMyMushroomSpots = { navController.navigate(Route.MyMushroomSpots) { launchSingleTop = true } },
                         onCredits = { navController.navigate(Route.Credits) { launchSingleTop = true } },
                         onMyBookings = if (role.canViewRefuges()) openMyBookings else null,
                         themeMode = mode,

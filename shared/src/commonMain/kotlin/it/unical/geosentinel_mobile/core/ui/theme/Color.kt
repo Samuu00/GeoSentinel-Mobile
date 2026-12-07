@@ -94,6 +94,8 @@ val MarkerInfo = Color(0xFF3F6E9E)
 val MarkerOther = Color(0xFF6B7A72)
 val MarkerRefuge = Color(0xFF24654A)
 val MarkerSki = Color(0xFF0E7490)
+// Posti dei funghi: un bruno rossiccio, distinto dal marrone dei ripari e dall'arancio dei pericoli.
+val MarkerMushroom = Color(0xFF8A4B2D)
 // Colore dei nomi scritti sulla mappa.
 val MapLabelInkLight = Color(0xFF1A1D1B)
 val MapLabelInkDark = Color(0xFFEFF2EF)

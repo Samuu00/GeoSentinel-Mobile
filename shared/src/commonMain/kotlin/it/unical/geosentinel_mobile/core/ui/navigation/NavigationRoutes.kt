@@ -107,6 +107,12 @@ sealed interface Route {
     @Serializable data object Mfa : Route
     /** "Le mie segnalazioni". */
     @Serializable data object MyHazards : Route
+    /** Form di un nuovo posto dei funghi dal punto premuto sulla mappa. */
+    @Serializable data class MushroomSpotCreate(val lat: Double, val lon: Double) : Route
+    /** "I miei posti dei funghi", dal Profilo. */
+    @Serializable data object MyMushroomSpots : Route
+    /** Pagina di un posto dei funghi: diario se privato, feed se pubblico. */
+    @Serializable data class MushroomSpot(val id: String) : Route
     /** Crediti e licenze delle fonti esterne (mappa, foto, icone, caratteri). */
     @Serializable data object Credits : Route
 }
@@ -116,13 +122,13 @@ val FormRoutes = setOf(
     Route.Login::class, Route.Register::class, Route.PasswordReset::class, Route.EditName::class, Route.ChangePassword::class, Route.ReportHazard::class,
     Route.PoiCreate::class, Route.TicketCreate::class,
     Route.RefugeCapacity::class, Route.RefugePrice::class, Route.RescueTeamCreate::class, Route.Mfa::class, Route.MfaReset::class,
-    Route.SkiSettings::class, Route.SkiOverride::class,
+    Route.SkiSettings::class, Route.SkiOverride::class, Route.MushroomSpotCreate::class,
 )
 
 // Tutte le schermate senza barra in basso: i form, i dettagli di sentiero, rifugio e allerta, le liste personali
 // (che hanno il proprio pulsante Indietro) e l'SOS, che resta una schermata unica senza distrazioni.
 val NoBottomBarRoutes = FormRoutes + Route.TrailDetail::class + Route.RefugeDetail::class + Route.BookingPayment::class + Route.SkiResort::class + Route.SkiPassPayment::class + Route.AlertDetail::class +
-    Route.MyHazards::class + Route.HazardQueue::class + Route.TicketDetail::class + Route.SosEmergency::class + Route.Credits::class
+    Route.MyHazards::class + Route.MyMushroomSpots::class + Route.MushroomSpot::class + Route.HazardQueue::class + Route.TicketDetail::class + Route.SosEmergency::class + Route.Credits::class
 
 /**
  * Una voce della barra in basso.

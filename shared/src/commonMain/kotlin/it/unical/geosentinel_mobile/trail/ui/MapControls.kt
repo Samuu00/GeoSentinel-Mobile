@@ -11,6 +11,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import geosentinel_mobile.shared.generated.resources.mushroom_layer
+import geosentinel_mobile.shared.generated.resources.mushroom_layer_hint
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -376,7 +380,14 @@ internal fun GlyphIcon(glyph: Glyph, tint: Color) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MapTypeSheet(current: MapType, onSelect: (MapType) -> Unit, onDismiss: () -> Unit) {
+internal fun MapTypeSheet(
+    current: MapType,
+    onSelect: (MapType) -> Unit,
+    onDismiss: () -> Unit,
+    // Livello dei posti dei funghi: null per l'ospite, che non lo vede.
+    mushroomSpots: Boolean? = null,
+    onMushroomSpotsChange: (Boolean) -> Unit = {},
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -391,6 +402,22 @@ internal fun MapTypeSheet(current: MapType, onSelect: (MapType) -> Unit, onDismi
             Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MapType.entries.forEach { type ->
                     MapTypeTile(type, selected = type == current, onClick = { onSelect(type) }, modifier = Modifier.weight(1f))
+                }
+            }
+            if (mushroomSpots != null) {
+                Spacer(Modifier.size(20.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .toggleable(value = mushroomSpots, role = Role.Switch, onValueChange = onMushroomSpotsChange),
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(Res.string.mushroom_layer), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(Res.string.mushroom_layer_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = mushroomSpots, onCheckedChange = null)
                 }
             }
         }

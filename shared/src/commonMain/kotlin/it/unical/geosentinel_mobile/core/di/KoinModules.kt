@@ -12,6 +12,12 @@ import it.unical.geosentinel_mobile.ski.ui.SkiResortViewModel
 import it.unical.geosentinel_mobile.ski.ui.SkiMapViewModel
 import it.unical.geosentinel_mobile.ski.data.SkiPassRepository
 import it.unical.geosentinel_mobile.ski.data.SkiRepository
+import it.unical.geosentinel_mobile.mushroom.data.MushroomRepository
+import it.unical.geosentinel_mobile.core.location.GeoPoint
+import it.unical.geosentinel_mobile.mushroom.ui.CreateSpotViewModel
+import it.unical.geosentinel_mobile.mushroom.ui.MushroomMapViewModel
+import it.unical.geosentinel_mobile.mushroom.ui.MushroomSpotViewModel
+import it.unical.geosentinel_mobile.mushroom.ui.MySpotsViewModel
 import it.unical.geosentinel_mobile.payment.ui.PaymentViewModel
 import it.unical.geosentinel_mobile.payment.data.PayableKind
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -158,6 +164,8 @@ fun coreModule(
     }
     // Impianti sciistici e skipass, con lo stesso outbox delle prenotazioni.
     single { SkiRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl, dao = get()) }
+    // Funghi: catalogo nello stesso DataStore delle preferenze, posti solo dalla rete.
+    single { MushroomRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl, dataStore = get()) }
     single {
         val session = get<SessionManager>()
         SkiPassRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl, outbox = get(), currentOwner = { session.currentUserId() })
@@ -240,6 +248,10 @@ fun coreModule(
     }
     // Impianti sciistici e skipass.
     viewModel { SkiMapViewModel(get()) }
+    viewModel { MushroomMapViewModel(get()) }
+    viewModel { (start: GeoPoint) -> CreateSpotViewModel(start, get()) }
+    viewModel { MySpotsViewModel(get()) }
+    viewModel { (spotId: String) -> MushroomSpotViewModel(spotId, get(), get(), get()) }
     viewModel { (resortId: String) -> SkiResortViewModel(resortId, get()) }
     viewModel { (resortId: String, resortName: String) ->
         val session = get<SessionManager>()

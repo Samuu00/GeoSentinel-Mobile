@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.my_hazards_title
+import geosentinel_mobile.shared.generated.resources.mushroom_my_spots_title
 import geosentinel_mobile.shared.generated.resources.my_bookings_title
 import geosentinel_mobile.shared.generated.resources.auth_cancel
 import geosentinel_mobile.shared.generated.resources.auth_no_account
@@ -201,6 +202,7 @@ fun ProfileScreen(
     onSetPassword: (email: String) -> Unit,
     onMfa: () -> Unit,
     onMyHazards: () -> Unit,
+    onMyMushroomSpots: () -> Unit,
     onCredits: () -> Unit,
     onMyBookings: (() -> Unit)?,
     themeMode: ThemeMode,
@@ -270,6 +272,8 @@ fun ProfileScreen(
                 GroupHeader(stringResource(Res.string.profile_activity_section))
                 GroupCard {
                     GroupRow(stringResource(Res.string.my_hazards_title), onClick = onMyHazards, icon = AppIcons.Alert)
+                    GroupDivider(GroupIconIndent)
+                    GroupRow(stringResource(Res.string.mushroom_my_spots_title), onClick = onMyMushroomSpots, icon = AppIcons.MapPin)
                     if (onMyBookings != null) {
                         GroupDivider(GroupIconIndent)
                         GroupRow(stringResource(Res.string.my_bookings_title), onClick = onMyBookings, icon = AppIcons.Calendar)

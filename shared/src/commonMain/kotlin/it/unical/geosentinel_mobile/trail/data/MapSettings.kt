@@ -1,4 +1,5 @@
-// Preferenze della mappa salvate in DataStore: il tipo di mappa scelto e lo stato del foglio "Vicino a te".
+// Preferenze della mappa salvate in DataStore: il tipo di mappa scelto, lo stato del foglio "Vicino a te" e il livello
+// dei posti dei funghi.
 package it.unical.geosentinel_mobile.trail.data
 
 import androidx.datastore.core.DataStore
@@ -47,9 +48,19 @@ class MapSettings(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[NEAR_ME_OPEN] = open }
     }
 
+    /** Livello "Posti dei funghi": spento finché l'utente non lo accende. */
+    val showMushroomSpots: Flow<Boolean> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { prefs -> prefs[MUSHROOM_SPOTS] ?: false }
+
+    suspend fun setShowMushroomSpots(show: Boolean) {
+        dataStore.edit { it[MUSHROOM_SPOTS] = show }
+    }
+
     /** Chiavi delle preferenze nel DataStore. */
     private companion object {
         val KEY = stringPreferencesKey("map_type")
         val NEAR_ME_OPEN = booleanPreferencesKey("near_me_open")
+        val MUSHROOM_SPOTS = booleanPreferencesKey("mushroom_spots")
     }
 }

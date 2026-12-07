@@ -4,6 +4,12 @@
 package it.unical.geosentinel_mobile.trail.ui
 
 import it.unical.geosentinel_mobile.ski.ui.SkiResortMarkers
+import it.unical.geosentinel_mobile.mushroom.data.MushroomRepository
+import it.unical.geosentinel_mobile.mushroom.ui.MapPressMenu
+import it.unical.geosentinel_mobile.mushroom.ui.MushroomMapViewModel
+import it.unical.geosentinel_mobile.mushroom.ui.MushroomSpotCard
+import it.unical.geosentinel_mobile.mushroom.ui.MushroomSpotMarkers
+import androidx.compose.ui.unit.DpOffset
 import it.unical.geosentinel_mobile.ski.ui.SkiResortAreas
 import it.unical.geosentinel_mobile.ski.ui.SkiMapViewModel
 import androidx.compose.foundation.verticalScroll
@@ -340,6 +346,12 @@ private const val HazardZoom = 15.0
  * @param onOpenProfile apre il Profilo dal tondo dell'utente in alto a destra.
  * @param avatarInitial iniziale del nome dell'utente, se presente.
  * @param avatarMediaId id della foto profilo, se presente.
+ * @param onCreateMushroomSpot apre il form di un nuovo posto dei funghi dal punto premuto; null per l'ospite, che con la
+ * pressione lunga va dritto al percorso.
+ * @param onOpenMushroomSpot apre la pagina di un posto dei funghi (diario o feed) dalla sua card.
+ * @param mushroomOwner id dell'utente per il livello "Posti dei funghi"; null per l'ospite. Al cambio di utente il
+ * livello si svuota.
+ * @param canHideMushroomSpots il gestore del parco può nascondere un posto pubblico.
  * @param pendingRoute destinazione di "Indicazioni" chieste da un'altra schermata (un rifugio o un sentiero, tramite
  * LocalDirections in App): la mappa avvia il percorso e lo segnala con [onPendingRouteTaken].
  */
@@ -358,6 +370,10 @@ fun MapScreen(
     avatarMediaId: String? = null,
     pendingRoute: Place? = null,
     onPendingRouteTaken: () -> Unit = {},
+    onCreateMushroomSpot: ((GeoPoint) -> Unit)? = null,
+    mushroomOwner: String? = null,
+    onOpenMushroomSpot: (String) -> Unit = {},
+    canHideMushroomSpots: Boolean = false,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val colors = MaterialTheme.colorScheme
@@ -384,6 +400,17 @@ fun MapScreen(
     LaunchedEffect(onOpenRefuge != null) { refugeViewModel.setEnabled(onOpenRefuge != null) }
     val skiViewModel = koinViewModel<SkiMapViewModel>()
     val skiResorts by skiViewModel.state.collectAsStateWithLifecycle()
+    // Posti dei funghi: livello spento di default, solo per l'utente loggato; si rileggono a ogni ritorno sulla mappa
+    // (per esempio dopo averne creato uno).
+    val mushroomViewModel = koinViewModel<MushroomMapViewModel>()
+    val mushroomUi by mushroomViewModel.state.collectAsStateWithLifecycle()
+    val showMushroomSpots by mapSettings.showMushroomSpots.collectAsState(initial = false)
+    LaunchedEffect(showMushroomSpots, mushroomOwner) { mushroomViewModel.setOwner(mushroomOwner.takeIf { showMushroomSpots }) }
+    LaunchedEffect(Unit) { mushroomViewModel.reload() }
+    DisposableEffect(Unit) { onDispose { mushroomViewModel.clearSelection() } }
+    val mushroomSpecies by koinInject<MushroomRepository>().species.collectAsState(initial = emptyList())
+    // Menu della pressione lunga: punto sullo schermo e sulla mappa; null se chiuso.
+    var pressMenu by remember { mutableStateOf<Pair<DpOffset, GeoPoint>?>(null) }
     val alertViewModel = koinViewModel<RescueMapViewModel>()
     val alerts by alertViewModel.state.collectAsStateWithLifecycle()
     val alertsPartial by alertViewModel.partial.collectAsStateWithLifecycle()
@@ -465,16 +492,26 @@ fun MapScreen(
             onPoiClick = {
                 selectedPoiId = it
                 hazardViewModel.clearSelection()
+                mushroomViewModel.clearSelection()
             },
         )
         SkiResortMarkers(skiResorts, label = mapLabelInk(mapIsDark), halo = mapLabelHalo(mapIsDark), onResortClick = onOpenSkiResort)
         if (onOpenRefuge != null) {
             RefugeMarkers(refuges, label = mapLabelInk(mapIsDark), halo = mapLabelHalo(mapIsDark), onRefugeClick = onOpenRefuge)
         }
+        // Solo con il livello acceso per l'utente attuale: lo stato del ViewModel si svuota un attimo dopo un cambio di
+        // account, e in quell'attimo non si devono vedere i posti di prima.
+        val spotsOn = mushroomOwner != null && showMushroomSpots
+        MushroomSpotMarkers(if (spotsOn) mushroomUi.spots else emptyList()) { id ->
+            selectedPoiId = null
+            hazardViewModel.clearSelection()
+            mushroomViewModel.select(id)
+        }
         if (plan?.result is RouteResult.Found) RouteDestination(plan.destination.point.toPosition())
         // I pericoli stanno sopra sentieri, POI e rifugi: un pericolo non deve restare nascosto.
         HazardMarkers(hazardUi.shown, halo = casing, otherColor = if (dark) MapMutedDark else MapMutedLight) { id ->
             selectedPoiId = null
+            mushroomViewModel.clearSelection()
             hazardViewModel.select(id)
         }
         // Le allerte stanno sopra i pericoli: per l'operatore sono l'informazione più importante della mappa.
@@ -517,6 +554,7 @@ fun MapScreen(
                 hazardViewModel.onCameraIdle(view, zoom, limit)
                 refugeViewModel.onCameraIdle(view, zoom, limit)
                 skiViewModel.onCameraIdle(view, zoom, limit)
+                mushroomViewModel.onCameraIdle(view, zoom)
                 alertViewModel.onCameraIdle(view, zoom)
             }
     }
@@ -637,6 +675,7 @@ fun MapScreen(
     fun directionsTo(place: Place) {
         selectedPoiId = null
         hazardViewModel.clearSelection()
+        mushroomViewModel.clearSelection()
         viewModel.routeTo(place)
         // Senza il permesso si spiega e lo si chiede.
         withLocation(LocationGoal.Route) {}
@@ -649,14 +688,17 @@ fun MapScreen(
 
     Box(Modifier.fillMaxSize()) {
         val pinLabel = stringResource(Res.string.route_dropped_pin)
-        val onLongPress by rememberUpdatedState { at: GeoPoint -> directionsTo(Place(pinLabel, at)) }
-        // Una pressione prolungata su un punto qualsiasi calcola il percorso fin lì, come in Google Maps.
+        // Una pressione prolungata su un punto qualsiasi calcola il percorso fin lì, come in Google Maps; per chi può
+        // segnare posti dei funghi apre invece un piccolo menu nel punto premuto con le due scelte.
+        val onLongPress by rememberUpdatedState { at: GeoPoint, screen: DpOffset ->
+            if (onCreateMushroomSpot != null) pressMenu = screen to at else directionsTo(Place(pinLabel, at))
+        }
         val interactions = remember {
             MapInteractions {
                 callbacks {
                     longClick {
                         onEvent { event ->
-                            event.position?.let { onLongPress(it.toGeoPoint()) }
+                            event.position?.let { onLongPress(it.toGeoPoint(), event.screenOffset) }
                             ClickResult.Consume
                         }
                     }
@@ -780,7 +822,7 @@ fun MapScreen(
         )
         // In basso, uno solo tra: il pannello del percorso, se è attivo, oppure il foglio "Vicino a te" con i sentieri
         // dell'area. Entrambi si nascondono quando c'è la card di un elemento toccato, che occupa lo stesso spazio.
-        if (route != null && selectedPoiId == null && hazardUi.selected == null) {
+        if (route != null && selectedPoiId == null && hazardUi.selected == null && mushroomUi.selected == null) {
             RoutePanel(
                 plan = route,
                 onRetry = { withLocation(LocationGoal.Route, viewModel::retryRoute) },
@@ -791,7 +833,7 @@ fun MapScreen(
                     .padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp)
                     .onSizeChanged { size -> routePanelHeight = with(density) { size.height.toDp() } },
             )
-        } else if (route == null && selectedPoiId == null && hazardUi.selected == null) {
+        } else if (route == null && selectedPoiId == null && hazardUi.selected == null && mushroomUi.selected == null) {
             NearMePeek(
                 trails = ui.trails,
                 center = idleCenter,
@@ -819,6 +861,35 @@ fun MapScreen(
                     .padding(start = 16.dp, end = 136.dp, bottom = bottomBar + 16.dp),
             )
         }
+        // Posto dei funghi toccato: stessa posizione delle altre card.
+        mushroomUi.selected?.takeIf { mushroomOwner != null && showMushroomSpots }?.let { spot ->
+            MushroomSpotCard(
+                spot = spot,
+                species = mushroomSpecies.firstOrNull { it.code == spot.speciesCode },
+                canHide = canHideMushroomSpots,
+                busy = mushroomUi.busy,
+                message = mushroomUi.message,
+                onHide = { mushroomViewModel.hide(spot.id) },
+                onOpen = { onOpenMushroomSpot(spot.id) },
+                onClose = mushroomViewModel::clearSelection,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                    .padding(start = 16.dp, end = 136.dp, bottom = bottomBar + 16.dp),
+            )
+        }
+        MapPressMenu(
+            at = pressMenu?.first,
+            onRoute = {
+                pressMenu?.second?.let { directionsTo(Place(pinLabel, it)) }
+                pressMenu = null
+            },
+            onAddSpot = {
+                pressMenu?.second?.let { onCreateMushroomSpot?.invoke(it) }
+                pressMenu = null
+            },
+            onDismiss = { pressMenu = null },
+        )
         // Pericolo toccato (o scelto da "Pericoli vicini"): stessa posizione della card dei POI, che non compaiono mai
         // insieme.
         hazardUi.selected?.let { hazard ->
@@ -846,6 +917,7 @@ fun MapScreen(
                     is MapSearchHit.Refuge -> onOpenRefuge?.invoke(hit.refuge.id)
                     is MapSearchHit.Poi -> {
                         hazardViewModel.clearSelection()
+                        mushroomViewModel.clearSelection()
                         selectedPoiId = hit.poi.id
                         scope.launch {
                             mapState.animateCamera(CameraUpdate(target = hit.poi.location.toGeoPoint().toPosition(), zoom = max(mapState.cameraPosition.zoom, HazardZoom)))
@@ -865,6 +937,8 @@ fun MapScreen(
                 scope.launch { mapSettings.setType(type) }
             },
             onDismiss = { choosingType = false },
+            mushroomSpots = if (mushroomOwner != null) showMushroomSpots else null,
+            onMushroomSpotsChange = { show -> scope.launch { mapSettings.setShowMushroomSpots(show) } },
         )
     }
 
@@ -891,6 +965,7 @@ fun MapScreen(
                     onSelect = { hazard ->
                         closeNearMe()
                         selectedPoiId = null
+                        mushroomViewModel.clearSelection()
                         hazardViewModel.select(hazard)
                         scope.launch {
                             mapState.animateCamera(

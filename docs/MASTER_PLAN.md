@@ -39,6 +39,9 @@
 > **27–30/11: M12, M13 e M13.1 fatte** (prezzo dei rifugi, pagamento con carta, scelta tra carta e PayPal).
 > **30/11: percorso e mappa** ("Dopo M13.1", in §5): percorso animato dalla propria posizione, cono di direzione,
 > dissolvenza unica. 415 test host, CI verde, build `9a45ce0` installata sull'iPhone (da provare).
+> **01/12: M14 fatta** (impianti sciistici e skipass, su M12 del backend): outbox e pagina di pagamento comuni a rifugi e
+> skipass, stato delle schede scartato a fine sessione. 439 test host, release con R8 compilata, provata sull'emulatore
+> con Stripe; CI e iPhone da provare.
 > **Cosa manca, in ordine: §9.**
 
 ---
@@ -2078,7 +2081,10 @@ Scritto da Claude su richiesta; il contratto con il backend non cambia.
   - [x] `commonTest`: giorni chiusi non selezionabili; più di 7 giorni rifiutati; retry dall'outbox senza doppioni
   - [x] sull'emulatore: Gambarie, Lorica, Monte Curcio e la località della Sila Piccola sulla mappa; impianto fuori
     stagione → "Chiuso, fuori stagione" e niente "Prenota"; override del gestore visibile subito
-  - [ ] iPhone e job `ios` della CI
+  - [ ] job `ios` della CI e iPhone
+  - [ ] PayPal per uno skipass, dal vivo (provata solo la carta)
+  - [ ] test automatico del cambio di account (verificato solo sull'emulatore)
+  - [ ] release con R8 avviata (per ora solo compilata)
 - **Fatta l'01/12** (scritta da Claude su richiesta). Differenze: pagina intera invece di un foglio; gli skipass sono un terzo
   segmento della scheda Rifugi; `If-Match` anche sulle impostazioni; "Prenota" compare se nei prossimi 14 giorni c'è un giorno
   aperto con posti. Corretto un bug di prima: dopo un cambio di account le schede salvate mostravano i dati dell'utente
@@ -2104,6 +2110,21 @@ Scritto da Claude su richiesta; il contratto con il backend non cambia.
     l'etichetta "Nascosto dal parco"
   - [ ] sull'emulatore: un posto privato non compare a un secondo utente; reso pubblico, sì; account cancellato →
     nessun posto rimasto
+
+#### M15.1: foto e post dei posti (07/12, su M13.1 del backend, scritta da Claude su richiesta)
+- "I miei posti" è una griglia a tre colonne: ogni riquadro ha la prima foto di sfondo, scurita, e sopra il
+  segnaposto con il nome (`SpotCover`); lucchetto per i privati, scudo per i nascosti. Il tocco apre
+  `Route.MushroomSpot(id)`, come "Apri il posto" nella card della mappa.
+- Pagina del posto (`MushroomSpotScreen`): copertina grande, data, nota, etichette; per il proprietario
+  "Visibile a tutti" e "Cancella il posto"; "Pubblica una foto" (galleria o fotocamera, JPEG senza EXIF). Privato =
+  **diario delle raccolte** (data e foto); pubblico = **feed** (iniziale, nome dell'autore o "Tu", data, foto
+  quadrata). "Cancella la foto" se `canDelete` (autore, proprietario o admin). Post a pagine da 10.
+- Gli URL firmati arrivano con la lista (`coverUrl`, `imageUrl`); scaduti si rinnovano per `mediaId`.
+- Checkpoint (sull'emulatore, 07/12):
+  - [x] riquadro con la foto di sfondo e il nome sopra; diario se privato, feed se pubblico
+  - [x] reso privato, il vecchio link della foto risponde 404 e un altro utente riceve 404 sui post
+  - [x] post di un secondo utente con il suo nome; il proprietario lo può cancellare; cancellazione di un post
+  - [ ] "Apri il posto" dalla card della mappa
 
 ### Milestone 16: riconoscimento dei funghi con l'AI (su M14 del backend)
 
@@ -2227,7 +2248,7 @@ Il progetto è una tesi triennale e gira solo in locale: qui non c'è niente su 
    (sentieri, POI con le collisioni, dati rimandati a ogni fermata) prima di togliere altro.
 2. **Review non ancora lanciate** (§6): M9; redesign ("Dopo M11"); mappa entro 50 km e percorso ("Dopo il redesign").
 3. **Nuove feature M14–M16**, ognuna dopo la sua controparte del backend (M12–M14). M14 (impianti) è fatta (01/12);
-   la prossima è M15, funghi.
+   M15 (funghi) e M15.1 (foto e post dei posti) sono fatte (07/12); la prossima è M16.
 
 ### 9.3 Prove sull'emulatore (si fanno da qui)
 L'emulatore `Medium_Phone` dal 22/11 si chiude da solo (crash della grafica con `-gpu auto`; anche con

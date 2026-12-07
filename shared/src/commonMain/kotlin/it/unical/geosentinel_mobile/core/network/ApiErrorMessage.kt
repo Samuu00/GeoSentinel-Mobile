@@ -17,6 +17,7 @@ import geosentinel_mobile.shared.generated.resources.error_generic
 import geosentinel_mobile.shared.generated.resources.error_idempotency_key_reused
 import geosentinel_mobile.shared.generated.resources.error_invalid_reset_code
 import geosentinel_mobile.shared.generated.resources.error_media_payload_too_large
+import geosentinel_mobile.shared.generated.resources.error_media_limit_reached
 import geosentinel_mobile.shared.generated.resources.error_media_quota_exceeded
 import geosentinel_mobile.shared.generated.resources.error_media_unsupported_type
 import geosentinel_mobile.shared.generated.resources.error_network
@@ -69,6 +70,7 @@ internal fun ApiError.messageResource(): StringResource = when (this) {
         "idempotency-key-reused" -> Res.string.error_idempotency_key_reused
         "age-requirement-not-met" -> Res.string.error_age_requirement_not_met
         "media-quota-exceeded" -> Res.string.error_media_quota_exceeded
+        "media-limit-reached" -> Res.string.error_media_limit_reached
         "media-unsupported-type" -> Res.string.error_media_unsupported_type
         "media-payload-too-large" -> Res.string.error_media_payload_too_large
         "precondition-required" -> Res.string.error_precondition_required

@@ -123,6 +123,8 @@ import it.unical.geosentinel_mobile.core.ui.IconTile
 import it.unical.geosentinel_mobile.core.ui.TonalPillButton
 import it.unical.geosentinel_mobile.core.ui.LocalDirections
 import it.unical.geosentinel_mobile.trail.data.ElevationProfile
+import it.unical.geosentinel_mobile.mushroom.ui.MushroomSeasonCard
+import kotlin.math.roundToInt
 import it.unical.geosentinel_mobile.trail.data.ElevationRepository
 import it.unical.geosentinel_mobile.trail.data.hikingMinutes
 import org.koin.compose.koinInject
@@ -286,6 +288,8 @@ private fun TrailContent(
             }
             UpdatedLine(ui.updatedAt, ui.stale, onRetry)
             manage(trail)
+            // Specie in stagione alla quota media del sentiero (solo il mese, finché il profilo non arriva).
+            MushroomSeasonCard(altitudeM = climb?.meters?.takeIf { it.isNotEmpty() }?.average()?.roundToInt())
 
             facts.text?.let { description ->
                 SectionTitle(Res.string.trail_description)
