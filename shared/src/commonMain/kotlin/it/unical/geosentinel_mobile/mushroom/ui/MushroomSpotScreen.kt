@@ -27,9 +27,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,17 +43,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +80,7 @@ import geosentinel_mobile.shared.generated.resources.mushroom_feed_title
 import geosentinel_mobile.shared.generated.resources.mushroom_found_on
 import geosentinel_mobile.shared.generated.resources.mushroom_no_photos
 import geosentinel_mobile.shared.generated.resources.mushroom_post_by_you
+import geosentinel_mobile.shared.generated.resources.mushroom_post_options
 import geosentinel_mobile.shared.generated.resources.mushroom_publish_title
 import geosentinel_mobile.shared.generated.resources.mushroom_species_unknown
 import geosentinel_mobile.shared.generated.resources.mushroom_take_photo
@@ -138,7 +149,8 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
                 spot == null -> item(key = "loading") { Progress(top = true) }
                 else -> {
                     val name = spot.speciesCode?.let(species::get)?.commonNameIt
-                    val diary = spot.visibility != SpotResponse.Visibility.PUBLIC
+                    // Privato o nascosto dal gestore: lo vede solo il proprietario ed è il suo diario (il backend manda solo i suoi post)
+                    val diary = spot.visibility != SpotResponse.Visibility.PUBLIC || spot.hidden
                     item(key = "cover") {
                         SpotCover(spot, name ?: stringResource(Res.string.mushroom_species_unknown), Modifier.fillMaxWidth().aspectRatio(4f / 3f), big = true)
                     }
@@ -253,37 +265,74 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
 }
 
 /**
- * Un post: nel diario la data come titolo; nel feed l'iniziale e il nome dell'autore ("Tu" per i propri) con la data.
- * Sotto la foto quadrata e, se si può, la cancellazione.
+ * Un post, come una card di un social: in alto l'autore (nel feed: avatar con l'anello colorato, nome, "Tu" per i propri,
+ * e la data) o la sola data con il calendario (nel diario), con il menu "⋯" per cancellarlo; sotto la foto quadrata a
+ * tutta larghezza. Le card sono staccate e con gli angoli arrotondati, così i post non sembrano un'unica striscia.
  */
 @Composable
 private fun PostCard(post: SpotPostResponse, diary: Boolean, deleting: Boolean, onDelete: () -> Unit) {
     val day = formatInstantDay(post.createdAt)
-    Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(top = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            if (diary) {
-                Text(day, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            } else {
-                val author = if (post.mine) stringResource(Res.string.mushroom_post_by_you) else post.authorName
-                Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                    Text(
-                        post.authorName.trim().firstOrNull()?.uppercase() ?: "?",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainerLow,
+        shadowElevation = 2.dp,
+        modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 12.dp).padding(top = 20.dp),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)) {
+                if (diary) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(colors.secondaryContainer), contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.Calendar, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
+                    }
+                    Text(day, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                } else {
+                    AuthorAvatar(post.authorName)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(
+                            if (post.mine) stringResource(Res.string.mushroom_post_by_you) else post.authorName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(day, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
                 }
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(author, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(day, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (post.canDelete) {
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menu = true }, enabled = !deleting) {
+                            if (deleting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Icon(AppIcons.More, contentDescription = stringResource(Res.string.mushroom_post_options))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.mushroom_delete_post), color = colors.error) },
+                                onClick = {
+                                    menu = false
+                                    onDelete()
+                                },
+                            )
+                        }
+                    }
                 }
             }
-            if (post.canDelete) {
-                TextButton(onClick = onDelete, enabled = !deleting, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(Res.string.mushroom_delete_post), color = MaterialTheme.colorScheme.error)
-                }
-            }
+            SpotPhoto(post.id, post.imageUrl, Modifier.fillMaxWidth().aspectRatio(1f))
         }
-        SpotPhoto(post.id, post.imageUrl, Modifier.fillMaxWidth().aspectRatio(1f))
+    }
+}
+
+/** Iniziale dell'autore in un cerchio, dentro un anello sfumato con i colori dell'app (come le storie di un social). */
+@Composable
+private fun AuthorAvatar(name: String) {
+    val colors = MaterialTheme.colorScheme
+    // Colori caldi e saturi (ambra, arancio fungo, verde dell'app): sul tema scuro l'anello deve risaltare
+    val ring = Brush.sweepGradient(listOf(Color(0xFFF5B83D), Color(0xFFE2683A), colors.primary, Color(0xFFF5B83D)))
+    Box(Modifier.size(44.dp).clip(CircleShape).background(ring).padding(2.5.dp).clip(CircleShape).background(colors.surfaceContainerLow).padding(2.dp)) {
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+            Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
+        }
     }
 }
 

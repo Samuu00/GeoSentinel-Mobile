@@ -67,8 +67,13 @@ object AppIcons {
         )
     }
     val MapPin by lazy { icon("map-pin", "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", circle(12f, 10f, 3f)) }
+    val More by lazy { icon("ellipsis", circle(12f, 12f, 1f), circle(19f, 12f, 1f), circle(5f, 12f, 1f)) }
     val Minus by lazy { icon("minus", "M5 12h14") }
     val Moon by lazy { icon("moon", "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z") }
+    // Fungo: Lucide non ne ha uno, disegnato qui con le stesse regole (24 dp, tratto 2, estremità arrotondate).
+    val Mushroom by lazy {
+        icon("mushroom", "M12 3C7 3 3 6.6 3 11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1c0-4.4-4-8-9-8z", "M9 12v6a3 3 0 0 0 6 0v-6", "M8.5 7.5h.01", "M14.5 8h.01")
+    }
     val Mountain by lazy { icon("mountain", "m8 3 4 8 5-5 5 15H2L8 3z") }
     val Navigation by lazy { icon("navigation", "M3 11 22 2 13 21 11 13z") }
     val Pencil by lazy {

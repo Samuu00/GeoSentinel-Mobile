@@ -916,6 +916,7 @@
     <string name="mushroom_publish_title">Pubblica una foto</string>
     <string name="mushroom_post_by_you">Tu</string>
     <string name="mushroom_delete_post">Cancella la foto</string>
+    <string name="mushroom_post_options">Opzioni della foto</string>
     <string name="mushroom_delete_post_confirm_title">Cancellare la foto?</string>
     <string name="mushroom_delete_post_confirm_body">La foto sparisce per tutti.</string>
     <string name="mushroom_delete_spot">Cancella il posto</string>

@@ -103,7 +103,7 @@ internal fun SpotCover(spot: SpotResponse, name: String, modifier: Modifier = Mo
 @Composable
 internal fun SpotLabel(name: String?, big: Boolean = false) {
     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(AppIcons.MapPin, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (big) 40.dp else 28.dp))
+        Icon(AppIcons.Mushroom, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (big) 40.dp else 28.dp))
         name?.let {
             Text(
                 it,

@@ -273,7 +273,7 @@ fun ProfileScreen(
                 GroupCard {
                     GroupRow(stringResource(Res.string.my_hazards_title), onClick = onMyHazards, icon = AppIcons.Alert)
                     GroupDivider(GroupIconIndent)
-                    GroupRow(stringResource(Res.string.mushroom_my_spots_title), onClick = onMyMushroomSpots, icon = AppIcons.MapPin)
+                    GroupRow(stringResource(Res.string.mushroom_my_spots_title), onClick = onMyMushroomSpots, icon = AppIcons.Mushroom)
                     if (onMyBookings != null) {
                         GroupDivider(GroupIconIndent)
                         GroupRow(stringResource(Res.string.my_bookings_title), onClick = onMyBookings, icon = AppIcons.Calendar)

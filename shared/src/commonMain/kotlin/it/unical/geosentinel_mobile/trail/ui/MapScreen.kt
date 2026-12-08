@@ -554,7 +554,7 @@ fun MapScreen(
                 hazardViewModel.onCameraIdle(view, zoom, limit)
                 refugeViewModel.onCameraIdle(view, zoom, limit)
                 skiViewModel.onCameraIdle(view, zoom, limit)
-                mushroomViewModel.onCameraIdle(view, zoom)
+                mushroomViewModel.onCameraIdle(view, zoom, limit)
                 alertViewModel.onCameraIdle(view, zoom)
             }
     }
@@ -849,7 +849,7 @@ fun MapScreen(
                     .widthIn(max = 560.dp),
             )
         }
-        // POI toccato: card in basso a sinistra (a destra c'è il pulsante SOS).
+        // POI toccato: card in basso, larga quanto lo schermo (sta sopra la barra in basso, quindi non copre il pulsante SOS).
         ui.pois.firstOrNull { it.id == selectedPoiId }?.let { poi ->
             PoiCard(
                 poi = poi,
@@ -858,7 +858,7 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                    .padding(start = 16.dp, end = 136.dp, bottom = bottomBar + 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomBar + 16.dp),
             )
         }
         // Posto dei funghi toccato: stessa posizione delle altre card.
@@ -872,10 +872,11 @@ fun MapScreen(
                 onHide = { mushroomViewModel.hide(spot.id) },
                 onOpen = { onOpenMushroomSpot(spot.id) },
                 onClose = mushroomViewModel::clearSelection,
+                // Larga quanto lo schermo: sta sopra la barra in basso, quindi non copre il pulsante SOS.
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                    .padding(start = 16.dp, end = 136.dp, bottom = bottomBar + 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomBar + 16.dp),
             )
         }
         MapPressMenu(
@@ -900,7 +901,7 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                    .padding(start = 16.dp, end = 136.dp, bottom = bottomBar + 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomBar + 16.dp),
             )
         }
     }

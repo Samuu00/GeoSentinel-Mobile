@@ -7,6 +7,7 @@ import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.error_generic
 import it.unical.geosentinel_mobile.api.model.SpotResponse
 import it.unical.geosentinel_mobile.core.location.GeoBounds
+import it.unical.geosentinel_mobile.core.location.within
 import it.unical.geosentinel_mobile.core.network.ApiError
 import it.unical.geosentinel_mobile.core.network.ApiException
 import it.unical.geosentinel_mobile.core.ui.UiMessage
@@ -63,11 +64,21 @@ class MushroomMapViewModel(private val mushrooms: MushroomRepository) : ViewMode
         if (userId != null) lastView?.let { load(it, debounce = false) }
     }
 
-    /** Chiamata quando la mappa si ferma; sotto lo zoom dei sentieri non si carica nulla. */
-    fun onCameraIdle(view: GeoBounds, zoom: Double) {
+    /**
+     * Chiamata quando la mappa si ferma; sotto lo zoom dei sentieri non si carica nulla. [limit] è lo stesso degli altri
+     * livelli (i 50 km attorno all'utente, o al centro della mappa senza posizione): si cerca solo nella parte della vista
+     * che ci sta dentro, e se la vista ne è tutta fuori la mappa non mostra posti, come per i sentieri.
+     */
+    fun onCameraIdle(view: GeoBounds, zoom: Double, limit: GeoBounds? = null) {
         if (!view.isValid || zoom < TrailMapViewModel.MinTrailZoom) return
-        lastView = view
-        if (owner != null) load(view, debounce = true)
+        val inside = view.within(limit)
+        lastView = inside
+        if (inside == null) {
+            loadJob?.cancel()
+            _state.update { it.copy(spots = emptyList(), selected = null) }
+            return
+        }
+        if (owner != null) load(inside, debounce = true)
     }
 
     /** Rilegge l'ultima area, per esempio dopo aver creato un posto. */
@@ -105,8 +116,11 @@ class MushroomMapViewModel(private val mushrooms: MushroomRepository) : ViewMode
         loadJob = viewModelScope.launch {
             if (debounce) delay(Debounce)
             // Gli errori non si mostrano: l'avviso dei sentieri segnala già la rete assente.
-            mushrooms.nearby(view.center, view.radiusMeters).onSuccess { spots ->
+            mushrooms.nearby(view.center, view.radiusMeters).onSuccess { found ->
                 if (owner != forOwner) return@onSuccess
+                // Il server cerca in un cerchio che contiene il rettangolo: si tengono solo i posti dentro il rettangolo,
+                // così non compaiono posti oltre il limite vicino ai suoi bordi.
+                val spots = found.filter { it.location.lat in view.minLat..view.maxLat && it.location.lon in view.minLon..view.maxLon }
                 _state.update { s -> s.copy(spots = spots, selected = s.selected?.let { sel -> spots.firstOrNull { it.id == sel.id } }) }
             }
         }

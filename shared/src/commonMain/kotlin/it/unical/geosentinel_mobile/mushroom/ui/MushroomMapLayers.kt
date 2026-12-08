@@ -1,6 +1,8 @@
 // Posti dei funghi sulla mappa principale: i bollini, la card del posto toccato e il menu della pressione lunga.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,7 +90,7 @@ fun MushroomSpotMarkers(spots: List<SpotResponse>, onSpotClick: (String) -> Unit
     }
     val source = rememberGeoJsonSource(GeoJsonData.Features(FeatureCollection(features)))
     val onClick = remember(onSpotClick) { idClickHandler(onSpotClick) }
-    val badge = rememberBadge(AppIcons.MapPin, MarkerMushroom)
+    val badge = rememberBadge(AppIcons.Mushroom, MarkerMushroom)
     val from = TrailMapViewModel.MinTrailZoom
     SymbolLayer(
         id = "posti-funghi",
@@ -129,7 +131,7 @@ fun MushroomSpotCard(
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).background(MarkerMushroom, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(AppIcons.MapPin, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(AppIcons.Mushroom, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -148,7 +150,8 @@ fun MushroomSpotCard(
                 message?.let { Text(it.resolve(), style = MaterialTheme.typography.bodySmall, color = colors.error, modifier = Modifier.padding(top = 8.dp)) }
                 // Diario (posto proprio e privato) o feed (posto pubblico) nella pagina del posto.
                 Spacer(Modifier.size(12.dp))
-                TonalPillButton(stringResource(Res.string.mushroom_open_spot), onClick = onOpen)
+                // Azione principale della card: pulsante pieno, così non si confonde con le etichette di stato sopra.
+                PrimaryPillButton(stringResource(Res.string.mushroom_open_spot), onClick = onOpen)
                 if (canHide && !spot.mine && !spot.hidden && spot.visibility == SpotResponse.Visibility.PUBLIC) {
                     Spacer(Modifier.size(12.dp))
                     TonalPillButton(stringResource(Res.string.mushroom_hide), onClick = onHide, enabled = !busy)
@@ -165,23 +168,29 @@ internal fun SpotTitle(species: SpeciesResponse?) {
     species?.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** Etichette di stato del posto (privato o pubblico, nascosto dal parco). */
+/**
+ * Etichette di stato del posto (privato o pubblico, nascosto dal parco): solo bordo e icona, senza riempimento, così non
+ * sembrano pulsanti accanto alle azioni della card.
+ */
 @Composable
 internal fun SpotBadgeRow(spot: SpotResponse, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         spotBadges(spot).forEach { badge ->
-            val (text, background, content) = when (badge) {
-                SpotBadge.PRIVATE -> Triple(Res.string.mushroom_badge_private, colors.surfaceContainerHighest, colors.onSurface)
-                SpotBadge.PUBLIC -> Triple(Res.string.mushroom_badge_public, colors.primaryContainer, colors.onPrimaryContainer)
-                SpotBadge.HIDDEN_BY_PARK -> Triple(Res.string.mushroom_badge_hidden, colors.errorContainer, colors.onErrorContainer)
+            val (text, icon, content) = when (badge) {
+                SpotBadge.PRIVATE -> Triple(Res.string.mushroom_badge_private, AppIcons.Lock, colors.onSurfaceVariant)
+                SpotBadge.PUBLIC -> Triple(Res.string.mushroom_badge_public, AppIcons.Users, colors.onSurfaceVariant)
+                SpotBadge.HIDDEN_BY_PARK -> Triple(Res.string.mushroom_badge_hidden, AppIcons.Alert, colors.error)
             }
-            Text(
-                stringResource(text),
-                style = MaterialTheme.typography.labelMedium,
-                color = content,
-                modifier = Modifier.clip(CircleShape).background(background).padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .border(1.dp, if (badge == SpotBadge.HIDDEN_BY_PARK) colors.error else colors.outlineVariant, CircleShape)
+                    .padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+            ) {
+                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(14.dp))
+                Text(stringResource(text), style = MaterialTheme.typography.labelMedium, color = content, modifier = Modifier.padding(start = 5.dp))
+            }
         }
     }
 }
@@ -201,7 +210,7 @@ fun MapPressMenu(at: DpOffset?, onRoute: () -> Unit, onAddSpot: () -> Unit, onDi
             )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.mushroom_menu_add_spot)) },
-                leadingIcon = { Icon(AppIcons.MapPin, contentDescription = null) },
+                leadingIcon = { Icon(AppIcons.Mushroom, contentDescription = null) },
                 onClick = onAddSpot,
             )
         }
