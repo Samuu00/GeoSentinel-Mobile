@@ -7,6 +7,7 @@
 agp = "9.1.1"
 android-compileSdk = "37"
 android-minSdk = "24"
+onnxruntime = "1.32.0"
 android-targetSdk = "37"
 androidx-activity = "1.13.0"
 androidx-appcompat = "1.8.0"
@@ -47,6 +48,7 @@ turbine = "1.2.1"
 
 # Librerie. Le prime sono quelle di base per test, AndroidX e Compose Multiplatform.
 [libraries]
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }

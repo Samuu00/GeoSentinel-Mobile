@@ -1,0 +1,9 @@
+# Binding Kotlin/Native dell'API C di ONNX Runtime per iOS (riconoscimento dei funghi, M16). Header e libreria statica
+# arrivano dall'xcframework del pacchetto NuGet ufficiale Microsoft.ML.OnnxRuntime, scaricato e verificato dal task
+# Gradle prepareOnnxRuntimeIos di shared: i percorsi li aggiunge build.gradle.kts per ogni target.
+headers = onnxruntime_c_api.h
+headerFilter = onnxruntime_*.h
+# Gli enum come costanti intere: nei puntatori a funzione dell'API si passano così.
+nonStrictEnums = OrtLoggingLevel GraphOptimizationLevel OrtAllocatorType OrtMemType ONNXTensorElementDataType
+# Per gli eseguibili dei test; l'app li prende da iosApp/Configuration/Config.xcconfig (il framework Shared è statico).
+linkerOpts = -lc++ -framework Foundation -framework CoreFoundation -framework Network -framework Security -framework SystemConfiguration -framework UIKit -weak_framework CoreML

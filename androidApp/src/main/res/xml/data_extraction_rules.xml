@@ -9,10 +9,12 @@
     <cloud-backup>
         <exclude domain="file" path="geosentinel.session.preferences_pb"/>
         <exclude domain="database" path="."/>
+        <exclude domain="file" path="mushroom-model/"/>
     </cloud-backup>
     <!-- Trasferimento diretto su un nuovo telefono. -->
     <device-transfer>
         <exclude domain="file" path="geosentinel.session.preferences_pb"/>
         <exclude domain="database" path="."/>
+        <exclude domain="file" path="mushroom-model/"/>
     </device-transfer>
 </data-extraction-rules>

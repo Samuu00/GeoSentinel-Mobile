@@ -142,6 +142,7 @@ import it.unical.geosentinel_mobile.hazard.ui.MyHazardsScreen
 import it.unical.geosentinel_mobile.mushroom.ui.CreateSpotScreen
 import it.unical.geosentinel_mobile.mushroom.ui.MushroomSpotScreen
 import it.unical.geosentinel_mobile.mushroom.ui.MySpotsScreen
+import it.unical.geosentinel_mobile.mushroom.ui.RecognizeMushroomScreen
 import it.unical.geosentinel_mobile.hazard.ui.ReportHazardScreen
 import it.unical.geosentinel_mobile.staff.ui.HazardQueueScreen
 import it.unical.geosentinel_mobile.staff.ui.ManagementScreen
@@ -553,6 +554,12 @@ fun App() {
                         onOpenSpot = { id -> navController.navigate(Route.MushroomSpot(id)) { launchSingleTop = true } },
                     )
                 }
+                composable<Route.RecognizeMushroom>(
+                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
+                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
+                ) {
+                    RecognizeMushroomScreen(onBack = { navController.popBackStack() })
+                }
                 composable<Route.MushroomSpot>(
                     enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
                     popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
@@ -742,6 +749,7 @@ fun App() {
                         onMfa = { navController.navigate(Route.Mfa) { launchSingleTop = true } },
                         onMyHazards = { navController.navigate(Route.MyHazards) { launchSingleTop = true } },
                         onMyMushroomSpots = { navController.navigate(Route.MyMushroomSpots) { launchSingleTop = true } },
+                        onRecognizeMushroom = { navController.navigate(Route.RecognizeMushroom) { launchSingleTop = true } },
                         onCredits = { navController.navigate(Route.Credits) { launchSingleTop = true } },
                         onMyBookings = if (role.canViewRefuges()) openMyBookings else null,
                         themeMode = mode,

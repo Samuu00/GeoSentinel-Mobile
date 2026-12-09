@@ -111,6 +111,8 @@ sealed interface Route {
     @Serializable data class MushroomSpotCreate(val lat: Double, val lon: Double) : Route
     /** "I miei posti dei funghi", dal Profilo. */
     @Serializable data object MyMushroomSpots : Route
+    /** Riconoscimento di un fungo da una foto, sul telefono (M16). */
+    @Serializable data object RecognizeMushroom : Route
     /** Pagina di un posto dei funghi: diario se privato, feed se pubblico. */
     @Serializable data class MushroomSpot(val id: String) : Route
     /** Crediti e licenze delle fonti esterne (mappa, foto, icone, caratteri). */

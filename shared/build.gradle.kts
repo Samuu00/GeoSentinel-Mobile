@@ -1,6 +1,11 @@
 // Script di build del modulo shared, il cuore dell'app in Kotlin Multiplatform: contiene logica, accesso ai dati e
 // interfaccia in Compose, condivisi tra Android e iOS. Su iOS diventa il framework statico "Shared" usato da Xcode.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.konan.target.KonanTarget
+import java.net.URI
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -10,6 +15,69 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+}
+
+/** Slice dell'xcframework di ONNX Runtime per ogni target Kotlin. */
+val ONNX_RUNTIME_SLICES = mapOf(KonanTarget.IOS_ARM64 to "ios-arm64", KonanTarget.IOS_SIMULATOR_ARM64 to "ios-arm64_x86_64-simulator")
+val onnxRuntimeVersion = libs.versions.onnxruntime.get()
+val onnxRuntimeDir = layout.buildDirectory.dir("onnxruntime/$onnxRuntimeVersion").get().asFile
+
+/**
+ * ONNX Runtime per iOS (riconoscimento dei funghi, M16): Microsoft non pubblica più il pacchetto Swift, quindi
+ * l'xcframework statico si prende dal pacchetto NuGet ufficiale Microsoft.ML.OnnxRuntime (firmato da Microsoft, stessa
+ * versione dell'AAR Android). Si usa solo se lo SHA-256 del pacchetto è quello fissato qui; per ogni slice il task lascia
+ * `libonnxruntime.a` e gli header.
+ */
+val prepareOnnxRuntimeIos = tasks.register("prepareOnnxRuntimeIos") {
+    val url = "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$onnxRuntimeVersion/microsoft.ml.onnxruntime.$onnxRuntimeVersion.nupkg"
+    // SHA-256 del .nupkg 1.32.0: va aggiornato insieme alla versione in libs.versions.toml.
+    val sha256 = "a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db"
+    val outputDir = onnxRuntimeDir
+    val slices = ONNX_RUNTIME_SLICES.values.toList()
+    val workDir = temporaryDir
+    inputs.property("url", url)
+    inputs.property("sha256", sha256)
+    outputs.dir(outputDir)
+    // Kotlin/Native compila per iOS solo su macOS: altrove il pacchetto (184 MB) non si scarica.
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+    doLast {
+        val nupkg = File(workDir, "onnxruntime.nupkg")
+        val digest = MessageDigest.getInstance("SHA-256")
+        URI(url).toURL().openStream().use { input ->
+            DigestInputStream(input, digest).use { verified -> nupkg.outputStream().use { verified.copyTo(it) } }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        check(actual == sha256) { "SHA-256 del pacchetto ONNX Runtime diverso da quello atteso: $actual" }
+
+        val xcframeworkZip = File(workDir, "onnxruntime.xcframework.zip")
+        ZipFile(nupkg).use { zip ->
+            zip.getInputStream(zip.getEntry("runtimes/ios/native/onnxruntime.xcframework.zip")).use { input ->
+                xcframeworkZip.outputStream().use { input.copyTo(it) }
+            }
+        }
+        outputDir.deleteRecursively()
+        // Dall'xcframework servono solo binario e header delle slice usate (la slice Mac Catalyst ha link simbolici).
+        ZipFile(xcframeworkZip).use { zip ->
+            for (entry in zip.entries()) {
+                if (entry.isDirectory) continue
+                for (slice in slices) {
+                    val prefix = "onnxruntime.xcframework/$slice/onnxruntime.framework/"
+                    if (!entry.name.startsWith(prefix)) continue
+                    val rest = entry.name.removePrefix(prefix)
+                    val target = when {
+                        rest == "onnxruntime" -> File(outputDir, "$slice/libonnxruntime.a")
+                        rest.startsWith("Headers/") && !rest.contains("..") -> File(outputDir, "$slice/include/" + rest.removePrefix("Headers/"))
+                        else -> null
+                    } ?: continue
+                    target.parentFile.mkdirs()
+                    zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+                }
+            }
+        }
+        for (slice in slices) check(File(outputDir, "$slice/libonnxruntime.a").isFile) { "slice $slice mancante nel pacchetto" }
+        nupkg.delete()
+        xcframeworkZip.delete()
+    }
 }
 
 kotlin {
@@ -26,6 +94,16 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+        }
+        // API C di ONNX Runtime: header e libreria statica della slice giusta, preparati da prepareOnnxRuntimeIos.
+        // La libreria finisce nel klib e da lì nel framework statico Shared.
+        val slice = File(onnxRuntimeDir, ONNX_RUNTIME_SLICES.getValue(iosTarget.konanTarget))
+        iosTarget.compilations.getByName("main").cinterops.create("onnxruntime") {
+            definitionFile = project.file("src/nativeInterop/cinterop/onnxruntime.def")
+            packageName = "it.unical.geosentinel_mobile.onnxruntime"
+            compilerOpts("-I${File(slice, "include").absolutePath}")
+            extraOpts("-libraryPath", slice.absolutePath, "-staticLibrary", "libonnxruntime.a")
+            tasks.named(interopProcessingTaskName) { dependsOn(prepareOnnxRuntimeIos) }
         }
     }
 
@@ -57,6 +135,8 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.okhttp)
+            // Riconoscimento dei funghi sul telefono (M16): solo il runtime CPU, nessun modello nell'APK
+            implementation(libs.onnxruntime.android)
             // Activity Compose serve al selettore di foto di sistema (Photo Picker).
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.credentials)

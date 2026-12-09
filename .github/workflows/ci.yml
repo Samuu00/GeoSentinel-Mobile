@@ -56,6 +56,11 @@ jobs:
       # Se fallisce con "Invalid device", il simulatore predefinito di Kotlin non esiste nell'immagine del runner: va
       # indicato il dispositivo nel blocco kotlin di shared.
       - run: ./gradlew :shared:compileKotlinIosSimulatorArm64 :shared:iosSimulatorArm64Test
+      # Il framework statico Shared deve contenere ONNX Runtime (riconoscimento dei funghi): l'app lo linka in Xcode
+      # senza altre librerie, quindi qui si controlla che il simbolo d'ingresso dell'API C ci sia.
+      - run: |
+          ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64
+          nm -gU shared/build/bin/iosSimulatorArm64/debugFramework/Shared.framework/Shared | grep -q _OrtGetApiBase
 
   # Job dei segreti, come nel backend: gitleaks scansiona tutta la storia (fetch-depth 0) a ogni push e pull
   # request e fallisce se trova chiavi, password o token.

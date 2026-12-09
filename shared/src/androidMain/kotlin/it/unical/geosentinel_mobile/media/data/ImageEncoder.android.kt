@@ -42,11 +42,25 @@ actual class ImageEncoder actual constructor() {
         }
     }
 
-    /**
-     * Decodifica, ruota, scala, ritaglia e comprime la foto. Lancia IOException se lo stream non si apre o se il
-     * formato non è decodificabile.
-     */
+    /** Prepara la foto con [render] e la comprime in JPEG. */
     private fun encode(source: PickedImage, maxSidePx: Int, quality: Int, squareCrop: Boolean): ByteArray {
+        val output = render(source, maxSidePx, squareCrop)
+        return try {
+            ByteArrayOutputStream().use { stream ->
+                output.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(0, 100), stream)
+                stream.toByteArray()
+            }
+        } finally {
+            output.recycle()
+        }
+    }
+
+    /**
+     * Decodifica, ruota, scala ed eventualmente ritaglia la foto; il bitmap restituito va riciclato da chi lo riceve.
+     * Lo usa anche il riconoscimento dei funghi, che vuole i pixel senza la perdita del JPEG. Lancia IOException se
+     * lo stream non si apre o se il formato non è decodificabile. Non cancella il file temporaneo della fotocamera.
+     */
+    internal fun render(source: PickedImage, maxSidePx: Int, squareCrop: Boolean): Bitmap {
         // Apre un nuovo stream sulla foto e lo chiude dopo [block]; serve più volte perché ogni lettura consuma lo stream.
         // Lancia IOException se la foto non si può aprire.
         fun <T> read(block: (InputStream) -> T): T =
@@ -85,19 +99,12 @@ actual class ImageEncoder actual constructor() {
             matrix.postScale(scale, scale)
         }
         // Ritaglio del quadrato centrale: è lo stesso prima e dopo la rotazione, quindi si calcola sul bitmap decodificato.
-        // Con la matrice identità e senza ritaglio createBitmap restituisce lo stesso oggetto, per questo nel finally
-        // si ricicla output solo se è diverso da decoded.
+        // Con la matrice identità e senza ritaglio createBitmap restituisce lo stesso oggetto: decoded si ricicla solo
+        // se è diverso da output.
         val cropW = if (squareCrop) outSide else decoded.width
         val cropH = if (squareCrop) outSide else decoded.height
         val output = Bitmap.createBitmap(decoded, (decoded.width - cropW) / 2, (decoded.height - cropH) / 2, cropW, cropH, matrix, true)
-        return try {
-            ByteArrayOutputStream().use { stream ->
-                output.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(0, 100), stream)
-                stream.toByteArray()
-            }
-        } finally {
-            if (output !== decoded) output.recycle()
-            decoded.recycle()
-        }
+        if (output !== decoded) decoded.recycle()
+        return output
     }
 }

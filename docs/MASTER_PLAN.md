@@ -2126,31 +2126,45 @@ Scritto da Claude su richiesta; il contratto con il backend non cambia.
   - [x] post di un secondo utente con il suo nome; il proprietario lo può cancellare; cancellazione di un post
   - [ ] "Apri il posto" dalla card della mappa
 
-### Milestone 16: riconoscimento dei funghi con l'AI (su M14 del backend)
+### Milestone 16: riconoscimento dei funghi sul telefono (su M14.4 del backend) — **fatta il 09/12**
 
-- **Privacy:** al primo uso una schermata dice che la foto viene mandata a un servizio di AI esterno (tramite il
-  nostro backend), non viene salvata e non deve ritrarre persone; si conferma una volta (preferenza locale).
-- **Ingresso:** "Riconosci un fungo" (dalla card dei funghi e dal menu della mappa) → `rememberPhotoPicker` →
-  `ImageEncoder.toJpeg` con il lato lungo ≤ 1568 px e senza EXIF (come le segnalazioni) → `POST
-  /mushrooms/identify` multipart. La foto non si salva sul telefono né in cache. Se il client generato non gestisce
-  bene una parte file multipart, la chiamata si fa a mano con Ktor (`submitFormWithBinaryData`), come
-  `MediaUploader`.
-- **Attesa:** la risposta può richiedere diversi secondi: stato "Sto analizzando la foto…" con indicatore e
-  annullamento; nessun retry automatico (ogni tentativo conta nel limite giornaliero).
-- **Risultato:** in alto, **sempre visibile e non chiudibile**, il `disclaimer` del backend. Se `dangerWarning`,
-  sopra c'è un riquadro rosso ("Tra i possibili funghi o i loro simili ce n'è uno velenoso o mortale"). Poi fino a
-  3 candidati con la confidenza a parole (bassa / media / alta, mai una percentuale), le caratteristiche viste e i
-  simili pericolosi. **Mai** la parola "commestibile" in questa schermata, nemmeno se il catalogo la conosce.
-- Con `photoIssues` (foto sfocata, manca il gambo…) l'app suggerisce di rifare la foto inquadrando cappello,
-  lamelle e gambo.
-- **Offline:** il pulsante è disattivato con "Serve la connessione": in montagna spesso non c'è, e va detto prima di
-  scattare.
-- Errori: 422 `mushroom-not-recognized` → "Non riconosco un fungo in questa foto"; 429 → "Hai usato i
-  riconoscimenti di oggi"; 503 → "Riconoscimento non disponibile".
+Riscritta il 09/12: l'ADR-0030 del backend ha spostato il riconoscimento **sul telefono** (MobileNetV3 ONNX, 113
+classi), niente `POST /mushrooms/identify` e niente servizio esterno: la foto non lascia mai il dispositivo.
+Scritta da Claude su richiesta.
+
+- **Modello** (`mushroom/data/MushroomModelRepository`): `GET /mushroom-models/current` a ogni apertura della
+  schermata; il file (8,7 MB) si scarica dall'URL firmato con lo storage client senza bearer **solo se cambia la
+  versione**, si usa solo se dimensione e SHA-256 tornano, si scrive in modo atomico in `filesDir/mushroom-model/`
+  (escluso dal backup) con le schede in `current.json` (senza l'URL, che scade). Lo SHA si ricontrolla a ogni
+  apertura. Offline, 404 del server o versione nuova che non si scarica: resta il modello salvato.
+- **Inferenza** (`MushroomClassifier`, expect/actual): ONNX Runtime Android 1.32 (CPU). iOS: `onDeviceRecognitionSupported
+  = false`, la schermata lo dice (ONNX Runtime per iOS va aggiunto dal Mac).
+- **Preparazione come in addestramento** (`MushroomRecognition.kt`, codice comune): `modelImage` legge la foto
+  orientata (EXIF) **senza JPEG**, `resizeShortSide` porta il lato corto a 256 con il filtro triangolare di PIL
+  (bilineare con antialias, immagine intermedia a 8 bit), `preprocess` ritaglia 224 al centro con il `round` di
+  Python e normalizza in CHW. Il JPEG a q95 e il bilineare di Android cambiavano la probabilità fino a 0,46.
+- **Risultato:** foglio che si apre da solo (`ResultSheet`): foto analizzata, riquadro rosso se una mortale è tra
+  le prime tre **o tra i loro sosia** (anche sotto la soglia), arancio per le tossiche, "Non riconosciuto" sotto la
+  soglia 0,33, tre specie con somiglianza a parole (bassa / media / alta ≥ 0,7, mai percentuali), pericolosità
+  ("Mortale", "Tossica", "Pericolosità non valutata" per le schede ridotte senza fonte, mai "commestibile"), sosia
+  e fonte. Avviso fisso sulla pagina e richiamo all'ASL nel foglio.
+- **Ingresso:** Profilo → "Riconosci un fungo" (`Route.RecognizeMushroom`), serve l'accesso (la rotta è protetta).
 - Checkpoint:
-  - [ ] `commonTest`: avviso presente in ogni stato del risultato; `dangerWarning` → riquadro rosso; nessuna stringa
-    "commestibile" nella schermata (test di Compose); offline → pulsante disattivato
-  - [ ] sull'emulatore e sull'iPhone (foto HEIC → JPEG): foto di un fungo → candidati; foto di un sasso → 422
+  - [x] `commonTest` (`MushroomRecognitionTest`, `MushroomModelRepositoryTest`): preparazione, PIL, soglia, mortale
+    sotto soglia e tra i sosia, "non valutata", download unico, SHA errato, offline, versione nuova, file rovinato,
+    versione nuova non scaricabile → resta la vecchia. 456 test host verdi.
+  - [x] `MushroomModelParityDeviceTest` sull'emulatore, con il modello vero: 40 foto del test set, **top-1 uguale
+    40/40** al riferimento Python (torchvision + onnxruntime), scarto medio della probabilità 0,008, massimo 0,094.
+    I file non sono nel repository: si copiano con `adb exec-in run-as <pacchetto di test> sh -c "cat > files/parity/..."`.
+  - [x] Emulatore con il backend locale: download e SHA verificati, foto di *Cortinarius orellanus* → riquadro
+    rosso e "Mortale", foto incerta → "Non riconosciuto", "un'altra foto" dal foglio.
+  - [x] iOS collegato il 09/12 senza Mac: Microsoft non pubblica più il pacchetto Swift, quindi l'xcframework statico
+    arriva dal pacchetto NuGet ufficiale `Microsoft.ML.OnnxRuntime` 1.32.0 (task `prepareOnnxRuntimeIos`, SHA-256 fissato,
+    solo su macOS), binding cinterop sull'API C (`src/nativeInterop/cinterop/onnxruntime.def`), `MushroomClassifier.ios.kt`
+    in Kotlin (nessun codice Swift), pixel in sRGB da Core Graphics, flag di link in `Config.xcconfig`. Prova:
+    `OnnxRuntimeIosTest` (modello minuscolo, logit uguali a Python) nel job `ios`.
+  - [ ] job `ios` verde e build "iOS device build" installata sull'iPhone: modello scaricato, Cortinarius orellanus →
+    riquadro rosso, anteprima della foto con i colori giusti; fotocamera vera.
 
 ## 6. Ordine e review
 
@@ -2248,7 +2262,7 @@ Il progetto è una tesi triennale e gira solo in locale: qui non c'è niente su 
    (sentieri, POI con le collisioni, dati rimandati a ogni fermata) prima di togliere altro.
 2. **Review non ancora lanciate** (§6): M9; redesign ("Dopo M11"); mappa entro 50 km e percorso ("Dopo il redesign").
 3. **Nuove feature M14–M16**, ognuna dopo la sua controparte del backend (M12–M14). M14 (impianti) è fatta (01/12);
-   M15 (funghi) e M15.1 (foto e post dei posti) sono fatte (07/12); la prossima è M16.
+   M15 (funghi) e M15.1 (foto e post dei posti) sono fatte (07/12); M16 (riconoscimento sul telefono) è fatta (09/12).
 
 ### 9.3 Prove sull'emulatore (si fanno da qui)
 L'emulatore `Medium_Phone` dal 22/11 si chiude da solo (crash della grafica con `-gpu auto`; anche con

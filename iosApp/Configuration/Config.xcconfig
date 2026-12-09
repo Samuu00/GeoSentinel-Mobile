@@ -20,3 +20,6 @@ GOOGLE_REVERSED_CLIENT_ID=geosentinel-google-non-configurato
 // Numero di build e versione mostrata dell'app.
 CURRENT_PROJECT_VERSION=1
 MARKETING_VERSION=1.0
+// ONNX Runtime (riconoscimento dei funghi, M16) è dentro il framework statico Shared: il link finale lo fa Xcode e
+// servono la libreria C++ e i framework di sistema che ONNX Runtime usa (CoreML debole, come nella pod ufficiale).
+OTHER_LDFLAGS=$(inherited) -lc++ -framework Network -framework SystemConfiguration -weak_framework CoreML
