@@ -23,21 +23,24 @@ import it.unical.geosentinel_mobile.onnxruntime.OrtApi
 import it.unical.geosentinel_mobile.onnxruntime.OrtArenaAllocator
 import it.unical.geosentinel_mobile.onnxruntime.OrtGetApiBase
 import it.unical.geosentinel_mobile.onnxruntime.OrtMemTypeDefault
-import kotlinx.cinterop.COpaque
+import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointed
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.FloatVar
+import kotlinx.cinterop.LongVar
 import kotlinx.cinterop.MemScope
 import kotlinx.cinterop.ULongVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.allocArrayOf
 import kotlinx.cinterop.allocPointerTo
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.get
+import kotlinx.cinterop.set
 import kotlinx.cinterop.invoke
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
@@ -60,11 +63,11 @@ import platform.CoreGraphics.CGContextDrawImage
 import platform.CoreGraphics.CGContextRelease
 import platform.CoreGraphics.CGContextSetInterpolationQuality
 import platform.CoreGraphics.CGImageAlphaInfo
-import platform.CoreGraphics.CGInterpolationQuality
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.CoreGraphics.kCGBitmapByteOrder32Big
 import platform.CoreGraphics.kCGColorSpaceSRGB
+import platform.CoreGraphics.kCGInterpolationHigh
 import platform.UIKit.UIGraphicsBeginImageContextWithOptions
 import platform.UIKit.UIGraphicsEndImageContext
 import platform.UIKit.UIGraphicsGetCurrentContext
@@ -128,7 +131,9 @@ actual class MushroomClassifier actual constructor(modelPath: String) {
         check(!closed) { "sessione chiusa" }
         require(input.size == 3 * width * height) { "dimensione dell'input non valida" }
         return memScoped {
-            val shape = allocArrayOf(1L, 3L, height.toLong(), width.toLong())
+            // kotlinx.cinterop non ha allocArrayOf per i Long: la forma [1, 3, height, width] si scrive a mano.
+            val shape = allocArray<LongVar>(4)
+            shape[0] = 1L; shape[1] = 3L; shape[2] = height.toLong(); shape[3] = width.toLong()
             input.usePinned { pinned ->
                 // Il tensore punta direttamente ai float del FloatArray, fissato in memoria fino alla fine della Run.
                 val tensor: CPointer<OrtValue> = created {
@@ -156,7 +161,7 @@ actual class MushroomClassifier actual constructor(modelPath: String) {
                         } finally {
                             ort.ReleaseTensorTypeAndShapeInfo!!(shapeInfo)
                         }
-                        val data = allocPointerTo<COpaque>()
+                        val data = alloc<COpaquePointerVar>()
                         checkOrt(ort.GetTensorMutableData!!(output, data.ptr))
                         val floats = data.value!!.reinterpret<FloatVar>()
                         FloatArray(count) { floats[it] }
@@ -194,7 +199,7 @@ actual suspend fun modelImage(source: PickedImage): RgbImage = withContext(Dispa
 
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(width.toDouble(), height.toDouble()), true, 1.0)
     val upright = try {
-        CGContextSetInterpolationQuality(UIGraphicsGetCurrentContext(), CGInterpolationQuality.kCGInterpolationHigh)
+        CGContextSetInterpolationQuality(UIGraphicsGetCurrentContext(), kCGInterpolationHigh)
         original.drawInRect(CGRectMake(0.0, 0.0, width.toDouble(), height.toDouble()))
         UIGraphicsGetImageFromCurrentImageContext()
     } finally {
