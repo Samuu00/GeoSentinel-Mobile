@@ -17,6 +17,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import okio.ByteString.Companion.toByteString
 import okio.FileSystem
@@ -26,6 +27,9 @@ import okio.SYSTEM
 
 /** Dimensione massima accettata del file del modello, come nel backend. */
 const val MAX_MODEL_BYTES = 50L * 1024 * 1024
+
+/** Attesa massima per sapere dal server quale modello è attivo. */
+private const val METADATA_TIMEOUT_MS = 12_000L
 
 /** Nome della cartella del modello dentro la cartella dei dati (esclusa dal backup: si riscarica). */
 const val MODEL_DIR_NAME = "mushroom-model"
@@ -71,7 +75,9 @@ class MushroomModelRepository(
     suspend fun update(): Result<InstalledModel?> = withContext(Dispatchers.IO) {
         lock.withLock {
             val saved = readInstalled()
-            val current = apiCall { api.getCurrentMushroomModel() }.getOrElse { e ->
+            // Tetto ai tentativi automatici del client: offline o col server spento si risponde in pochi secondi.
+            val current = (withTimeoutOrNull(METADATA_TIMEOUT_MS) { apiCall { api.getCurrentMushroomModel() } }
+                ?: Result.failure(ApiException(ApiError.Network))).getOrElse { e ->
                 val notFound = (e as? ApiException)?.error is ApiError.NotFound
                 return@withLock if (saved != null || notFound) Result.success(saved) else Result.failure(e)
             }

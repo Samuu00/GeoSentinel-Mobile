@@ -23,8 +23,10 @@ import platform.UIKit.UIImagePickerControllerOriginalImage
 import platform.UIKit.UIImagePickerControllerSourceType
 import platform.UIKit.UINavigationControllerDelegateProtocol
 import platform.UIKit.UIViewController
+import platform.darwin.DISPATCH_QUEUE_PRIORITY_HIGH
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 
 /** Crea il delegate del picker e restituisce la funzione che presenta PHPickerViewController (una sola immagine). */
@@ -78,14 +80,22 @@ actual fun rememberCameraCapture(onCaptured: (PickedImage) -> Unit): (() -> Unit
 private class CameraDelegate(private val onCaptured: (PickedImage) -> Unit) :
     NSObject(), UIImagePickerControllerDelegateProtocol, UINavigationControllerDelegateProtocol {
 
-    /** Chiamato dopo lo scatto: chiude la fotocamera e consegna la foto come JPEG. */
+    /**
+     * Chiamato dopo lo scatto: chiude la fotocamera e consegna la foto come JPEG solo a chiusura finita. Consegnarla
+     * durante l'animazione faceva aprire un foglio Compose (il risultato del riconoscimento) che spariva subito, senza
+     * onDismiss, lasciando la schermata bloccata.
+     */
     override fun imagePickerController(picker: UIImagePickerController, didFinishPickingMediaWithInfo: Map<Any?, *>) {
-        picker.dismissViewControllerAnimated(true, completion = null)
-        val image = didFinishPickingMediaWithInfo[UIImagePickerControllerOriginalImage] as? UIImage ?: return
-        // Conversione in JPEG alla massima qualità solo per avere dei byte: dimensioni e qualità finali le decide
-        // ImageEncoder.
-        val data = UIImageJPEGRepresentation(image, 1.0) ?: return
-        onCaptured(PickedImage(data))
+        val image = didFinishPickingMediaWithInfo[UIImagePickerControllerOriginalImage] as? UIImage
+        picker.dismissViewControllerAnimated(true) {
+            if (image == null) return@dismissViewControllerAnimated
+            // Conversione in JPEG alla massima qualità solo per avere dei byte (dimensioni e qualità finali le decide
+            // ImageEncoder), fuori dal main thread: su una foto da 12 MP dura un istante visibile.
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH.toLong(), 0u)) {
+                val data = UIImageJPEGRepresentation(image, 1.0)
+                if (data != null) dispatch_async(dispatch_get_main_queue()) { onCaptured(PickedImage(data)) }
+            }
+        }
     }
 
     /** L'utente ha annullato lo scatto: si chiude la fotocamera senza risultato. */

@@ -72,6 +72,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.auth_hide_password
 import geosentinel_mobile.shared.generated.resources.auth_password
@@ -212,7 +215,7 @@ fun PrimaryPillButton(
                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
             }
-            Text(text, style = MaterialTheme.typography.titleMedium)
+            SingleLineLabel(text, MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -279,8 +282,31 @@ internal fun TonalPillButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.size(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        SingleLineLabel(text, MaterialTheme.typography.labelLarge)
     }
+}
+
+/**
+ * Etichetta di un pulsante o di un segmento sempre su una riga: se lo spazio non basta (schermi stretti, font di iOS più
+ * largo, testo ingrandito nelle impostazioni) il carattere si riduce fino a 11 sp invece di andare a capo e allungare il
+ * pulsante.
+ */
+@Composable
+internal fun SingleLineLabel(
+    text: String,
+    style: TextStyle,
+    fontWeight: FontWeight? = null,
+    color: Color = Color.Unspecified,
+) {
+    Text(
+        text,
+        style = style,
+        fontWeight = fontWeight,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+    )
 }
 
 /**

@@ -12,6 +12,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
@@ -140,8 +141,11 @@ fun RecognizeMushroomScreen(onBack: () -> Unit) {
     }
 
     // Il risultato si apre da solo in un foglio sopra la pagina, così non resta fuori dallo schermo.
+    // Un foglio nuovo per ogni risultato: se uno sparisse senza onDismiss, il successivo si apre comunque.
     state.result?.let { result ->
-        ResultSheet(result, state.photo, onDismiss = viewModel::dismissResult, onAnotherPhoto = { then -> viewModel.dismissResult(); then() }, pickPhoto = pickPhoto, takePhoto = takePhoto)
+        key(result) {
+            ResultSheet(result, state.photo, onDismiss = viewModel::dismissResult, onAnotherPhoto = { then -> viewModel.dismissResult(); then() }, pickPhoto = pickPhoto, takePhoto = takePhoto)
+        }
     }
 }
 

@@ -431,14 +431,14 @@ internal fun SegmentedControl(
                     .clip(CircleShape)
                     .selectable(selected = isSelected, role = Role.Tab) { onSelect(index) }
                     .semantics { if (badge != null) stateDescription = badge }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
-                Text(
+                // Su una riga: il grassetto della voce scelta la allargava e la mandava a capo, allungando il binario.
+                SingleLineLabel(
                     label,
-                    style = MaterialTheme.typography.labelLarge,
+                    MaterialTheme.typography.labelLarge,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(6.dp))

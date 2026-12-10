@@ -85,11 +85,15 @@ class RecognizeMushroomViewModel(private val models: MushroomModelRepository) : 
         }
         _state.update { it.copy(model = ModelState.Loading) }
         viewModelScope.launch {
+            // Offline first: il modello salvato si usa subito, l'allineamento con il server avviene dopo, senza
+            // bloccare la schermata (offline o col server spento la richiesta può durare decine di secondi).
+            models.installed()?.let { saved -> _state.update { it.copy(model = ModelState.Ready(saved)) } }
             val next = models.update().fold(
                 onSuccess = { it?.let(ModelState::Ready) ?: ModelState.Unavailable },
                 onFailure = { e -> ModelState.Failed((e as? ApiException)?.error?.uiMessage() ?: UiMessage(Res.string.error_generic)) },
             )
-            _state.update { it.copy(model = next) }
+            // Un modello già pronto non si toglie per un errore di rete.
+            _state.update { s -> if (next !is ModelState.Ready && s.model is ModelState.Ready) s else s.copy(model = next) }
         }
     }
 

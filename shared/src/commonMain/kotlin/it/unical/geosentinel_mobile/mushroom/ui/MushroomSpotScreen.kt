@@ -47,6 +47,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -287,7 +292,7 @@ private fun PostCard(post: SpotPostResponse, diary: Boolean, deleting: Boolean, 
                     }
                     Text(day, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 12.dp))
                 } else {
-                    AuthorAvatar(post.authorName)
+                    AuthorAvatar(post.authorName, post.authorAvatarMediaId, post.authorAvatarUrl)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(
                             if (post.mine) stringResource(Res.string.mushroom_post_by_you) else post.authorName,
@@ -323,15 +328,26 @@ private fun PostCard(post: SpotPostResponse, diary: Boolean, deleting: Boolean, 
     }
 }
 
-/** Iniziale dell'autore in un cerchio, dentro un anello sfumato con i colori dell'app (come le storie di un social). */
+/**
+ * Foto profilo dell'autore (o la sua iniziale, finché la foto non arriva o se non ne ha una) in un cerchio, dentro un
+ * anello sfumato con i colori dell'app (come le storie di un social). La foto di una persona resta solo in memoria;
+ * se l'URL firmato scade si vede l'iniziale fino al prossimo caricamento del feed.
+ */
 @Composable
-private fun AuthorAvatar(name: String) {
+private fun AuthorAvatar(name: String, avatarId: String?, avatarUrl: String?) {
     val colors = MaterialTheme.colorScheme
     // Colori caldi e saturi (ambra, arancio fungo, verde dell'app): sul tema scuro l'anello deve risaltare
     val ring = Brush.sweepGradient(listOf(Color(0xFFF5B83D), Color(0xFFE2683A), colors.primary, Color(0xFFF5B83D)))
     Box(Modifier.size(44.dp).clip(CircleShape).background(ring).padding(2.5.dp).clip(CircleShape).background(colors.surfaceContainerLow).padding(2.dp)) {
         Box(Modifier.fillMaxSize().clip(CircleShape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
             Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
+            if (avatarId != null && avatarUrl != null) {
+                val context = LocalPlatformContext.current
+                val request = remember(avatarId, avatarUrl) {
+                    ImageRequest.Builder(context).data(avatarUrl).memoryCacheKey(avatarId).diskCachePolicy(CachePolicy.DISABLED).build()
+                }
+                AsyncImage(request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+            }
         }
     }
 }
