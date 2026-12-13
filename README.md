@@ -5,9 +5,7 @@ più le schermate per i gestori del parco e i soccorritori. Kotlin Multiplatform
 Compose Multiplatform; unico client del backend in `../GeoSentinel-Backend`. Gira solo in locale, contro il backend
 avviato sul PC.
 
-- [`CLAUDE.md`](CLAUDE.md): stato, stack, vincoli e comandi.
-- [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md): milestone, contratti, checkpoint e cosa manca (§9).
-- [`tools/ios-device/README.md`](tools/ios-device/README.md): installare l'app su un iPhone vero dal PC.
+- [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md): milestone e contratti.
 
 ## Moduli
 
