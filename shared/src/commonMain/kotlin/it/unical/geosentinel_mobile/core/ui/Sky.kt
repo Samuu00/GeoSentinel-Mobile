@@ -4,6 +4,9 @@
 // della pagina sale sopra le creste come un foglio. Tutto è disegnato in codice con i Path di Compose, senza immagini.
 package it.unical.geosentinel_mobile.core.ui
 
+import it.unical.geosentinel_mobile.weather.ui.WeatherChip
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -315,7 +318,11 @@ internal fun SkyHeader(
                             translationY = rise.value * 12.dp.toPx()
                         },
                 ) {
-                    DaylightChip(daylight, palette)
+                    // A capo se non entrano sulla stessa riga (testo grande).
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DaylightChip(daylight, palette)
+                        WeatherChip(palette, night = daylight.phase == SkyPhase.NIGHT)
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(

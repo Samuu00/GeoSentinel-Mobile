@@ -63,7 +63,7 @@ internal actual fun NativeGlass(radius: Dp, dark: Boolean, modifier: Modifier) {
 /** Contenitore che tiene il materiale grande quanto sé e ne arrotonda gli angoli, al massimo fino a farne una capsula. */
 private class GlassView : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     var radius: Double = 0.0
-    private val material = UIVisualEffectView(effect = systemMaterial())
+    private val material = UIVisualEffectView(effect = systemMaterial)
 
     init {
         userInteractionEnabled = false
@@ -83,9 +83,10 @@ private class GlassView : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
 
 /**
  * Il materiale di sistema. UIGlassEffect si cerca per nome: l'app parte da iOS 18.2 e un riferimento diretto a una classe
- * che esiste solo da iOS 26 impedirebbe l'avvio sui telefoni non aggiornati.
+ * che esiste solo da iOS 26 impedirebbe l'avvio sui telefoni non aggiornati. Uno solo per tutte le viste: l'oggetto
+ * creato con "new" da performSelector non verrebbe mai liberato.
  */
-private fun systemMaterial(): UIVisualEffect {
+private val systemMaterial: UIVisualEffect by lazy {
     val glass = (NSClassFromString("UIGlassEffect") as? NSObject)?.performSelector(NSSelectorFromString("new")) as? UIVisualEffect
-    return glass ?: UIBlurEffect.effectWithStyle(UIBlurEffectStyle.UIBlurEffectStyleSystemThinMaterial)
+    glass ?: UIBlurEffect.effectWithStyle(UIBlurEffectStyle.UIBlurEffectStyleSystemThinMaterial)
 }

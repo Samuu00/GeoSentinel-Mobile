@@ -956,4 +956,27 @@
     <string name="mushroom_no_photos">Ancora nessuna foto.</string>
     <string name="mushroom_uploading">Caricamento della foto…</string>
     <string name="mushroom_spot_tile">%1$s, trovato il %2$s</string>
+    <!-- Meteo della zona e rischio sui sentieri (dati Open-Meteo). "Basso" non vuol dire "sicuro". -->
+    <string name="weather_chip">Meteo in zona: %1$s, %2$d°</string>
+    <string name="weather_degrees">%1$d°</string>
+    <string name="weather_clear">sereno</string>
+    <string name="weather_cloudy">nuvoloso</string>
+    <string name="weather_fog">nebbia</string>
+    <string name="weather_rain">pioggia</string>
+    <string name="weather_snow">neve</string>
+    <string name="weather_thunderstorm">temporale</string>
+    <string name="weather_trail_title">Meteo sul sentiero</string>
+    <string name="weather_today">Oggi</string>
+    <string name="weather_tomorrow">Domani</string>
+    <string name="weather_risk_low">Nessun fenomeno rilevante previsto</string>
+    <string name="weather_risk_medium">Rischio meteo medio</string>
+    <string name="weather_risk_high">Rischio meteo alto</string>
+    <string name="weather_reason_thunderstorm">Temporali</string>
+    <string name="weather_reason_wind">Vento forte</string>
+    <string name="weather_reason_snow">Neve</string>
+    <string name="weather_reason_frost">Gelo</string>
+    <string name="weather_attribution">Dati meteo: Open-Meteo.com (CC BY 4.0)</string>
+    <string name="weather_credits_section">Meteo</string>
+    <string name="weather_credits">Open-Meteo.com</string>
+    <string name="weather_credits_license">Previsioni meteo, CC BY 4.0, elaborate per il rischio sui sentieri</string>
 </resources>

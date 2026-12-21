@@ -3,6 +3,7 @@
 // da A a B. Gestisce anche la posizione dell'utente e la richiesta del permesso solo quando serve.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.weather.data.WeatherRepository
 import androidx.compose.foundation.layout.height
 import it.unical.geosentinel_mobile.core.ui.scrollEdge
 import androidx.compose.runtime.CompositionLocalProvider
@@ -395,6 +396,7 @@ fun MapScreen(
         headingRequest = HeadingRequest(minimumInterval = 100.milliseconds),
     )
     val mapSettings = koinInject<MapSettings>()
+    val weather = koinInject<WeatherRepository>()
     val mapType = rememberSavedMapType()
     val style = rememberMapStyle(mapType)
     val viewModel = koinViewModel<TrailMapViewModel>()
@@ -546,7 +548,10 @@ fun MapScreen(
     LaunchedEffect(location.lastLocation, location.permission) {
         if (location.permission !is LocationPermission.Granted) return@LaunchedEffect
         val fix = location.lastLocation?.position?.toGeoPoint() ?: return@LaunchedEffect
-        if (anchor?.let { it.distanceTo(fix) < ReAnchorMeters } != true) anchor = fix
+        if (anchor?.let { it.distanceTo(fix) < ReAnchorMeters } != true) {
+            anchor = fix
+            weather.moveTo(fix)
+        }
     }
     // A mappa ferma (o quando si sposta il centro dei 50 km) si comunica la vista a tutti i ViewModel, che aspettano un
     // breve debounce e saltano le aree già caricate. Sentieri, POI, rifugi e pericoli si limitano ai 50 km dall'utente

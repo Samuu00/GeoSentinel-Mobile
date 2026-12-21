@@ -3,6 +3,11 @@
 // descrizione dei sentieri importati da OpenStreetMap.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.CappedTextScale
+import it.unical.geosentinel_mobile.weather.ui.weatherToday
+import it.unical.geosentinel_mobile.weather.ui.shownDays
+import it.unical.geosentinel_mobile.weather.ui.WeatherRiskCard
+import geosentinel_mobile.shared.generated.resources.weather_trail_title
 import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.glassMapOptions
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
@@ -283,6 +288,13 @@ private fun TrailContent(
                     climb?.let { Stat(stringResource(Res.string.stat_time), durationLabel(hikingMinutes(trail.lengthM.toDouble(), it.ascentM, it.descentM))) },
                 ),
             )
+            ui.weather?.let { risk ->
+                val days = risk.shownDays(weatherToday())
+                if (days.isNotEmpty()) {
+                    SectionTitle(Res.string.weather_trail_title)
+                    WeatherRiskCard(days, risk.computedAt)
+                }
+            }
             if (ui.hazards != Section.Hidden) {
                 SectionTitle(Res.string.trail_hazards)
                 SectionBody(ui.hazards, onRetryHazards) { hazards ->
@@ -362,6 +374,7 @@ private fun TrailActions(trail: TrailDetailResponse, canReport: Boolean, onRepor
     val directions = LocalDirections.current
     if (start != null) {
         StickyActionBar(modifier) {
+            CappedTextScale(1.3f) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (canReport) {
                     TonalPillButton(
@@ -377,6 +390,7 @@ private fun TrailActions(trail: TrailDetailResponse, canReport: Boolean, onRepor
                     icon = AppIcons.Navigation,
                     modifier = Modifier.weight(1f),
                 )
+            }
             }
         }
     }

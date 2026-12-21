@@ -2,6 +2,8 @@
 // pericoli attivi e foto, che si caricano solo per l'utente loggato.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.weather.data.WeatherRepository
+import it.unical.geosentinel_mobile.api.model.TrailWeatherRiskResponse
 import androidx.lifecycle.ViewModel
 import it.unical.geosentinel_mobile.core.network.safely
 import androidx.lifecycle.viewModelScope
@@ -57,6 +59,7 @@ sealed interface Section<out T> {
  * @property stale errore quando l'aggiornamento non è riuscito ma c'è la copia in cache: si mostra quella, con l'invito
  * a riprovare.
  * @property pois i punti di interesse del sentiero.
+ * @property weather il rischio meteo di oggi e domani, null se non disponibile (non è un errore da mostrare).
  * @property hazards i pericoli attivi del sentiero.
  * @property photos le foto del sentiero.
  * @property photoUrls URL firmati (validi 5 minuti) per id della foto; quelli mancanti si chiedono quando la foto compare.
@@ -69,6 +72,7 @@ data class TrailDetailUiState(
     val error: UiMessage? = null,
     val stale: UiMessage? = null,
     val pois: List<PoiResponse> = emptyList(),
+    val weather: TrailWeatherRiskResponse? = null,
     val hazards: Section<List<HazardResponse>> = Section.Hidden,
     val photos: Section<List<MediaResponse>> = Section.Hidden,
     val photoUrls: Map<String, String> = emptyMap(),
@@ -91,6 +95,7 @@ class TrailDetailViewModel(
     private val trails: TrailRepository,
     private val hazards: HazardRepository,
     private val media: MediaRepository,
+    private val weather: WeatherRepository,
     session: SessionManager,
 ) : ViewModel() {
 
@@ -179,6 +184,10 @@ class TrailDetailViewModel(
         }
         // I POI non sono essenziali: se l'aggiornamento fallisce il dettaglio si mostra lo stesso, con quelli in cache.
         viewModelScope.launch { trails.refreshPoisOf(trailId) }
+        viewModelScope.launch {
+            val risk = weather.trailRisk(trailId).getOrNull()
+            _state.update { it.copy(weather = risk) }
+        }
     }
 
     /** Carica i pericoli attivi del sentiero e aggiorna la sezione. */

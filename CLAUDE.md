@@ -18,6 +18,8 @@ gestori del parco e soccorritori. **Kotlin Multiplatform** (Android + iOS), unic
 
 **21/12: vetro e revisione dell'interfaccia** (scritta da Claude su richiesta, piano in `docs/UI_GLASS_PLAN.md`): `core/ui/Glass.kt` (`GlassHost`, `GlassSurface`, `scrollEdge`) solo sui controlli che galleggiano, mai vetro su vetro né su card, form e fogli; su iOS sopra la mappa il materiale di sistema (`NativeGlass`). Niente animazioni senza fine su schermate ferme: alone dell'SOS tre volte, bussola con soglia di 3° (`turnedEnough`). Testo al 200%: `CappedTextScale` per i comandi di misura fissa. 460 test host, vista sull'emulatore; job `ios`, iPhone e telefono Android vero da provare.
 
+**21/12: M17 fatta** (meteo su M15 del backend, worker in Go; scritta da Claude su richiesta): feature `weather/`, `LocalAreaWeather` fornito da `App`, chip nelle testate e "Meteo sul sentiero" nel dettaglio. Posizione arrotondata a 0,1° prima dell'invio, niente cache su disco (una previsione vecchia inganna), rischio alto in ambra e mai "sicuro". 464 test host, provata sull'emulatore; job `ios` e iPhone da provare.
+
 **Stato (23/11/2026, in ordine di data; progetto di tesi triennale, gira solo in locale):** M0 e M1 fatte (checkpoint aperti: Accessibility Scanner, simulatore iPhone; job `ios` verde dal 12/10).
 M2 fatta: `SecureTokenStore` (Keystore + DataStore cifrato, Keychain), `SessionManager` con login, registrazione,
 logout, refresh unico, nome, cambio password e cancellazione dell'account. M3.1 fatta: mappa (Stradale chiara/scura e
@@ -167,7 +169,7 @@ shared/src/
       ui/navigation/    Route, BottomNavItems
       ui/               Sky, Daylight, AppIcons, Motion, PageLayout, FormControls, States, UiMessage
     auth/               data/PasswordRules, ui/ Login e Register (Screen + ViewModel)
-    trail/ hazard/ media/ refuge/ sos/ rescue/ staff/ profile/   ognuna con data/ e ui/
+    trail/ hazard/ media/ refuge/ sos/ rescue/ staff/ profile/ weather/   ognuna con data/ e ui/
   commonMain/composeResources/   stringhe e icone
   androidMain/ iosMain/          gli actual
   commonTest/ androidHostTest/ androidDeviceTest/

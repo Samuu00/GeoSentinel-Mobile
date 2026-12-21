@@ -4,6 +4,7 @@
 // automaticamente le dipendenze.
 package it.unical.geosentinel_mobile.core.di
 
+import it.unical.geosentinel_mobile.weather.data.WeatherRepository
 import it.unical.geosentinel_mobile.staff.ui.SkiOverrideViewModel
 import it.unical.geosentinel_mobile.staff.ui.SkiSettingsViewModel
 import it.unical.geosentinel_mobile.ski.ui.MySkiPassesViewModel
@@ -201,6 +202,7 @@ fun coreModule(
     single { ImageEncoder() }
     // Quote per il profilo altimetrico, lette dalle Terrain Tiles di Mapzen: è un altro host, quindi si usa un
     // client senza autenticazione.
+    single { WeatherRepository(httpClient = { get<HttpClient>() }, apiBaseUrl = config.apiBaseUrl) }
     single { ElevationRepository(client = { HttpClientFactory.createStorageClient(platformHttpEngine()) }) }
     // Push: il token arriva dalla piattaforma, la registrazione la decide App in base alla sessione. La stessa
     // istanza è esposta anche come PushTokenSink per il codice di piattaforma.
@@ -225,7 +227,7 @@ fun coreModule(
     viewModel { ChangePasswordViewModel(get()) }
     // Mappa e sentieri.
     viewModel { TrailMapViewModel(get()) }
-    viewModel { (trailId: String) -> TrailDetailViewModel(trailId, get(), get(), get(), get()) }
+    viewModel { (trailId: String) -> TrailDetailViewModel(trailId, get(), get(), get(), get(), get()) }
     // Pericoli. L'id del sentiero è facoltativo: è null se la segnalazione parte dalla mappa.
     viewModel { HazardMapViewModel(get()) }
     viewModel { MyHazardsViewModel(get()) }

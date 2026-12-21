@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
+/** La nuvola aperta in basso, comune alle icone di pioggia e nebbia. */
+private const val CloudTop = "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"
+
 /**
  * Raccolta delle icone dell'app: disegnate a tratto, 24 dp, linea spessa 2 con estremità e angoli arrotondati.
  * I tracciati sono quelli di Lucide (lucide.dev, licenza ISC, © Lucide Contributors; il testo della licenza è in
@@ -36,6 +39,10 @@ object AppIcons {
     val ChevronUp by lazy { icon("chevron-up", "m18 15-6-6-6 6") }
     val Clock by lazy { icon("clock", circle(12f, 12f, 10f), "M12 6v6l4 2") }
     val Close by lazy { icon("x", "M18 6 6 18", "m6 6 12 12") }
+    val Cloud by lazy { icon("cloud", "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z") }
+    val CloudFog by lazy { icon("cloud-fog", CloudTop, "M16 17H7", "M17 21H9") }
+    val CloudLightning by lazy { icon("cloud-lightning", "M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973", "m13 12-3 5h4l-3 5") }
+    val CloudRain by lazy { icon("cloud-rain", CloudTop, "M16 14v6", "M8 14v6", "M12 16v6") }
     val Flag by lazy { icon("flag", "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", "M4 22v-7") }
     val House by lazy {
         icon(

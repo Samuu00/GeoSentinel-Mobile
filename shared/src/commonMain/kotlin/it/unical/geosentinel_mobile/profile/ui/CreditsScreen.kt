@@ -2,6 +2,9 @@
 // dei dati e delle risorse usate (mappe, immagini satellitari, foto, icone, font).
 package it.unical.geosentinel_mobile.profile.ui
 
+import geosentinel_mobile.shared.generated.resources.weather_credits_section
+import geosentinel_mobile.shared.generated.resources.weather_credits_license
+import geosentinel_mobile.shared.generated.resources.weather_credits
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,6 +61,7 @@ fun CreditsScreen(onBack: () -> Unit) {
                         Res.string.credits_eox to Res.string.credits_eox_license,
                     ),
                 )
+                Section(Res.string.weather_credits_section, listOf(Res.string.weather_credits to Res.string.weather_credits_license))
                 Section(Res.string.credits_section_media, listOf(Res.string.credits_wikimedia to Res.string.credits_wikimedia_license))
                 Section(
                     Res.string.credits_section_app,

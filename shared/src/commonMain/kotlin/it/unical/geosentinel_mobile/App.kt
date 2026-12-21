@@ -3,6 +3,10 @@
 // alla sessione: ripristino della sessione, invio delle azioni rimaste in coda, SOS, notifiche push.
 package it.unical.geosentinel_mobile
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import it.unical.geosentinel_mobile.weather.ui.WeatherUpdates
+import it.unical.geosentinel_mobile.weather.ui.LocalAreaWeather
+import it.unical.geosentinel_mobile.weather.data.WeatherRepository
 import it.unical.geosentinel_mobile.core.ui.CappedTextScale
 import androidx.compose.animation.core.Animatable
 import it.unical.geosentinel_mobile.core.ui.scrollEdge
@@ -191,6 +195,9 @@ fun App() {
     val themeSettings = koinInject<ThemeSettings>()
     val mapSettings = koinInject<it.unical.geosentinel_mobile.trail.data.MapSettings>()
     val session = koinInject<SessionManager>()
+    val weather = koinInject<WeatherRepository>()
+    val areaWeather by weather.local.collectAsStateWithLifecycle()
+    WeatherUpdates(weather)
     val sessionState by session.state.collectAsState()
     // Il tema è null finché DataStore non ha letto il file (pochi millisecondi): un frame vuoto è preferibile a un lampo
     // del tema sbagliato.
@@ -385,6 +392,7 @@ fun App() {
                 navController.popBackStack<Route.Map>(inclusive = false)
             }
             CompositionLocalProvider(
+                LocalAreaWeather provides areaWeather,
                 LocalBottomBarInset provides if (barShown) bottomBar else 0.dp,
                 LocalDirections provides directions,
             ) {

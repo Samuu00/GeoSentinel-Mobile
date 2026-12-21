@@ -2,6 +2,7 @@
 // cache o dalla rete, pericoli e foto solo per gli utenti autenticati, URL firmati delle foto e funzionamento offline.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.weather.data.WeatherRepository
 import io.ktor.http.HttpStatusCode
 import it.unical.geosentinel_mobile.api.model.HazardResponse
 import it.unical.geosentinel_mobile.api.model.MediaResponse
@@ -59,6 +60,7 @@ class TrailDetailViewModelTest {
             TrailRepository(http, TEST_BASE_URL, dao, converting = StandardTestDispatcher(testScheduler)),
             HazardRepository(http, TEST_BASE_URL),
             MediaRepository(http, TEST_BASE_URL),
+            WeatherRepository(http, TEST_BASE_URL),
             session,
         )
     }

@@ -2202,9 +2202,21 @@ dell'SOS sono quelli di prima.
 - **Testo grande**: SOS, barra e segmenti con ingrandimento limitato (`CappedTextScale`), numeri in colonna (`StatRows`).
 - Pericoli subito dopo i dati nel sentiero, funghi pericolosi in cima.
 - [x] 460 test host, `compileKotlinIosArm64` su una copia senza ONNX, schermate viste sull'emulatore in chiaro o in scuro
-- [ ] Job `ios` della CI
+- [x] Job `ios` della CI (verde il 21/12 sul commit del redesign)
 - [ ] iPhone: vetro sopra la mappa, fluidità spostandola, "Riduci trasparenza"
 - [ ] Telefono Android vero: fluidità della mappa in `TextureView`
+
+### Milestone 17: meteo della zona e rischio sui sentieri (su M15 del backend) — **fatta il 21/12**
+Scritta da Claude su richiesta. I dati li prepara ogni ora il worker in Go del backend (ADR-0031).
+- `weather/data/WeatherRepository`: `follow()` tiene aggiornato il meteo della zona con l'app in primo piano (ogni 15
+  minuti, 1 minuto dopo un errore di rete); la posizione si arrotonda a 0,1° prima di mandarla (la misura delle celle).
+  Niente cache su disco: senza rete o con un 404 il meteo non c'è, e non è un errore.
+- `weather/ui/WeatherUi.kt`: `WeatherChip` accanto a `DaylightChip`, `WeatherRiskCard` nel dettaglio del sentiero.
+  `LOW` è "Nessun fenomeno rilevante previsto", mai "sicuro"; ambra e non rosso; attribuzione a Open-Meteo nella card
+  e nei crediti. Livelli e motivi sconosciuti non si mostrano.
+- [x] 464 test host, `compileKotlinIosArm64` su una copia senza ONNX, 565 test del backend, `go test`
+- [x] Emulatore: chiaro, scuro, testo al 200%, gelo previsto, modalità aereo e ritorno della rete
+- [ ] Job `ios` della CI e prova sull'iPhone
 
 ## 6. Ordine e review
 
