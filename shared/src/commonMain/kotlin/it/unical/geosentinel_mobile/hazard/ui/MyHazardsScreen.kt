@@ -2,6 +2,10 @@
 // stato di verifica.
 package it.unical.geosentinel_mobile.hazard.ui
 
+import it.unical.geosentinel_mobile.core.ui.headerScroll
+import it.unical.geosentinel_mobile.core.ui.SkyBarState
+import it.unical.geosentinel_mobile.core.ui.SkyTopBar
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,7 +70,6 @@ import geosentinel_mobile.shared.generated.resources.my_hazards_title
 import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.api.model.HazardResponse
 import it.unical.geosentinel_mobile.media.ui.HazardPhotoStrip
-import it.unical.geosentinel_mobile.core.ui.BackButton
 import it.unical.geosentinel_mobile.core.ui.GroupDivider
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.core.ui.groupedItem
@@ -83,7 +86,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.SkyStatusBarScrim
 
 /** Quante righe prima della fine si chiede la pagina successiva, così arriva prima che l'utente raggiunga il fondo. */
 private const val PrefetchDistance = 3
@@ -114,7 +116,8 @@ fun MyHazardsScreen(onBack: () -> Unit, onOpenTrail: (String) -> Unit, onGoToMap
             .collect { viewModel.loadMore() }
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val skyState = remember { SkyBarState() }
+    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.my_hazards_title), skyState, listState::headerScroll, onBack) }) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
@@ -123,7 +126,7 @@ fun MyHazardsScreen(onBack: () -> Unit, onOpenTrail: (String) -> Unit, onGoToMap
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "header") {
-                    PageHeader(title = stringResource(Res.string.my_hazards_title), intro = stringResource(Res.string.my_hazards_intro), hasBack = true)
+                    PageHeader(title = stringResource(Res.string.my_hazards_title), intro = stringResource(Res.string.my_hazards_intro), hasBack = true, skyState = skyState)
                 }
                 when {
                     state.items.isEmpty() && state.loading -> item(key = "loading") { CenteredProgress() }
@@ -152,8 +155,6 @@ fun MyHazardsScreen(onBack: () -> Unit, onOpenTrail: (String) -> Unit, onGoToMap
                 }
             }
         }
-        SkyStatusBarScrim(show = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120)
-        BackButton(onBack)
     }
 }
 

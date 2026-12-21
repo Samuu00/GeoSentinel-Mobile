@@ -4,6 +4,7 @@
 // della pagina sale sopra le creste come un foglio. Tutto è disegnato in codice con i Path di Compose, senza immagini.
 package it.unical.geosentinel_mobile.core.ui
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -201,7 +202,7 @@ internal fun DaylightChip(daylight: Daylight, palette: SkyPalette, modifier: Mod
 internal val SheetOverlap = 28.dp
 
 // Altezza della fascia delle creste in fondo al cielo.
-internal val RidgeBand = 132.dp
+internal val RidgeBand = 92.dp
 
 /**
  * Disegna il cielo con le creste dietro l'elemento (in genere alto quanto la testata).
@@ -262,6 +263,7 @@ internal fun Modifier.skyBackdrop(
  * @param below contenuto (segmenti, link) che sta già sul foglio, sotto le creste.
  * @param topBar se vero lascia spazio in alto per la barra con Indietro e le azioni, che disegna chi usa la testata.
  * @param daylight la luce da rappresentare; di solito quella attuale.
+ * @param onSkySize riceve l'altezza in pixel della sola parte con il cielo.
  */
 @Composable
 internal fun SkyHeader(
@@ -272,6 +274,7 @@ internal fun SkyHeader(
     below: (@Composable () -> Unit)? = null,
     topBar: Boolean = false,
     daylight: Daylight = rememberDaylight(),
+    onSkySize: (Int) -> Unit = {},
 ) {
     val palette = skyPalette(daylight.phase)
     val sheet = MaterialTheme.colorScheme.background
@@ -285,6 +288,7 @@ internal fun SkyHeader(
         Column(
             Modifier
                 .fillMaxWidth()
+                .onSizeChanged { onSkySize(it.height) }
                 .onPlaced {
                     val y = it.positionInRoot().y
                     if (firstTop.isNaN()) firstTop = y
@@ -312,7 +316,7 @@ internal fun SkyHeader(
                         },
                 ) {
                     DaylightChip(daylight, palette)
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             title,
@@ -344,24 +348,6 @@ internal fun SkyHeader(
             }
         }
     }
-}
-
-/**
- * Striscia alta quanto la barra di stato, nel colore della cima del cielo. Compare in dissolvenza quando [show] è
- * vero, cioè quando la testata è scorsa via: così il contenuto non passa sotto l'ora e le icone di sistema, il cui
- * colore resta quello scelto per il cielo.
- */
-@Composable
-internal fun SkyStatusBarScrim(show: Boolean, modifier: Modifier = Modifier) {
-    val top = skyPalette(rememberDaylight().phase).top
-    val alpha by androidx.compose.animation.core.animateFloatAsState(if (show) 1f else 0f)
-    Spacer(
-        modifier
-            .fillMaxWidth()
-            .windowInsetsTopHeight(WindowInsets.safeDrawing)
-            .graphicsLayer { this.alpha = alpha }
-            .background(top),
-    )
 }
 
 /**

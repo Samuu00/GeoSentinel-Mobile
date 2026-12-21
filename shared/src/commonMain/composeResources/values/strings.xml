@@ -868,6 +868,8 @@
     <!-- Funghi (M15) -->
     <string name="mushroom_season_title">Funghi in stagione</string>
     <string name="mushroom_none_in_season">Questo mese nessuna specie del catalogo è in stagione.</string>
+    <string name="mushroom_show_all">Mostra tutte le %1$d specie</string>
+    <string name="mushroom_show_less">Mostra meno</string>
     <string name="mushroom_warning">Non raccogliere né mangiare funghi senza averli fatti controllare da un esperto o dall'Ispettorato micologico dell'ASL.</string>
     <string name="mushroom_rules">In Calabria la raccolta richiede la tessera o il permesso turistico e ha limiti di peso, orari e misure (L.R. 30/2001). Nei parchi nazionali valgono anche le regole dell'Ente parco.</string>
     <string name="mushroom_rules_link">Leggi la legge regionale</string>

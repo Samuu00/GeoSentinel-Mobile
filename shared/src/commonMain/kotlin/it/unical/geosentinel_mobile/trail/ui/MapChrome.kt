@@ -2,6 +2,7 @@
 // il foglio di ricerca e, in basso, il foglio "Vicino a te" con le card dei sentieri dell'area visibile.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,11 +97,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun MapTopBar(onSearch: () -> Unit, onProfile: () -> Unit, initial: Char?, avatarMediaId: String?, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            shape = CircleShape,
-            color = mapControlColor(),
-            modifier = Modifier.weight(1f).widthIn(max = 520.dp).islandShadow(CircleShape, MapControlElevation),
-        ) {
+        GlassSurface(Modifier.weight(1f).widthIn(max = 520.dp), elevation = MapControlElevation) {
             Row(
                 Modifier
                     .heightIn(min = 52.dp)
@@ -109,16 +106,16 @@ internal fun MapTopBar(onSearch: () -> Unit, onProfile: () -> Unit, initial: Cha
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(AppIcons.Search, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                Icon(AppIcons.Search, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
-                Text(stringResource(Res.string.map_search_hint), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, maxLines = 1)
+                Text(stringResource(Res.string.map_search_hint), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(10.dp))
         val label = stringResource(Res.string.nav_profile)
         Box(
             Modifier
-                .size(48.dp)
+                .size(52.dp)
                 .islandShadow(CircleShape, MapControlElevation)
                 .clip(CircleShape)
                 .background(colors.tertiary)
@@ -132,7 +129,7 @@ internal fun MapTopBar(onSearch: () -> Unit, onProfile: () -> Unit, initial: Cha
                 Icon(AppIcons.User, contentDescription = null, tint = colors.onTertiary, modifier = Modifier.size(22.dp))
             }
             // La foto profilo si disegna sopra l'iniziale, come nella schermata del Profilo.
-            avatarMediaId?.let { AvatarPhoto(it, 48.dp) }
+            avatarMediaId?.let { AvatarPhoto(it, 52.dp) }
         }
     }
 }
@@ -164,6 +161,10 @@ internal fun searchMap(query: String, trails: List<TrailSummaryResponse>, refuge
         .take(30)
 }
 
+/** I [count] sentieri che partono più vicino a [center]. */
+internal fun List<TrailSummaryResponse>.closestTo(center: GeoPoint, count: Int): List<TrailSummaryResponse> =
+    sortedBy { it.path.toPositions().firstOrNull()?.toGeoPoint()?.distanceTo(center) ?: Double.MAX_VALUE }.take(count)
+
 /** Normalizza un testo per la ricerca: minuscolo, senza spazi ai bordi e senza le vocali accentate italiane. */
 private fun String.fold(): String = lowercase().trim()
     .replace('à', 'a').replace('è', 'e').replace('é', 'e').replace('ì', 'i').replace('ò', 'o').replace('ù', 'u')
@@ -179,12 +180,16 @@ internal fun MapSearchSheet(
     trails: List<TrailSummaryResponse>,
     refuges: List<RefugeResponse>,
     pois: List<PoiResponse>,
+    center: GeoPoint,
     onPick: (MapSearchHit) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var query by rememberSaveable { mutableStateOf("") }
-    val hits = remember(query, trails, refuges, pois) { searchMap(query, trails, refuges, pois) }
+    // Prima di scrivere si propongono i sentieri più vicini al centro della mappa.
+    val hits = remember(query, trails, refuges, pois) {
+        if (query.isBlank()) trails.closestTo(center, 8).map { MapSearchHit.Trail(it) } else searchMap(query, trails, refuges, pois)
+    }
     // Il campo riceve subito il focus, così la tastiera si apre insieme al foglio.
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -202,7 +207,7 @@ internal fun MapSearchSheet(
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             Text(
-                stringResource(Res.string.map_search_scope).uppercase(),
+                stringResource(if (query.isBlank()) Res.string.near_me_title else Res.string.map_search_scope),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(start = 6.dp, top = 20.dp, bottom = 8.dp),
@@ -267,32 +272,27 @@ internal fun NearMePeek(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val sorted = remember(trails) {
-        trails.sortedBy { trail -> trail.path.toPositions().firstOrNull()?.toGeoPoint()?.distanceTo(center) ?: Double.MAX_VALUE }.take(12)
-    }
+    val sorted = remember(trails) { trails.closestTo(center, 12) }
     val openLabel = stringResource(Res.string.near_peek_open)
     val toggleLabel = stringResource(if (expanded) Res.string.near_peek_collapse else Res.string.near_peek_expand)
     val shape = RoundedCornerShape(30.dp)
-    Surface(
-        shape = shape,
-        color = colors.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth().animateContentSize().islandShadow(shape, MapControlElevation),
-    ) {
-        Column(Modifier.padding(bottom = if (expanded) 16.dp else 0.dp)) {
+    GlassSurface(modifier.fillMaxWidth(), shape = shape, elevation = MapControlElevation) {
+        // L'animazione sta dentro, altrimenti taglierebbe l'ombra del foglio.
+        Column(Modifier.animateContentSize().padding(bottom = if (expanded) 12.dp else 0.dp)) {
             if (expanded) {
                 // Maniglia del foglio: un tocco lo chiude.
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(20.dp)
+                        .height(16.dp)
                         .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.width(36.dp).height(5.dp).background(colors.onSurfaceVariant.copy(alpha = 0.4f), CircleShape))
+                    Box(Modifier.width(36.dp).height(5.dp).background(colors.onSurface.copy(alpha = 0.35f), CircleShape))
                 }
             }
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 8.dp, end = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 8.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -306,11 +306,11 @@ internal fun NearMePeek(
                 ) {
                     Text(
                         stringResource(Res.string.near_me_title),
-                        style = if (expanded) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         modifier = Modifier.semantics { heading() },
                     )
-                    Icon(AppIcons.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(20.dp))
+                    Icon(AppIcons.ChevronRight, contentDescription = null, tint = colors.onSurface, modifier = Modifier.padding(start = 2.dp).size(20.dp))
                     Spacer(Modifier.weight(1f))
                     val daylight = rememberDaylight()
                     daylightShortLabel(daylight)?.let { StatusChip(it, colors.primary, icon = if (daylight.remaining != null) AppIcons.Sunset else AppIcons.Sunrise) }
@@ -327,7 +327,7 @@ internal fun NearMePeek(
                     Icon(
                         if (expanded) AppIcons.ChevronDown else AppIcons.ChevronUp,
                         contentDescription = null,
-                        tint = colors.onSurfaceVariant,
+                        tint = colors.onSurface,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -337,14 +337,12 @@ internal fun NearMePeek(
                     Text(
                         stringResource(Res.string.trails_zoom_in_hint).takeIf { zoomTooLow } ?: "",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )
                 } else {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(top = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(sorted, key = { _, trail -> trail.id }) { index, trail ->
                             PeekTrailCard(trail, index) { onOpenTrail(trail.id) }

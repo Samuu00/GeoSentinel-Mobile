@@ -3,6 +3,9 @@
 // accedere o registrarsi. Contiene anche le schermate per cambiare nome e password e il selettore del tema.
 package it.unical.geosentinel_mobile.profile.ui
 
+import it.unical.geosentinel_mobile.core.ui.SkyBarState
+import it.unical.geosentinel_mobile.core.ui.SkyTopBar
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -158,7 +161,6 @@ import it.unical.geosentinel_mobile.core.ui.GroupRow
 import it.unical.geosentinel_mobile.core.ui.pageBottomInset
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.media.ui.AvatarPhoto
-import it.unical.geosentinel_mobile.core.ui.SkyStatusBarScrim
 import it.unical.geosentinel_mobile.core.ui.StatusChip
 import geosentinel_mobile.shared.generated.resources.nav_profile
 import geosentinel_mobile.shared.generated.resources.credits_title
@@ -224,17 +226,17 @@ fun ProfileScreen(
     }
 
     val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize()) {
+    val skyState = remember { SkyBarState() }
+    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.nav_profile), skyState, scroll::value, null) }) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // In alto la testata con il cielo dell'ora e il titolo; sotto, sul foglio, la card dell'utente (foto, nome,
         // email, ruolo). Da ospite al suo posto c'è il blocco per accedere.
-        PageHeader(title = stringResource(Res.string.nav_profile))
+        PageHeader(title = stringResource(Res.string.nav_profile), skyState = skyState)
         // Tutto il contenuto sale di 36 dp, così la prima card si appoggia sulle creste della testata.
         Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).offset(y = (-36).dp)) {
             if (session is SessionState.LoggedIn) {
@@ -361,8 +363,6 @@ fun ProfileScreen(
             Spacer(Modifier.size(32.dp + pageBottomInset()))
         }
     }
-    // Quando la pagina scorre, la barra di stato si copre con il colore del cielo, così il testo non le passa sotto.
-    SkyStatusBarScrim(show = scroll.value > 120)
     }
 
     if (confirmLogout) {

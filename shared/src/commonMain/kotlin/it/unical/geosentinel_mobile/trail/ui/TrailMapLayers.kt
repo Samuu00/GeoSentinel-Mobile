@@ -4,6 +4,14 @@
 // tratteggiato, così si riconosce senza distinguere i colori.
 package it.unical.geosentinel_mobile.trail.ui
 
+import org.maplibre.spatialk.units.DMS
+import kotlin.math.abs
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import org.maplibre.spatialk.units.Bearing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
@@ -402,10 +410,19 @@ internal val LocationBlue = Color(0xFF0A84FF)
 @MaplibreComposable
 internal fun UserLocation(location: LocationState) {
     val fix = location.lastLocation
+    // La bussola oscilla di frazioni di grado anche a telefono fermo e ogni valore nuovo ridisegna tutta la mappa: il
+    // fascio si aggiorna solo quando la direzione cambia davvero.
+    var bearing by remember { mutableStateOf<Bearing?>(null) }
+    LaunchedEffect(location) {
+        snapshotFlow { location.lastHeading?.bearing }.collect { new ->
+            val shown = bearing
+            if (new == null || shown == null || turnedEnough(shown, new)) bearing = new
+        }
+    }
     LocationIndicatorLayer(
         id = "posizione",
         location = fix?.position,
-        bearing = location.lastHeading?.bearing,
+        bearing = bearing,
         accuracyRadius = fix?.horizontalAccuracy,
         topImage = image(rememberLocationDot(), DpSize(24.dp, 24.dp)),
         bearingImage = image(remember { HeadingBeamPainter() }, DpSize(96.dp, 96.dp)),
@@ -428,6 +445,9 @@ private class HeadingBeamPainter : Painter() {
         )
     }
 }
+
+/** Vero se tra [from] e [to] ci sono almeno 3 gradi per la via più corta (tra 359 e 1 ce ne sono 2). */
+internal fun turnedEnough(from: Bearing, to: Bearing): Boolean = abs(from.smallestRotationTo(to).toDouble(DMS.Degrees)) >= 3
 
 /** Ampiezza del fascio della direzione, in gradi. */
 private const val BeamDegrees = 64f

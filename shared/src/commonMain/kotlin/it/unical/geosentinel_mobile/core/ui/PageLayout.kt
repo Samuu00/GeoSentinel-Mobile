@@ -4,6 +4,9 @@
 // scorre sotto la barra di navigazione in basso, che galleggia sopra la pagina come un'isola.
 package it.unical.geosentinel_mobile.core.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.Stable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -112,10 +115,59 @@ internal fun PageHeader(
     trailing: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
     hasBack: Boolean = false,
+    skyState: SkyBarState,
 ) {
-    val daylight = rememberDaylight()
-    StatusBarOverDark(skyPalette(daylight.phase).dark)
-    SkyHeader(title = title, intro = intro, trailing = trailing, below = below, topBar = hasBack, daylight = daylight)
+    SkyHeader(
+        title = title,
+        intro = intro,
+        trailing = trailing,
+        below = below,
+        topBar = hasBack,
+        modifier = Modifier.onSizeChanged { skyState.height = it.height },
+        onSkySize = { skyState.sky = it },
+    )
+}
+
+/** Misure della testata con il cielo, con cui [SkyTopBar] capisce cosa le sta passando sotto. */
+@Stable
+internal class SkyBarState {
+    /** Altezza in pixel di tutta la testata e della sola parte con il cielo; 0 finché non sono note. */
+    var height by mutableIntStateOf(0)
+    var sky by mutableIntStateOf(0)
+}
+
+/** Di quanti pixel è scorsa la lista, se la testata è il suo primo elemento; il massimo quando la testata è uscita. */
+internal fun LazyListState.headerScroll(): Int = if (firstVisibleItemIndex > 0) Int.MAX_VALUE else firstVisibleItemScrollOffset
+
+/**
+ * La barra in cima alle pagine con il cielo. Ferma in cima alla pagina è invisibile, a parte Indietro e le azioni;
+ * quando il titolo grande scorre via compare quello piccolo, prima sul cielo sfumato e poi, passate le creste, sul colore
+ * della pagina. Sceglie anche il colore delle icone di sistema.
+ *
+ * @param scroll di quanti pixel è scorsa la pagina.
+ */
+@Composable
+internal fun SkyTopBar(
+    title: String,
+    state: SkyBarState,
+    scroll: () -> Int,
+    onBack: (() -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val density = LocalDensity.current
+    val palette = skyPalette(rememberDaylight().phase)
+    val bar = with(density) { (WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding() + CompactBarHeight).toPx() }
+    val ridge = with(density) { RidgeBand.toPx() }
+    val lip = with(density) { SheetOverlap.toPx() }
+    // Il titolo grande finisce dove cominciano le creste.
+    val collapsed by remember(bar) { derivedStateOf { state.sky > 0 && scroll() > state.sky - ridge - bar } }
+    val overSheet by remember(bar) { derivedStateOf { state.sky > 0 && scroll() > state.sky - lip - bar } }
+    StatusBarOverDark(if (overSheet) null else palette.dark)
+    // Appena la pagina si muove, dietro all'ora e alle icone di sistema il contenuto svanisce.
+    val statusBar = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+    val edgeFull = with(density) { 24.dp.toPx() }
+    Spacer(Modifier.fillMaxWidth().height(statusBar + 12.dp).scrollEdge(top = true, tint = if (overSheet) MaterialTheme.colorScheme.background else palette.top) { (scroll() / edgeFull).coerceIn(0f, 1f) })
+    CompactBar(title, collapsed, onBack, actions, overSky = if (overSheet) null else palette)
 }
 
 /** Titolo di un gruppo di righe, in maiuscolo con spaziatura larga, appena sopra la card; annunciato come intestazione. */
@@ -125,7 +177,7 @@ internal fun GroupHeader(text: String, modifier: Modifier = Modifier) {
         text = text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 6.dp, top = 28.dp, bottom = 10.dp).semantics { heading() },
+        modifier = modifier.padding(start = 16.dp, top = 28.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
@@ -288,20 +340,7 @@ internal fun LargeTitlePage(
     onRefresh: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-    val hasBar = onBack != null || actions != null
-    val daylight = rememberDaylight()
-    val palette = skyPalette(daylight.phase)
-    // Di quanti pixel deve scorrere la lista perché il cielo passi sotto la barra; si calcola dall'altezza della
-    // testata appena è nota.
-    var threshold by remember { mutableIntStateOf(Int.MAX_VALUE) }
-    val collapsed by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > threshold }
-    }
-    // Icone della barra di stato: finché si vede il cielo seguono il cielo, sulla barra piena seguono il tema.
-    StatusBarOverDark(if (collapsed) null else palette.dark)
+    val skyState = remember { SkyBarState() }
     val list = @Composable {
         LazyColumn(
             state = listState,
@@ -310,35 +349,28 @@ internal fun LargeTitlePage(
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "large-title") {
-                SkyHeader(
-                    title = title,
-                    intro = subtitle,
-                    below = below,
-                    topBar = hasBar,
-                    daylight = daylight,
-                    modifier = Modifier.onSizeChanged { size ->
-                        threshold = size.height - with(density) { (topInset + CompactBarHeight + RidgeBand).roundToPx() }
-                    },
-                )
+                PageHeader(title = title, intro = subtitle, below = below, hasBack = onBack != null || actions != null, skyState = skyState)
             }
             content()
         }
     }
-    Box(modifier.fillMaxSize().background(colors.background)) {
+    GlassHost(
+        modifier.fillMaxSize(),
+        overlay = { SkyTopBar(title, skyState, listState::headerScroll, onBack, actions) },
+    ) {
         if (onRefresh != null) {
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) { list() }
         } else {
             list()
         }
-        CompactBar(title, collapsed, onBack, actions, overSky = if (collapsed) null else palette.content)
     }
 }
 
 /**
- * La barra in cima alla pagina: trasparente sopra il cielo o la foto, piena con il titolo piccolo e una linea sotto
- * quando questi sono scorsi via ([collapsed]). Il passaggio avviene in dissolvenza.
+ * La barra in cima alla pagina: trasparente a pagina ferma; con [collapsed] compare il titolo piccolo e il contenuto che
+ * scorre sotto si sfoca e svanisce, senza un fondo pieno né una linea. Il passaggio avviene in dissolvenza.
  *
- * @param overSky il colore dei controlli finché la barra sta sopra il cielo; null per usare quelli del tema.
+ * @param overSky i colori del cielo finché la barra ci sta sopra; null per usare quelli del tema.
  */
 @Composable
 internal fun CompactBar(
@@ -346,23 +378,28 @@ internal fun CompactBar(
     collapsed: Boolean,
     onBack: (() -> Unit)?,
     actions: (@Composable RowScope.() -> Unit)?,
-    overSky: Color? = null,
+    overSky: SkyPalette? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (collapsed) colors.background else colors.background.copy(alpha = 0f), tween(180))
-    Column(Modifier.fillMaxWidth().background(fill)) {
+    val titleAlpha by animateFloatAsState(if (collapsed) 1f else 0f, tween(180))
+    val tint by animateColorAsState(overSky?.top ?: colors.background, tween(180))
+    val content by animateColorAsState(overSky?.content ?: colors.onSurface, tween(180))
+    Box(Modifier.fillMaxWidth()) {
+        // La fascia scende un po' sotto la barra, così il contenuto svanisce prima di toccarla.
+        val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+        Spacer(Modifier.fillMaxWidth().height(topInset + CompactBarHeight + 20.dp).scrollEdge(top = true, tint = tint) { titleAlpha })
         Box(
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .height(CompactBarHeight),
         ) {
-            if (onBack != null) BackButton(onBack, Modifier.align(Alignment.CenterStart).padding(start = 8.dp), floating = !collapsed, inBar = true)
-            val titleAlpha by animateFloatAsState(if (collapsed) 1f else 0f, tween(180))
+            if (onBack != null) BackButton(onBack, Modifier.align(Alignment.CenterStart).padding(start = 8.dp), inBar = true)
             if (titleAlpha > 0f) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
+                    color = content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp).graphicsLayer { alpha = titleAlpha },
@@ -370,14 +407,23 @@ internal fun CompactBar(
             }
             if (actions != null) {
                 androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.material3.LocalContentColor provides (overSky ?: colors.onSurface),
+                    androidx.compose.material3.LocalContentColor provides content,
                 ) {
                     Row(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
                 }
             }
         }
-        if (collapsed) HorizontalDivider(color = colors.outlineVariant)
     }
+}
+
+/**
+ * Limita a [max] l'ingrandimento del testo dentro i comandi di misura fissa (barra in basso, SOS, segmenti), dove a
+ * scala piena le parole si spezzerebbero. Come nelle barre di iOS; il contenuto delle pagine segue sempre l'impostazione.
+ */
+@Composable
+internal fun CappedTextScale(max: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(max)), content = content)
 }
 
 /**
@@ -396,6 +442,7 @@ internal fun SegmentedControl(
     modifier: Modifier = Modifier,
     badges: Map<Int, String> = emptyMap(),
 ) {
+    CappedTextScale(1.3f) {
     val colors = MaterialTheme.colorScheme
     // Bianco di giorno; di notte un tono appena più chiaro del binario.
     val thumbColor = colors.surfaceContainerHigh
@@ -447,32 +494,27 @@ internal fun SegmentedControl(
             }
         }
     }
+    }
 }
 
 /**
- * Barra fissa in fondo ai dettagli e ai form, con l'azione principale nella zona raggiungibile dal pollice. Sopra la
- * barra c'è una sfumatura di 24 dp verso il colore del fondo, così il contenuto che scorre sotto sfuma invece di
- * terminare contro una linea netta.
+ * Barra fissa in fondo ai dettagli e ai form, con l'azione principale nella zona raggiungibile dal pollice. Non
+ * ha un fondo proprio: il contenuto che scorre sotto si sfoca e svanisce ([scrollEdge]).
  */
 @Composable
 internal fun StickyActionBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    // Nei form la barra sta sotto il contenuto e non sopra: lì basta una sfumatura che esce verso l'alto.
+    val floating = LocalGlassBackdrop.current != null
     val bg = MaterialTheme.colorScheme.background
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val fade = 24.dp.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg), startY = -fade, endY = 0f),
-                    topLeft = Offset(0f, -fade),
-                    size = Size(size.width, fade),
-                )
-            }
-            .background(bg)
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
-    ) {
-        Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth(), content = content)
+    val fade = if (floating) Modifier else Modifier.drawBehind {
+        val height = 24.dp.toPx()
+        drawRect(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg), startY = -height, endY = 0f), Offset(0f, -height), Size(size.width, height))
+    }
+    Box(modifier.fillMaxWidth().then(fade)) {
+        if (floating) Spacer(Modifier.matchParentSize().scrollEdge(top = false))
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (floating) 32.dp else 8.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth(), content = content)
+        }
     }
 }
 
@@ -524,6 +566,7 @@ internal data class Stat(val label: String, val value: String, val unit: String?
 @Composable
 internal fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
     if (stats.isEmpty()) return
+    if (LocalDensity.current.fontScale > 1.3f) return StatRows(stats, modifier)
     val colors = MaterialTheme.colorScheme
     val single = stats.size == 1
     val shape = MaterialTheme.shapes.medium
@@ -561,6 +604,24 @@ internal fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
     }
 }
 
+/** I dati di un luogo uno sotto l'altro: con il testo molto grande, affiancati, i numeri verrebbero troncati. */
+@Composable
+private fun StatRows(stats: List<Stat>, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    Surface(shape = shape, color = colors.surfaceContainerLowest, modifier = modifier.fillMaxWidth().cardShadow(shape)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            stats.forEach { stat ->
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
+                    Text(stat.label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stat.value + (stat.unit?.let { " $it" } ?: ""), style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+    }
+}
+
 /**
  * I dati di un luogo in tessere separate e affiancate, una card per dato (per esempio Quota, Posti, Stagione).
  * Con una lista vuota non mostra nulla.
@@ -568,6 +629,7 @@ internal fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
 @Composable
 internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
     if (stats.isEmpty()) return
+    if (LocalDensity.current.fontScale > 1.3f) return StatRows(stats, modifier)
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

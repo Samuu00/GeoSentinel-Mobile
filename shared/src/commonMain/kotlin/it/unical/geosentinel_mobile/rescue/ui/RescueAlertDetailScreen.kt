@@ -2,6 +2,7 @@
 // squadre libere da scegliere, e in fondo le azioni per inviare una squadra o chiudere l'allerta.
 package it.unical.geosentinel_mobile.rescue.ui
 
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -129,7 +130,7 @@ fun RescueAlertDetailScreen(alertId: String, onBack: () -> Unit) {
     }
 
     val alert = state.alert
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    GlassHost(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
         Column(Modifier.fillMaxSize()) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -164,7 +165,6 @@ fun RescueAlertDetailScreen(alertId: String, onBack: () -> Unit) {
             }
             if (alert != null) BottomActions(alert, state, onDispatch = viewModel::dispatch, onResolve = { confirmResolve = true })
         }
-        BackButton(onBack)
     }
 }
 

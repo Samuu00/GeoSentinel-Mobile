@@ -2,6 +2,11 @@
 // periodicamente e a ogni notifica. Contiene anche alcune funzioni condivise con il dettaglio (ora corrente, "da quanto").
 package it.unical.geosentinel_mobile.rescue.ui
 
+import androidx.compose.runtime.remember
+import it.unical.geosentinel_mobile.core.ui.headerScroll
+import it.unical.geosentinel_mobile.core.ui.SkyBarState
+import it.unical.geosentinel_mobile.core.ui.SkyTopBar
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -98,7 +103,6 @@ import it.unical.geosentinel_mobile.core.ui.IconTile
 import androidx.compose.material3.HorizontalDivider
 import it.unical.geosentinel_mobile.core.ui.coordinatesLabel
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.SkyStatusBarScrim
 
 /** Quanti elementi prima della fine della lista si chiede la pagina successiva. */
 private const val PrefetchDistance = 3
@@ -146,7 +150,8 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
         push.received.filterIsInstance<PushEvent.SosRaised>().collect { viewModel.poll() }
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val skyState = remember { SkyBarState() }
+    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.rescue_alerts_title), skyState, listState::headerScroll, null) }) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
@@ -160,6 +165,7 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
                         intro = stringResource(Res.string.rescue_alerts_intro),
                         // Link "Nuova squadra di soccorso", solo per gli amministratori.
                         below = onCreateTeam?.let { { HeaderLink(stringResource(Res.string.staff_team_open), it) } },
+                        skyState = skyState,
                     )
                 }
                 when {
@@ -185,7 +191,6 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
                 }
             }
         }
-        SkyStatusBarScrim(show = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120)
     }
 }
 

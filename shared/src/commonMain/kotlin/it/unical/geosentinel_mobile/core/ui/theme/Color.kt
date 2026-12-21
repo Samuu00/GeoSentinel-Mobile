@@ -19,9 +19,9 @@ val CardLight = Color(0xFFFFFFFF)
 // Superficie in rilievo: binari dei segmenti, tessere, sagome di caricamento.
 val RaisedLight = Color(0xFFE2E8E3)
 val CanvasDark = Color(0xFF09110E)
-val CardDark = Color(0xFF121C18)
-val RaisedDark = Color(0xFF1A2621)
-val MenuDark = Color(0xFF22302A)
+val CardDark = Color(0xFF17231E)
+val RaisedDark = Color(0xFF22312A)
+val MenuDark = Color(0xFF293932)
 
 // Testo.
 // Testo principale: contrasto 15,6:1 sul fondo.
@@ -29,7 +29,7 @@ val InkLight = Color(0xFF0E1B16)
 // Testo secondario: 6,2:1 sulla card, 5,0:1 sulla superficie in rilievo.
 val Ink2Light = Color(0xFF56645D)
 val InkDark = Color(0xFFE9F0EC)
-// Testo secondario scuro: 7,1:1 sulla card scura.
+// Testo secondario scuro: 6,6:1 sulla card, 5,6:1 sul rilievo, 5,0:1 sui menu.
 val Ink2Dark = Color(0xFF9AA9A1)
 
 // Azione principale: pino nel tema chiaro, menta nel tema scuro.
@@ -43,13 +43,13 @@ val OnPineDark = Color(0xFF08241A)
 // Felce chiara: 6,5:1 sulla card, 5,3:1 sulla felce tenue.
 val FernLight = Color(0xFF226A49)
 val FernSoftLight = Color(0xFFD7EEDF)
-// Felce scura: 10:1 sulla card scura, 7,2:1 sulla felce tenue scura.
+// Felce scura: 9,3:1 sulla card scura, 6,4:1 sulla felce tenue scura.
 val FernDark = Color(0xFF8BD3AB)
-val FernSoftDark = Color(0xFF18392A)
+val FernSoftDark = Color(0xFF1D4232)
 
 // Linee di separazione.
 val LineLight = Color(0xFFD5DDD7)
-val LineDark = Color(0xFF24312B)
+val LineDark = Color(0xFF2C3B34)
 
 // Emergenza: riservato a SOS, pericoli CRITICAL e sentieri chiusi. Il bianco sopra ha contrasto 5:1.
 val EmergencyRed = Color(0xFFD32F2F)

@@ -1,6 +1,7 @@
 // Test dei funghi: corpo della creazione (privato di default), etichette di un posto, regola della stagione.
 package it.unical.geosentinel_mobile.mushroom
 
+import it.unical.geosentinel_mobile.mushroom.ui.danger
 import it.unical.geosentinel_mobile.api.model.CreateSpotRequest
 import it.unical.geosentinel_mobile.api.model.GeoPointDto
 import it.unical.geosentinel_mobile.api.model.SpeciesResponse
@@ -60,6 +61,12 @@ class MushroomTest {
         mine = true,
         visibility = visibility,
     )
+
+    @Test
+    fun `le specie pericolose vengono prima`() {
+        val order = SpeciesResponse.Edibility.entries.sortedBy { it.danger() }.take(2)
+        assertEquals(listOf(SpeciesResponse.Edibility.DEADLY, SpeciesResponse.Edibility.TOXIC), order)
+    }
 
     private fun species(code: String, from: Int, to: Int, altitudeMin: Int? = null, altitudeMax: Int? = null) = SpeciesResponse(
         code = code,

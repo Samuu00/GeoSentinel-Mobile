@@ -581,8 +581,8 @@ private fun LazyListScope.bookingRows(
 }
 
 /**
- * Riga di una prenotazione: blocco della data, nome del rifugio e riga con date, notti e persone. Lo stato compare a
- * destra solo quando non è quello normale (per una prenotazione confermata non si scrive nulla); con [pending] c'è
+ * Riga di una prenotazione: blocco della data, nome del rifugio e riga con date, notti e persone. Lo stato compare
+ * sotto, così nome e date hanno tutta la larghezza, e solo quando non è quello normale (per una prenotazione confermata non si scrive nulla); con [pending] c'è
  * anche una rotella. Con [onClick] null la riga non si può toccare.
  */
 @Composable
@@ -614,19 +614,21 @@ internal fun BookingRow(
                 color = if (muted) colors.onSurfaceVariant else colors.onSurface,
             )
             Text(
-                details,
+                // Le date su una riga, notti, persone e prezzo su quella sotto: così non si spezzano a metà.
+                details.replaceFirst(" · ", "\n"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),
             )
-        }
-        if (status != null) {
-            Spacer(Modifier.width(8.dp))
-            if (pending) {
-                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(6.dp))
+            if (status != null) {
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (pending) {
+                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(status, style = MaterialTheme.typography.labelMedium, color = if (muted) colors.onSurfaceVariant else colors.onSurface)
+                }
             }
-            Text(status, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         }
     }
 }

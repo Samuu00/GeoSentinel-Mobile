@@ -2,6 +2,7 @@
 // firmati arrivano con le liste e, scaduti, si rinnovano con SignedUrl.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,8 +85,8 @@ internal fun SpotPhoto(mediaId: String, initialUrl: String?, modifier: Modifier 
 }
 
 /**
- * Copertina di un posto: la prima foto di sfondo, scurita, e sopra il segnaposto con il nome; senza foto il fondo
- * marrone dei posti. [big] per la testata della pagina del posto.
+ * Copertina di un posto: la prima foto con il nome in basso; senza foto il segnaposto e il nome sul
+ * fondo marrone dei posti. [big] per la testata della pagina del posto.
  */
 @Composable
 internal fun SpotCover(spot: SpotResponse, name: String, modifier: Modifier = Modifier, big: Boolean = false) {
@@ -93,9 +94,19 @@ internal fun SpotCover(spot: SpotResponse, name: String, modifier: Modifier = Mo
         val cover = spot.coverMediaId
         if (cover != null) {
             SpotPhoto(cover, spot.coverUrl, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
+            // La foto resta libera: il nome sta in basso, su una sfumatura scura che lo rende leggibile.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))))
+            Text(
+                name,
+                style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(if (big) 20.dp else 8.dp),
+            )
+        } else {
+            SpotLabel(name, big)
         }
-        SpotLabel(name, big)
     }
 }
 

@@ -3,6 +3,15 @@
 // da A a B. Gestisce anche la posizione dell'utente e la richiesta del permesso solo quando serve.
 package it.unical.geosentinel_mobile.trail.ui
 
+import androidx.compose.foundation.layout.height
+import it.unical.geosentinel_mobile.core.ui.scrollEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import it.unical.geosentinel_mobile.core.ui.glassMapOptions
+import it.unical.geosentinel_mobile.core.ui.glassSource
+import it.unical.geosentinel_mobile.core.ui.LocalGlassOverMap
+import it.unical.geosentinel_mobile.core.ui.LocalGlassBackdrop
+import it.unical.geosentinel_mobile.core.ui.rememberGlassBackdrop
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import it.unical.geosentinel_mobile.ski.ui.SkiResortMarkers
 import it.unical.geosentinel_mobile.mushroom.data.MushroomRepository
 import it.unical.geosentinel_mobile.mushroom.ui.MapPressMenu
@@ -323,10 +332,10 @@ private val SosClearance = 104.dp
 private val TopBarSpace = 64.dp
 
 /** Spazio occupato dal foglio "Vicino a te" aperto. */
-private val PeekSpace = 236.dp
+private val PeekSpace = 224.dp
 
 /** Spazio occupato dal foglio "Vicino a te" chiuso (solo la capsula). */
-private val PeekClosedSpace = 76.dp
+private val PeekClosedSpace = 68.dp
 
 /** Zoom minimo dopo il tocco su un pericolo vicino: il triangolo si distingue in mezzo ai sentieri. */
 private const val HazardZoom = 15.0
@@ -686,7 +695,10 @@ fun MapScreen(
         directionsTo(place)
     }
 
+    // I comandi della mappa sono di vetro: mostrano sfocata la mappa che hanno dietro.
+    val backdrop = rememberGlassBackdrop()
     Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides true) {
         val pinLabel = stringResource(Res.string.route_dropped_pin)
         // Una pressione prolungata su un punto qualsiasi calcola il percorso fin lì, come in Google Maps; per chi può
         // segnare posti dei funghi apre invece un piccolo menu nel punto premuto con le due scelte.
@@ -706,8 +718,10 @@ fun MapScreen(
             }
         }
         MaplibreMap(
+            modifier = Modifier.glassSource(backdrop),
             state = mapState,
             interactions = interactions,
+            uiOptions = glassMapOptions,
             // La mappa si estende sotto la barra di stato e sotto la barra in basso; i margini della viewport fanno sì
             // che scala, bussola e attribuzione restino visibili sopra la barra e sopra il pulsante SOS.
             viewportInsets = PaddingValues(
@@ -740,6 +754,13 @@ fun MapScreen(
                     AttributionButton(mapState, Modifier.align(Alignment.BottomStart))
                 }
             },
+        )
+        // Dietro all'ora e alle icone di sistema i nomi della mappa svaniscono, nel tono della mappa.
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding() + 12.dp)
+                .scrollEdge(top = true, tint = if (mapIsDark) Color.Black else Color.White) { 0.7f },
         )
         // In alto al centro, sotto la barra di ricerca, una capsula con lo stato del caricamento (in corso, errore, zoom
         // troppo basso). I margini laterali evitano di coprire scala e bussola.
@@ -905,12 +926,14 @@ fun MapScreen(
             )
         }
     }
+    }
 
     if (searching) {
         MapSearchSheet(
             trails = ui.trails,
             refuges = if (onOpenRefuge != null) refuges else emptyList(),
             pois = ui.pois,
+            center = idleCenter,
             onPick = { hit ->
                 searching = false
                 when (hit) {
@@ -1029,9 +1052,7 @@ internal fun LocationState.recentFix(): GeoPoint? {
 @Composable
 private fun MapPill(text: String, emphasized: Boolean = false, onClick: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
-    val container = if (emphasized) colors.primary else colors.surfaceContainerLowest
     val content = if (emphasized) colors.onPrimary else colors.onSurface
-    val border = if (emphasized) null else BorderStroke(1.dp, colors.outlineVariant)
     // Gli avvisi (caricamento, errore) sono live region e vengono annunciati da soli; le azioni no.
     val modifier = if (emphasized) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     val label: @Composable () -> Unit = {
@@ -1039,10 +1060,8 @@ private fun MapPill(text: String, emphasized: Boolean = false, onClick: (() -> U
             Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = content, maxLines = 2)
         }
     }
-    if (onClick != null) {
-        Surface(onClick = onClick, shape = CircleShape, color = container, border = border, shadowElevation = 2.dp, modifier = modifier) { label() }
-    } else {
-        Surface(shape = CircleShape, color = container, border = border, shadowElevation = 2.dp, modifier = modifier) { label() }
+    GlassSurface(modifier, elevation = 6.dp, tint = if (emphasized) colors.primary else colors.surfaceContainerHigh) {
+        Box(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier) { label() }
     }
 }
 

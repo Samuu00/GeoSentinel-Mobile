@@ -2,6 +2,7 @@
 // icone e il foglio per scegliere il tipo di mappa. Sono usati da MapScreen e dalle altre schermate con una mappa.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -114,7 +115,6 @@ import it.unical.geosentinel_mobile.core.location.GeoPoint
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.toPosition
 import it.unical.geosentinel_mobile.core.ui.resolve
-import it.unical.geosentinel_mobile.core.ui.islandShadow
 import it.unical.geosentinel_mobile.core.ui.AppIcons
 import androidx.compose.foundation.shape.RoundedCornerShape
 import it.unical.geosentinel_mobile.trail.data.MapSettings
@@ -253,8 +253,8 @@ internal fun mapControlBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.o
 /** Elevazione dell'ombra dei controlli della mappa. */
 internal val MapControlElevation = 12.dp
 
-/** Forma dei gruppi di comandi della mappa: tessere con gli angoli morbidi, non capsule. */
-private val MapControlShape = RoundedCornerShape(18.dp)
+/** Forma dei gruppi di comandi della mappa: capsule verticali. */
+private val MapControlShape = RoundedCornerShape(26.dp)
 
 /** Un comando di [MapButtonGroup]: descrizione per l'accessibilità, simbolo e azione. */
 internal class MapAction(val description: StringResource, val glyph: Glyph, val onClick: () -> Unit)
@@ -265,14 +265,10 @@ internal class MapAction(val description: StringResource, val glyph: Glyph, val 
  */
 @Composable
 internal fun MapButtonGroup(actions: List<MapAction>) {
-    Surface(
-        shape = MapControlShape,
-        color = mapControlColor(),
-        modifier = Modifier.width(52.dp).islandShadow(MapControlShape, MapControlElevation),
-    ) {
+    GlassSurface(Modifier.width(52.dp), shape = MapControlShape, elevation = MapControlElevation) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             actions.forEachIndexed { index, action ->
-                if (index > 0) HorizontalDivider(Modifier.width(28.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                if (index > 0) HorizontalDivider(Modifier.width(24.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
                 val label = stringResource(action.description)
                 Box(
                     Modifier.size(52.dp).clickable(role = Role.Button, onClick = action.onClick).semantics { contentDescription = label },

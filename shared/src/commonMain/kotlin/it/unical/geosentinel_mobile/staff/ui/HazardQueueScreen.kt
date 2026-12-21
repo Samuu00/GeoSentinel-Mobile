@@ -2,6 +2,10 @@
 // Contiene anche piccoli componenti riusati dalle altre schermate del personale (messaggi, avvisi, date).
 package it.unical.geosentinel_mobile.staff.ui
 
+import it.unical.geosentinel_mobile.core.ui.headerScroll
+import it.unical.geosentinel_mobile.core.ui.SkyBarState
+import it.unical.geosentinel_mobile.core.ui.SkyTopBar
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.background
@@ -66,7 +70,6 @@ import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.api.model.HazardResponse
 import it.unical.geosentinel_mobile.api.model.UpdateHazardStatusRequest
 import it.unical.geosentinel_mobile.core.location.decimals5
-import it.unical.geosentinel_mobile.core.ui.BackButton
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.core.ui.pageBottomInset
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
@@ -83,7 +86,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import kotlin.time.Instant
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.SkyStatusBarScrim
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 /** Forma delle card delle schermate del personale. */
@@ -113,7 +115,9 @@ fun HazardQueueScreen(
     }
 
     val listState = rememberLazyListState()
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val title = stringResource(if (trailId == null) Res.string.staff_pending_title else Res.string.staff_queue_title)
+    val skyState = remember { SkyBarState() }
+    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(title, skyState, listState::headerScroll, onBack) }) {
         LazyColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -124,11 +128,12 @@ fun HazardQueueScreen(
             item(key = "header") {
                 val pending = trailId == null
                 PageHeader(
-                    title = stringResource(if (pending) Res.string.staff_pending_title else Res.string.staff_queue_title),
+                    title = title,
                     intro = stringResource(if (pending) Res.string.staff_pending_intro else Res.string.staff_queue_intro),
                     // Nella scheda Gestione, sotto il titolo, il selettore tra segnalazioni e ticket.
                     below = tabs,
                     hasBack = onBack != null,
+                    skyState = skyState,
                 )
             }
             if (actionError != null) {
@@ -161,8 +166,6 @@ fun HazardQueueScreen(
                 }
             }
         }
-        SkyStatusBarScrim(show = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120)
-        if (onBack != null) BackButton(onBack)
     }
 }
 

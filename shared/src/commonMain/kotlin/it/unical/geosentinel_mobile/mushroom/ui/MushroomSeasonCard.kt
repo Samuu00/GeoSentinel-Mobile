@@ -2,13 +2,21 @@
 // link alle regole della raccolta. Usa il catalogo salvato, quindi funziona anche offline.
 package it.unical.geosentinel_mobile.mushroom.ui
 
-import androidx.compose.foundation.background
+import geosentinel_mobile.shared.generated.resources.mushroom_show_less
+import geosentinel_mobile.shared.generated.resources.mushroom_show_all
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import it.unical.geosentinel_mobile.core.ui.theme.warningTextColor
+import it.unical.geosentinel_mobile.core.ui.theme.warningSoftColor
+import it.unical.geosentinel_mobile.core.ui.TonalPillButton
+import it.unical.geosentinel_mobile.core.ui.AppIcons
+import it.unical.geosentinel_mobile.core.ui.StatusChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,7 +28,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +70,8 @@ fun MushroomSeasonCard(altitudeM: Int?, modifier: Modifier = Modifier) {
     val catalog by repository.species.collectAsState(initial = emptyList())
     if (catalog.isEmpty()) return
     val month = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).month.number }
-    val inSeason = remember(catalog, month, altitudeM) { catalog.inSeason(month, altitudeM) }
+    val inSeason = remember(catalog, month, altitudeM) { catalog.inSeason(month, altitudeM).sortedBy { it.edibility.danger() } }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val byCode = remember(catalog) { catalog.associateBy { it.code } }
     val colors = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
@@ -75,9 +83,17 @@ fun MushroomSeasonCard(altitudeM: Int?, modifier: Modifier = Modifier) {
                 if (inSeason.isEmpty()) {
                     Text(stringResource(Res.string.mushroom_none_in_season), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
-                inSeason.forEachIndexed { index, species ->
+                // La lista può essere lunga: chiusa mostra le prime, che sono le più pericolose.
+                val shown = if (expanded) inSeason else inSeason.take(CollapsedSpecies)
+                shown.forEachIndexed { index, species ->
                     if (index > 0) HorizontalDivider(color = colors.outlineVariant)
                     SpeciesRow(species, lookalikes = species.lookalikeCodes.mapNotNull { byCode[it]?.commonNameIt })
+                }
+                if (inSeason.size > CollapsedSpecies) {
+                    TonalPillButton(
+                        if (expanded) stringResource(Res.string.mushroom_show_less) else stringResource(Res.string.mushroom_show_all, inSeason.size),
+                        onClick = { expanded = !expanded },
+                    )
                 }
                 // Avviso fisso, sempre visibile: la commestibilità da sola non autorizza a raccogliere né a mangiare.
                 Text(stringResource(Res.string.mushroom_warning), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -91,22 +107,38 @@ fun MushroomSeasonCard(altitudeM: Int?, modifier: Modifier = Modifier) {
     }
 }
 
+/** Quante specie si vedono con la lista chiusa. */
+private const val CollapsedSpecies = 3
+
+/** Ordine per pericolosità: prima le mortali, poi le tossiche. Un valore sconosciuto sta subito dopo, per prudenza. */
+internal fun SpeciesResponse.Edibility.danger(): Int = when (this) {
+    SpeciesResponse.Edibility.DEADLY -> 0
+    SpeciesResponse.Edibility.TOXIC -> 1
+    SpeciesResponse.Edibility.unknown_default_open_api -> 2
+    SpeciesResponse.Edibility.NOT_EDIBLE -> 3
+    SpeciesResponse.Edibility.EDIBLE -> 4
+}
+
 /** Una specie: nome, nome scientifico se diverso, habitat, commestibilità e, per le mortali, le specie simili. */
 @Composable
 private fun SpeciesRow(species: SpeciesResponse, lookalikes: List<String>) {
     val colors = MaterialTheme.colorScheme
-    val deadly = species.edibility == SpeciesResponse.Edibility.DEADLY
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(species.commonNameIt, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         species.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant) }
         species.habitat?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
-        // Il rosso solo per le specie mortali: è un'informazione di sicurezza come i pericoli CRITICAL.
-        val (background, content) = if (deadly) EmergencyRed to EmergencyOnRed else colors.surfaceContainerHighest to colors.onSurface
-        Text(
+        // Il rosso solo per le specie mortali, come i pericoli CRITICAL; le tossiche in ambra con il simbolo di pericolo.
+        val (background, content) = when (species.edibility) {
+            SpeciesResponse.Edibility.DEADLY -> EmergencyRed to EmergencyOnRed
+            SpeciesResponse.Edibility.TOXIC -> warningSoftColor() to warningTextColor()
+            else -> colors.surfaceContainerHighest to colors.onSurface
+        }
+        StatusChip(
             stringResource(species.edibility.label()),
-            style = MaterialTheme.typography.labelMedium,
-            color = content,
-            modifier = Modifier.padding(top = 4.dp).clip(CircleShape).background(background).padding(horizontal = 10.dp, vertical = 4.dp),
+            content,
+            icon = if (species.edibility.danger() <= 1) AppIcons.Alert else null,
+            container = background,
+            modifier = Modifier.padding(top = 4.dp),
         )
         if (lookalikes.isNotEmpty()) {
             Text(stringResource(Res.string.mushroom_lookalikes, lookalikes.joinToString()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))

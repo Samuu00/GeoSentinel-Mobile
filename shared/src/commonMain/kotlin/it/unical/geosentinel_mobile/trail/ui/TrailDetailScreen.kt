@@ -3,6 +3,8 @@
 // descrizione dei sentieri importati da OpenStreetMap.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.glassMapOptions
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -174,7 +176,14 @@ fun TrailDetailScreen(
     // pagine di iOS.
     val heroPx = with(LocalDensity.current) { (PreviewHeight - 96.dp).toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > heroPx } }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    GlassHost(
+        Modifier.fillMaxSize(),
+        overlay = {
+            val trail = ui.trail
+            if (collapsed && trail != null) CompactBar(trail.name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack)
+            if (trail != null) TrailActions(trail, canReport = ui.hazards != Section.Hidden, onReportHazard = onReportHazard, modifier = Modifier.align(Alignment.BottomCenter))
+        },
+    ) {
         val trail = ui.trail
         val error = ui.error
         when {
@@ -183,7 +192,6 @@ fun TrailDetailScreen(
                 ui = ui,
                 scroll = scroll,
                 onLogin = onLogin,
-                onReportHazard = onReportHazard,
                 manage = manage,
                 onRetry = viewModel::retry,
                 onRetryHazards = viewModel::retryHazards,
@@ -195,8 +203,6 @@ fun TrailDetailScreen(
             error != null -> LoadFailed(error, onRetry = viewModel::retry)
             else -> Loading()
         }
-        val name = trail?.name
-        if (collapsed && name != null) CompactBar(name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack, Modifier.align(Alignment.TopStart))
     }
 }
 
@@ -204,8 +210,8 @@ fun TrailDetailScreen(
 private val PreviewHeight = 300.dp
 
 /**
- * Contenuto della pagina quando il sentiero è disponibile: testata con l'anteprima, pannello dei dati che scorre e,
- * fissa in basso, la barra con "Segnala" e "Indicazioni". I callback inoltrano al ViewModel i "Riprova" e gli eventi
+ * Contenuto della pagina quando il sentiero è disponibile: testata con l'anteprima e pannello dei dati. I pericoli
+ * stanno subito sotto i numeri del percorso, perché decidono se partire. I callback inoltrano al ViewModel i "Riprova" e gli eventi
  * delle foto.
  */
 @Composable
@@ -214,7 +220,6 @@ private fun TrailContent(
     ui: TrailDetailUiState,
     scroll: ScrollState,
     onLogin: () -> Unit,
-    onReportHazard: (start: GeoPoint) -> Unit,
     manage: @Composable (TrailDetailResponse) -> Unit,
     onRetry: () -> Unit,
     onRetryHazards: () -> Unit,
@@ -224,10 +229,6 @@ private fun TrailContent(
     onPhotoRetry: (String) -> Unit,
 ) {
     val state = TrailState.of(trail.status.value)
-    // Punto da cui parte il form di segnalazione: l'inizio del percorso. È null per l'ospite (sezioni nascoste), così
-    // il pulsante "Segnala" non compare.
-    val reportFrom = if (ui.hazards != Section.Hidden) trail.path.toPositions().firstOrNull() else null
-    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -282,15 +283,31 @@ private fun TrailContent(
                     climb?.let { Stat(stringResource(Res.string.stat_time), durationLabel(hikingMinutes(trail.lengthM.toDouble(), it.ascentM, it.descentM))) },
                 ),
             )
+            if (ui.hazards != Section.Hidden) {
+                SectionTitle(Res.string.trail_hazards)
+                SectionBody(ui.hazards, onRetryHazards) { hazards ->
+                    if (hazards.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.trail_hazards_none),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Card {
+                            hazards.forEachIndexed { index, hazard ->
+                                if (index > 0) RowDivider()
+                                HazardRow(hazard)
+                            }
+                        }
+                    }
+                }
+            }
             if (climb != null) {
                 SectionTitle(Res.string.trail_profile_title)
                 ElevationChart(climb)
             }
             UpdatedLine(ui.updatedAt, ui.stale, onRetry)
             manage(trail)
-            // Specie in stagione alla quota media del sentiero (solo il mese, finché il profilo non arriva).
-            MushroomSeasonCard(altitudeM = climb?.meters?.takeIf { it.isNotEmpty() }?.average()?.roundToInt())
-
             facts.text?.let { description ->
                 SectionTitle(Res.string.trail_description)
                 Text(description, style = MaterialTheme.typography.bodyLarge)
@@ -318,23 +335,6 @@ private fun TrailContent(
                     }
                 }
             } else {
-                SectionTitle(Res.string.trail_hazards)
-                SectionBody(ui.hazards, onRetryHazards) { hazards ->
-                    if (hazards.isEmpty()) {
-                        Text(
-                            stringResource(Res.string.trail_hazards_none),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Card {
-                            hazards.forEachIndexed { index, hazard ->
-                                if (index > 0) RowDivider()
-                                HazardRow(hazard)
-                            }
-                        }
-                    }
-                }
                 // La sezione delle foto compare solo se ce ne sono: una sezione vuota non darebbe informazioni.
                 val photos = ui.photos
                 if (photos !is Section.Loaded || photos.value.isNotEmpty()) {
@@ -344,21 +344,29 @@ private fun TrailContent(
                     }
                 }
             }
+            // Specie in stagione alla quota media del sentiero (solo il mese, finché il profilo non arriva).
+            MushroomSeasonCard(altitudeM = climb?.meters?.takeIf { it.isNotEmpty() }?.average()?.roundToInt())
             // Spazio finale perché l'ultimo contenuto non resti coperto dalla barra fissa in basso.
             Spacer(Modifier.size(112.dp))
         }
     }
-    // Barra fissa in basso: "Segnala" (solo da loggati, con la mappa del form che parte dall'inizio del sentiero) e
-    // "Indicazioni" fino all'inizio del sentiero, calcolate dal motore di percorso dell'app e mostrate sulla mappa.
-    val start = trail.path.toPositions().firstOrNull()
+}
+
+/**
+ * Barra fissa in basso: "Segnala" (solo da loggati, [canReport], con la mappa del form che parte dall'inizio del
+ * sentiero) e "Indicazioni" fino all'inizio del sentiero, calcolate dal motore di percorso dell'app e mostrate sulla mappa.
+ */
+@Composable
+private fun TrailActions(trail: TrailDetailResponse, canReport: Boolean, onReportHazard: (start: GeoPoint) -> Unit, modifier: Modifier) {
+    val start = remember(trail.path) { trail.path.toPositions().firstOrNull() }
     val directions = LocalDirections.current
     if (start != null) {
-        StickyActionBar(Modifier.align(Alignment.BottomCenter)) {
+        StickyActionBar(modifier) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (reportFrom != null) {
+                if (canReport) {
                     TonalPillButton(
                         stringResource(Res.string.report_short),
-                        onClick = { onReportHazard(reportFrom.toGeoPoint()) },
+                        onClick = { onReportHazard(start.toGeoPoint()) },
                         icon = AppIcons.Alert,
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     )
@@ -371,7 +379,6 @@ private fun TrailContent(
                 )
             }
         }
-    }
     }
 }
 
@@ -429,6 +436,7 @@ private fun PathPreview(trail: TrailDetailResponse, state: TrailState, modifier:
         MaplibreMap(
             state = mapState,
             interactions = MapInteractions.None,
+            uiOptions = glassMapOptions,
             // Solo l'attribuzione, obbligatoria: su un'anteprima ferma non servono scala, bussola o altri controlli.
             overlay = { AttributionButton(mapState, Modifier.align(Alignment.BottomEnd).padding(8.dp), alignEnd = true) },
         )

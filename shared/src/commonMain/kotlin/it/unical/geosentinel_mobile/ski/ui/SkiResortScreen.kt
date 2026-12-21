@@ -2,6 +2,8 @@
 // skipass e, per chi lo gestisce, impostazioni e apertura manuale.
 package it.unical.geosentinel_mobile.ski.ui
 
+import it.unical.geosentinel_mobile.core.ui.glassMapOptions
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -155,7 +157,20 @@ fun SkiResortScreen(
     val listState = rememberLazyListState()
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    GlassHost(
+        Modifier.fillMaxSize(),
+        overlay = {
+            if (collapsed && resort != null) CompactBar(resort.name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack)
+            if (resort != null && error == null && state.canBook) {
+                StickyActionBar(Modifier.align(Alignment.BottomCenter)) {
+                    PrimaryPillButton(
+                        stringResource(if (loggedIn) Res.string.ski_book else Res.string.ski_book_login),
+                        onClick = { if (loggedIn) sheetDay = "" else onLogin() },
+                    )
+                }
+            }
+        },
+    ) {
         LazyColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -208,15 +223,6 @@ fun SkiResortScreen(
                 }
             }
         }
-        if (collapsed && resort != null) CompactBar(resort.name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack)
-        if (resort != null && error == null && state.canBook) {
-            StickyActionBar(Modifier.align(Alignment.BottomCenter)) {
-                PrimaryPillButton(
-                    stringResource(if (loggedIn) Res.string.ski_book else Res.string.ski_book_login),
-                    onClick = { if (loggedIn) sheetDay = "" else onLogin() },
-                )
-            }
-        }
     }
 
     val day = sheetDay
@@ -267,6 +273,7 @@ private fun Hero(resort: SkiResortResponse) {
         MaplibreMap(
             state = mapState,
             interactions = MapInteractions.None,
+            uiOptions = glassMapOptions,
             overlay = {
                 AttributionButton(
                     mapState,
@@ -397,7 +404,7 @@ private fun DayStrip(days: List<SkiDay>, onSale: Boolean, onPick: (LocalDate) ->
                     color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium, color = if (enabled) colors.primary else colors.onSurfaceVariant)
+                Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
         }
     }

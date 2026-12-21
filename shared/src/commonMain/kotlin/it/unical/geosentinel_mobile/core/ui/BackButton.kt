@@ -3,7 +3,6 @@
 // pulsante; su Android funziona in più anche il gesto Indietro del sistema.
 package it.unical.geosentinel_mobile.core.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
@@ -36,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
  * L'area toccabile è di 48 dp (il minimo per l'accessibilità), il tondo visibile di 44 dp. Per i lettori di
  * schermo il pulsante si annuncia con l'etichetta "Indietro".
  *
- * @param floating se vero (predefinito) il tondo è una superficie quasi opaca con ombra, leggibile sopra foto,
+ * @param floating se vero (predefinito) il tondo è di vetro con ombra, leggibile sopra foto,
  *   cielo e mappa; se falso si vede solo la freccia, adatta a una barra con sfondo pieno.
  * @param inBar se vero il pulsante sta in una barra che applica già il margine della safe area; se falso si
  *   posiziona da solo in alto a sinistra, sotto la barra di stato.
@@ -64,19 +62,13 @@ internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier, float
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .size(44.dp)
-                .then(
-                    if (floating) {
-                        Modifier.islandShadow(CircleShape, 8.dp).background(colors.surfaceContainerHigh.copy(alpha = 0.92f), CircleShape)
-                    } else {
-                        Modifier
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(AppIcons.ChevronLeft, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(24.dp))
+        val arrow = @Composable { Icon(AppIcons.ChevronLeft, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(24.dp)) }
+        if (floating) {
+            GlassSurface(Modifier.size(44.dp), elevation = 8.dp) {
+                Box(contentAlignment = Alignment.Center) { arrow() }
+            }
+        } else {
+            arrow()
         }
     }
 }

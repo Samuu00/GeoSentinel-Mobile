@@ -2166,6 +2166,46 @@ Scritta da Claude su richiesta.
   - [ ] job `ios` verde e build "iOS device build" installata sull'iPhone: modello scaricato, Cortinarius orellanus →
     riquadro rosso, anteprima della foto con i colori giusti; fotocamera vera.
 
+#### Dopo M16 (10/12): correzioni dalla prova sull'iPhone (commit `96b6737`, scritte da Claude su richiesta)
+
+Dalla galleria l'iPhone riconosceva; i problemi segnalati dall'utente e un quarto trovato provando offline:
+- **Offline restava su "Preparo il riconoscimento…"**: il modello salvato si usava solo dopo la risposta del server, e
+  con il server spento o senza rete i tentativi automatici del client (fino a 4, con timeout di 10–30 s) duravano
+  decine di secondi. Ora `RecognizeMushroomViewModel` usa subito `installed()` e allinea la versione dopo, senza
+  togliere un modello già pronto per un errore di rete; `update()` ha un tetto di 12 s sulla richiesta di `/current`.
+- **"Scatta" su iOS bloccava la schermata** (anche la galleria, fino al riavvio): `CameraDelegate` consegnava la foto
+  durante l'animazione di chiusura della fotocamera, il foglio del risultato si apriva e spariva senza `onDismiss`,
+  `state.result` restava pieno. Ora la foto arriva nel `completion` di `dismissViewControllerAnimated` (JPEG fuori dal
+  main thread) e il foglio è dentro `key(result)`: un foglio nuovo per ogni risultato. Ipotesi non confermata dal log.
+- **Testi a capo su iPhone** ("Indicazioni" nel dettaglio del sentiero, "Prenotazioni" selezionata in Rifugi):
+  `SingleLineLabel` (una riga, `TextAutoSize` fino a 11 sp) in `PrimaryPillButton`, `TonalPillButton` e `SegmentedControl`.
+- **Foto profilo dell'autore nei post** dei posti pubblici (prima solo l'iniziale): campi `authorAvatarMediaId` e
+  `authorAvatarUrl` del backend, foto sopra l'iniziale, solo in memoria (niente cache su disco). URL scaduto →
+  l'iniziale fino al prossimo caricamento del feed (la foto profilo per id resta invisibile agli altri).
+- Checkpoint:
+  - [x] emulatore, backend e rete spenti: schermata pronta in meno di 1,5 s e riconoscimento riuscito (Cortinarius
+    orellanus, "Mortale"); senza modello salvato e senza rete: "Nessuna connessione" con "Riprova" dopo 10 s;
+    "Riprova" con la rete riscarica il modello
+  - [x] emulatore: foto profilo nel post di un posto pubblico; schede di Rifugi su una riga
+  - [x] CI verde (Android, iOS con test sul simulatore, gitleaks); build "iOS device build" installata sull'iPhone (10/12)
+  - [ ] iPhone: scatto → foglio del risultato, poi un altro scatto e una foto dalla galleria; offline pronto subito;
+    "Indicazioni" e "Prenotazioni" su una riga; foto profilo nei post
+
+### Dopo M16 (21/12): vetro e revisione di tutta l'interfaccia (scritta da Claude su richiesta)
+Regole e scelte in [`UI_GLASS_PLAN.md`](UI_GLASS_PLAN.md). Cambia solo l'aspetto: dati, API, outbox, sessione e logica
+dell'SOS sono quelli di prima.
+- **Vetro** (`core/ui/Glass.kt`): solo sui controlli che galleggiano (barra in basso, indietro, ricerca, controlli della
+  mappa, "Vicino a te"). Mai su card, righe, form e fogli modali. Con "Riduci trasparenza" o Android < 12 è pieno.
+- **Consumo a riposo**: l'alone dell'SOS respira tre volte e poi si ferma; il fascio della bussola si aggiorna solo
+  da 3 gradi in su (`turnedEnough`), prima ogni oscillazione ridisegnava la mappa. Sull'emulatore, a mappa ferma, la CPU
+  passa da circa 137% a circa 4%.
+- **Testo grande**: SOS, barra e segmenti con ingrandimento limitato (`CappedTextScale`), numeri in colonna (`StatRows`).
+- Pericoli subito dopo i dati nel sentiero, funghi pericolosi in cima.
+- [x] 460 test host, `compileKotlinIosArm64` su una copia senza ONNX, schermate viste sull'emulatore in chiaro o in scuro
+- [ ] Job `ios` della CI
+- [ ] iPhone: vetro sopra la mappa, fluidità spostandola, "Riduci trasparenza"
+- [ ] Telefono Android vero: fluidità della mappa in `TextureView`
+
 ## 6. Ordine e review
 
 ```
@@ -2263,6 +2303,8 @@ Il progetto è una tesi triennale e gira solo in locale: qui non c'è niente su 
 2. **Review non ancora lanciate** (§6): M9; redesign ("Dopo M11"); mappa entro 50 km e percorso ("Dopo il redesign").
 3. **Nuove feature M14–M16**, ognuna dopo la sua controparte del backend (M12–M14). M14 (impianti) è fatta (01/12);
    M15 (funghi) e M15.1 (foto e post dei posti) sono fatte (07/12); M16 (riconoscimento sul telefono) è fatta (09/12).
+   Correzioni del 10/12 (offline, scatto su iOS, testi a capo, foto profilo nei post) installate sull'iPhone: resta
+   la prova sul telefono (checkpoint di "Dopo M16").
 
 ### 9.3 Prove sull'emulatore (si fanno da qui)
 L'emulatore `Medium_Phone` dal 22/11 si chiude da solo (crash della grafica con `-gpu auto`; anche con

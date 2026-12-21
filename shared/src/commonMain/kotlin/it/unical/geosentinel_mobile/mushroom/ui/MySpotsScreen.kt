@@ -2,6 +2,10 @@
 // prima foto del posto di sfondo e sopra il segnaposto con il nome; il tocco apre la pagina del posto (diario o feed).
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import androidx.compose.runtime.remember
+import it.unical.geosentinel_mobile.core.ui.SkyBarState
+import it.unical.geosentinel_mobile.core.ui.SkyTopBar
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,11 +70,9 @@ import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.api.model.SpeciesResponse
 import it.unical.geosentinel_mobile.api.model.SpotResponse
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.BackButton
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
-import it.unical.geosentinel_mobile.core.ui.SkyStatusBarScrim
 import it.unical.geosentinel_mobile.core.ui.UiMessage
 import it.unical.geosentinel_mobile.core.ui.resolve
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -106,7 +108,8 @@ fun MySpotsScreen(onBack: () -> Unit, onOpenSpot: (String) -> Unit) {
         }.distinctUntilChanged().filter { it }.collect { viewModel.loadMore() }
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val skyState = remember { SkyBarState() }
+    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.mushroom_my_spots_title), skyState, { if (gridState.firstVisibleItemIndex > 0) Int.MAX_VALUE else gridState.firstVisibleItemScrollOffset }, onBack) }) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(GridColumns),
@@ -117,7 +120,7 @@ fun MySpotsScreen(onBack: () -> Unit, onOpenSpot: (String) -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 fullWidth("header") {
-                    PageHeader(title = stringResource(Res.string.mushroom_my_spots_title), intro = stringResource(Res.string.mushroom_my_spots_intro), hasBack = true)
+                    PageHeader(title = stringResource(Res.string.mushroom_my_spots_title), intro = stringResource(Res.string.mushroom_my_spots_intro), hasBack = true, skyState = skyState)
                 }
                 when {
                     state.items.isEmpty() && state.loading -> fullWidth("loading") { Progress() }
@@ -135,8 +138,6 @@ fun MySpotsScreen(onBack: () -> Unit, onOpenSpot: (String) -> Unit) {
                 }
             }
         }
-        SkyStatusBarScrim(show = gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 120)
-        BackButton(onBack)
     }
 }
 

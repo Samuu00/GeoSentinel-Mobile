@@ -3,6 +3,7 @@
 // raccolte del proprietario (data e foto); uno pubblico è un feed in cui pubblica chiunque lo veda (nome, data, foto).
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -141,7 +142,7 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
     val pickPhoto = rememberPhotoPicker { picked -> viewModel.addPhoto { encoder.toJpeg(picked) } }
     val takePhoto = rememberCameraCapture { captured -> viewModel.addPhoto { encoder.toJpeg(captured) } }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    GlassHost(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
         val spot = state.spot
         LazyColumn(
             state = listState,
@@ -242,7 +243,6 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
                 }
             }
         }
-        BackButton(onBack)
     }
 
     deletingPost?.let { id ->

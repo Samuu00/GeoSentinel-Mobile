@@ -2,6 +2,10 @@
 // modifica, form del nuovo ticket, più le etichette di stato e priorità.
 package it.unical.geosentinel_mobile.staff.ui
 
+import it.unical.geosentinel_mobile.core.ui.headerScroll
+import it.unical.geosentinel_mobile.core.ui.SkyBarState
+import it.unical.geosentinel_mobile.core.ui.SkyTopBar
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import geosentinel_mobile.shared.generated.resources.ticket_unknown_note
 import geosentinel_mobile.shared.generated.resources.ticket_priority_unknown
 import geosentinel_mobile.shared.generated.resources.ticket_status_unknown
@@ -133,7 +137,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import it.unical.geosentinel_mobile.core.ui.SkyStatusBarScrim
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 /**
@@ -184,18 +187,20 @@ private fun TicketListScreen(onOpenTicket: (String) -> Unit, tabs: @Composable (
     }
 
     val listState = rememberLazyListState()
-    Box(Modifier.fillMaxSize()) {
+    val skyState = remember { SkyBarState() }
+    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.ticket_list_title), skyState, listState::headerScroll, null) }) {
     LazyColumn(
         state = listState,
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = PaddingValues(bottom = 24.dp + pageBottomInset()),
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "header") {
             PageHeader(
                 title = stringResource(Res.string.ticket_list_title),
                 intro = stringResource(Res.string.ticket_list_intro),
                 below = tabs,
+                skyState = skyState,
             )
         }
         item(key = "filters") { Filters(state, viewModel) }
@@ -226,7 +231,6 @@ private fun TicketListScreen(onOpenTicket: (String) -> Unit, tabs: @Composable (
             }
         }
     }
-    SkyStatusBarScrim(show = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120)
     }
 }
 
@@ -318,7 +322,7 @@ fun TicketDetailScreen(ticketId: String, onBack: () -> Unit, onOpenTrail: (Strin
     val loadError = state.loadError
     var confirmCancel by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    GlassHost(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -347,7 +351,6 @@ fun TicketDetailScreen(ticketId: String, onBack: () -> Unit, onOpenTrail: (Strin
                 }
             }
         }
-        BackButton(onBack)
     }
 
     if (confirmCancel) {

@@ -3,6 +3,14 @@
 // alla sessione: ripristino della sessione, invio delle azioni rimaste in coda, SOS, notifiche push.
 package it.unical.geosentinel_mobile
 
+import it.unical.geosentinel_mobile.core.ui.CappedTextScale
+import androidx.compose.animation.core.Animatable
+import it.unical.geosentinel_mobile.core.ui.scrollEdge
+import it.unical.geosentinel_mobile.core.ui.rememberGlassBackdrop
+import it.unical.geosentinel_mobile.core.ui.glassSource
+import it.unical.geosentinel_mobile.core.ui.LocalGlassOverMap
+import it.unical.geosentinel_mobile.core.ui.LocalGlassBackdrop
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import it.unical.geosentinel_mobile.staff.ui.SkiOverrideScreen
 import it.unical.geosentinel_mobile.staff.ui.SkiSettingsScreen
 import it.unical.geosentinel_mobile.ski.ui.SkiResortScreen
@@ -14,12 +22,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -114,7 +118,6 @@ import it.unical.geosentinel_mobile.core.session.SessionState
 import it.unical.geosentinel_mobile.core.session.UserRole
 import it.unical.geosentinel_mobile.core.session.role
 import it.unical.geosentinel_mobile.core.ui.LocalBottomBarInset
-import it.unical.geosentinel_mobile.core.ui.islandShadow
 import it.unical.geosentinel_mobile.core.ui.rememberReduceMotion
 import it.unical.geosentinel_mobile.core.ui.navigation.BottomNavItem
 import it.unical.geosentinel_mobile.core.ui.navigation.BottomNavItems
@@ -339,6 +342,9 @@ fun App() {
 
     val mode = themeMode ?: return
     GeoSentinelTheme(mode) {
+        // Ciò che sta dietro alla barra in basso, che è di vetro e lo mostra sfocato.
+        val backdrop = rememberGlassBackdrop()
+        val onMap = destination?.hasRoute<Route.Map>() == true
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             // safeDrawing invece di systemBars (il valore predefinito): comprende anche tacca e Dynamic Island, che in
@@ -348,6 +354,7 @@ fun App() {
                 // La barra in basso non compare nei form (con la tastiera aperta ruberebbe spazio) né nel dettaglio del
                 // sentiero.
                 if (NoBottomBarRoutes.any { route -> destination?.hasRoute(route) == true }) return@Scaffold
+                CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides onMap) {
                 TabBar(
                     role,
                     destination,
@@ -361,6 +368,7 @@ fun App() {
                     // Il tocco apre la schermata SOS, dove l'allerta parte solo tenendo premuto per 3 secondi.
                     onSos = { navController.navigate(Route.SosEmergency) { launchSingleTop = true } },
                 )
+                }
             },
         ) { innerPadding ->
             // Il contenuto passa sotto la barra in basso, che galleggia come un'isola, quindi non riceve un margine
@@ -385,7 +393,8 @@ fun App() {
                 startDestination = Route.Map,
                 // Nessun margine in alto: le testate arrivano sotto la barra di stato e ogni schermata sposta il proprio
                 // contenuto con WindowInsets.safeDrawing.only(Top).
-                modifier = Modifier.padding(
+                // Si registra per il vetro solo dove c'è la barra: altrove sarebbe lavoro inutile.
+                modifier = (if (barShown) Modifier.glassSource(backdrop) else Modifier).padding(
                     start = innerPadding.calculateStartPadding(LocalLayoutDirection.current),
                     end = innerPadding.calculateEndPadding(LocalLayoutDirection.current),
                     // La schermata SOS disegna il proprio sfondo scuro fino al bordo e gestisce da sé il margine della
@@ -863,8 +872,14 @@ private fun TabBar(role: UserRole, destination: NavDestination?, onNavigate: (Ro
     val items = BottomNavItems.filter { it.isVisible(role) }
     val selected = items.indexOfFirst { item -> destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true }
     val colors = MaterialTheme.colorScheme
-    val pill = colors.primaryContainer
+    val pill = colors.primaryContainer.copy(alpha = 0.9f)
+    val overMap = LocalGlassOverMap.current
     val position by animateFloatAsState(selected.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
+    CappedTextScale(1.15f) {
+    Box {
+    // Sopra una pagina il contenuto sfuma prima di arrivare sotto la barra; sopra la mappa no, perché la mappa deve
+    // restare visibile fino al bordo.
+    if (!overMap) Spacer(Modifier.matchParentSize().scrollEdge(top = false))
     Row(
         Modifier
             .fillMaxWidth()
@@ -874,11 +889,9 @@ private fun TabBar(role: UserRole, destination: NavDestination?, onNavigate: (Ro
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Surface(
+        GlassSurface(
             // In orizzontale e sui tablet la barra non si allunga da bordo a bordo.
-            modifier = Modifier.weight(1f, fill = false).widthIn(max = 480.dp).fillMaxWidth().islandShadow(CircleShape),
-            shape = CircleShape,
-            color = colors.surfaceContainerHigh,
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = 480.dp).fillMaxWidth(),
         ) {
             Row(
                 Modifier
@@ -905,14 +918,16 @@ private fun TabBar(role: UserRole, destination: NavDestination?, onNavigate: (Ro
             }
         }
         Spacer(Modifier.width(12.dp))
-        SosButton(onSos)
+        CappedTextScale(1f) { SosButton(onSos) }
+    }
+    }
     }
 }
 
 /** Voce della barra in basso: icona ed etichetta, selezionabile come una scheda. */
 @Composable
 private fun TabBarItem(item: BottomNavItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val content by animateColorAsState(if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+    val content by animateColorAsState(if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -940,6 +955,9 @@ private fun TabBarItem(item: BottomNavItem, selected: Boolean, onClick: () -> Un
     }
 }
 
+/** Fase dell'alone dell'SOS quando è fermo. */
+private const val HaloAtRest = 0.5f
+
 /**
  * Pulsante SOS rotondo da 72 dp con un alone pulsante. Il tocco dà un feedback aptico e chiama [onClick], che apre la
  * schermata SOS.
@@ -949,17 +967,19 @@ private fun SosButton(onClick: () -> Unit) {
     val description = stringResource(Res.string.sos_button_description)
     val haptics = LocalHapticFeedback.current
     val still = rememberReduceMotion()
-    // Un alone che "respira" attorno al pulsante, visibile anche con la coda dell'occhio; resta fermo se l'utente ha
-    // attivato "Riduci movimento". Il valore si legge solo dentro graphicsLayer: a ogni fotogramma si ridisegna l'alone
+    // Un alone attorno al pulsante che "respira" tre volte quando la barra compare e poi resta fermo: un'animazione senza
+    // fine farebbe ridisegnare lo schermo 60 volte al secondo anche a telefono fermo, e in montagna la batteria conta.
+    // Con "Riduci movimento" è fermo da subito. Il valore si legge solo dentro graphicsLayer: a ogni fotogramma si ridisegna l'alone
     // senza ricomporre il pulsante, cosa che su iPhone rallentava l'interfaccia.
-    val halo: State<Float> = if (still) {
-        remember { mutableFloatStateOf(0.5f) }
-    } else {
-        rememberInfiniteTransition().animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart),
-        )
+    val halo = remember { Animatable(HaloAtRest) }
+    LaunchedEffect(still) {
+        if (still) return@LaunchedEffect
+        repeat(3) {
+            halo.snapTo(0f)
+            halo.animateTo(1f, tween(1600, easing = LinearEasing))
+        }
+        halo.snapTo(0f)
+        halo.animateTo(HaloAtRest, tween(800, easing = LinearEasing))
     }
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(84.dp)) {
         Box(
@@ -986,7 +1006,7 @@ private fun SosButton(onClick: () -> Unit) {
             modifier = Modifier.size(72.dp).semantics { contentDescription = description },
         ) {
             Box(contentAlignment = Alignment.Center) {
-                // Lettere spaziate come su un cartello, leggibili da lontano. La dimensione è fissata a 22 sp invece di
+                // Lettere spaziate come su un cartello, leggibili da lontano. La dimensione è fissata a 22 sp (e non cresce con il testo) invece di
                 // seguire lo stile del tema, così come è fissa la dimensione del pulsante.
                 Text(
                     text = stringResource(Res.string.sos_button),

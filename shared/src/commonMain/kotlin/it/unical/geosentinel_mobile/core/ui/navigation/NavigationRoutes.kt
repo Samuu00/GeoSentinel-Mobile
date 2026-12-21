@@ -130,7 +130,7 @@ val FormRoutes = setOf(
 // Tutte le schermate senza barra in basso: i form, i dettagli di sentiero, rifugio e allerta, le liste personali
 // (che hanno il proprio pulsante Indietro) e l'SOS, che resta una schermata unica senza distrazioni.
 val NoBottomBarRoutes = FormRoutes + Route.TrailDetail::class + Route.RefugeDetail::class + Route.BookingPayment::class + Route.SkiResort::class + Route.SkiPassPayment::class + Route.AlertDetail::class +
-    Route.MyHazards::class + Route.MyMushroomSpots::class + Route.MushroomSpot::class + Route.HazardQueue::class + Route.TicketDetail::class + Route.SosEmergency::class + Route.Credits::class
+    Route.MyHazards::class + Route.MyMushroomSpots::class + Route.MushroomSpot::class + Route.RecognizeMushroom::class + Route.HazardQueue::class + Route.TicketDetail::class + Route.SosEmergency::class + Route.Credits::class
 
 /**
  * Una voce della barra in basso.

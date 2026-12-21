@@ -3,6 +3,8 @@
 // una barra fissa apre il foglio "Prenota".
 package it.unical.geosentinel_mobile.refuge.ui
 
+import it.unical.geosentinel_mobile.core.ui.glassMapOptions
+import it.unical.geosentinel_mobile.core.ui.GlassHost
 import geosentinel_mobile.shared.generated.resources.booking_guests_count
 import geosentinel_mobile.shared.generated.resources.stat_price_night
 import androidx.compose.foundation.background
@@ -220,7 +222,18 @@ fun RefugeDetailScreen(
     // Quando la testata (primo elemento della lista) è scorsa via, in alto compare una barra con il nome, come
     // nelle pagine di iOS.
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    GlassHost(
+        Modifier.fillMaxSize(),
+        overlay = {
+            if (collapsed && loaded != null) CompactBar(loaded.name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack)
+            // L'azione principale sta in basso, nella zona raggiungibile con il pollice.
+            if (loaded != null) {
+                StickyActionBar(Modifier.align(Alignment.BottomCenter)) {
+                    BookBar(guests = guests, maxGuests = minOf(loaded.capacity, MaxGuestsPerBooking), onGuests = { guests = it }) { sheetArrival = "" }
+                }
+            }
+        },
+    ) {
         LazyColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -299,13 +312,6 @@ fun RefugeDetailScreen(
                         }
                     }
                 }
-            }
-        }
-        if (collapsed && loaded != null) CompactBar(loaded.name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack)
-        // L'azione principale sta in basso, nella zona raggiungibile con il pollice.
-        if (loaded != null) {
-            StickyActionBar(Modifier.align(Alignment.BottomCenter)) {
-                BookBar(guests = guests, maxGuests = minOf(loaded.capacity, MaxGuestsPerBooking), onGuests = { guests = it }) { sheetArrival = "" }
             }
         }
     }
@@ -451,6 +457,7 @@ private fun MapHero(refuge: RefugeResponse) {
         MaplibreMap(
             state = mapState,
             interactions = MapInteractions.None,
+            uiOptions = glassMapOptions,
             overlay = {
                 // Attribuzione della mappa in basso a destra, sopra il bordo del pannello: in alto coprirebbe il
                 // pulsante Indietro, al centro il rifugio.
@@ -597,7 +604,7 @@ private fun NightCell(night: NightAvailability, tonight: Boolean, onClick: () ->
             else -> Text(
                 pluralStringResource(Res.plurals.refuge_cell_beds, night.freeBeds, night.freeBeds),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (tonight) content else colors.primary,
+                color = if (tonight) content else colors.onSurfaceVariant,
             )
         }
     }
