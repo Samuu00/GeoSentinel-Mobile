@@ -179,21 +179,6 @@ Il progetto completo comprende altri due repository:
 [GeoSentinel-Backend](https://github.com/Samuu00/GeoSentinel-Backend) e
 [GeoSentinel-ML](https://github.com/Samuu00/GeoSentinel-ML).
 
-## Provarla
-
-L'app gira in locale. Servono JDK 21, l'SDK di Android e il
-[backend](https://github.com/Samuu00/GeoSentinel-Backend) avviato sul PC, sulla porta 8080.
-
-```bash
-git clone https://github.com/Samuu00/GeoSentinel-Mobile.git
-cd GeoSentinel-Mobile
-./gradlew :androidApp:installDebug         # installa l'app sull'emulatore acceso
-./gradlew :shared:testAndroidHostTest      # test sulla JVM
-./gradlew :shared:iosSimulatorArm64Test    # test sul simulatore iOS (serve un Mac)
-```
-
-Per un iPhone vero collegato a un PC Windows c'è una [guida dedicata](tools/ios-device/README.md).
-
 ## Crediti
 
 Progetto di tesi triennale, Università della Calabria.
