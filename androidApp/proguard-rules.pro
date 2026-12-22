@@ -25,3 +25,8 @@
 -keep class androidx.credentials.playservices.** {
   *;
 }
+
+# ONNX Runtime (riconoscimento dei funghi): il codice nativo cerca classi e metodi Java per nome via JNI
+-keep class ai.onnxruntime.** {
+  *;
+}

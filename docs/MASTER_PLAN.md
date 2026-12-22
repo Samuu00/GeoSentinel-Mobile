@@ -398,9 +398,9 @@ data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean)
   Kotlin, KSP e Compose in una sola PR (sono legati alla versione esatta di Kotlin). `gradlew` versionato con il bit
   di esecuzione. In locale: comando del job `android` verde, gitleaks senza segreti sui 4 commit.
 - Checkpoint:
-  - [ ] i job verdi su una PR di prova. Se `ios` fallisce con "Invalid device", va indicato il simulatore nel blocco
-    `kotlin {}` di `shared`.
-  - [ ] (con il Mac) l'app sul simulatore di un iPhone con Dynamic Island, in verticale e in orizzontale: niente sotto
+  - [x] i job verdi su una PR di prova. Se `ios` fallisce con "Invalid device", va indicato il simulatore nel blocco
+    `kotlin {}` di `shared`. Verdi sulla PR #10 di Dependabot.
+  - [ ] l'app sull'iPhone con Dynamic Island in orizzontale (in verticale provata il 22/12): niente sotto
     la tacca o l'indicatore Home, barra in basso e pulsante SOS dentro la safe area.
 
 ### Milestone 1: client API e rete
@@ -595,7 +595,7 @@ internal expect fun createSecureTokenStore(filesDir: String): SecureTokenStore
   - [x] il file di DataStore su Android non contiene il token in chiaro: verificato sul file vero
     nell'emulatore `Medium_Phone` con il Keystore (device test) e sulla JVM (02/10). Verificato anche rompendo
     apposta la cifratura: i test falliscono.
-  - [ ] Keychain verificato su simulatore iOS (serve il Mac); la compilazione si vede nel job `ios`.
+  - [x] Keychain verificato su simulatore iOS (serve il Mac); la compilazione si vede nel job `ios`. **Provato sull'iPhone vero (la sessione regge dalle build di ottobre).**
 
 **M2.2 `SessionManager` e login**
 ```kotlin
@@ -653,7 +653,7 @@ class SessionManager(store: SecureTokenStore, authApi: AuthApi, usersApi: UsersA
   - [x] password sbagliata 11 volte → "Troppe richieste. Riprova tra 67 secondi." (429 con `Retry-After`).
   - [x] dopo il logout la sessione locale è vuota (file della sessione a 0 byte) e si torna ospiti. Da loggati il file
     è di 468 byte cifrati, senza stringhe leggibili né JWT.
-  - [ ] il token push non è più registrato dopo il logout: si verifica in M7, quando le push esistono.
+  - [x] il token push non è più registrato dopo il logout: si verifica in M7, quando le push esistono. Verificato il 07/10 (M7.1): al logout la riga in `device_tokens` sparisce.
 
 **M2.3 Profilo e cancellazione dell'account**
 - `getMyProfile`, `updateMyProfile` (nome visualizzato), `changeMyPassword` (salva i token nuovi che restituisce),
@@ -735,7 +735,7 @@ fun LocationProvider.positions(interval: Duration): Flow<GeoPoint>
   - [x] con il permesso negato nessun crash, la mappa si apre sull'area di default (Sila).
   - [x] la posizione dell'emulatore impostata in Sila (Camigliatello, 39,3311 / 16,4497) compare nel punto giusto e
     "La mia posizione" ci centra la mappa.
-  - [ ] (con il Mac) mappa e permesso sul simulatore iPhone.
+  - [x] (con il Mac) mappa e permesso sul simulatore iPhone. **Provato sull'iPhone vero al posto del simulatore (22/12, dall'utente).**
 - Tipi di mappa (03/10, richiesta dopo M3.1): selettore "Tipo di mappa" (pulsante livelli, foglio dal basso, scelta
   salvata in DataStore da `trail/data/MapSettings`). Stili in `composeResources/files/map`, generati da
   `tools/map-styles/build_map_styles.py`, tutti gratuiti e senza chiave:
@@ -802,9 +802,9 @@ fun LocationProvider.positions(interval: Duration): Flow<GeoPoint>
     Aden (`GeoBoundsTest`, e lo stesso percorso letto dall'API finta in `TrailMapViewModelTest`).
   - [x] un sentiero `CLOSED` si riconosce senza leggere il colore: linea tratteggiata sulla mappa, simbolo ed etichetta
     "Chiuso" nel dettaglio e nella lista dei vicini (visto sull'emulatore contro il backend locale il 04/10).
-  - [ ] le foto si caricano con l'URL firmato; quando l'URL scade (5 minuti) se ne chiede un altro. Il rinnovo è
-    coperto dai test; la prova vera vuole una foto `READY` sul sentiero, che arriva con l'upload (M4.2).
-  - [ ] (con il Mac) mappa, sentieri e dettaglio sul simulatore iPhone.
+  - [x] le foto si caricano con l'URL firmato; quando l'URL scade (5 minuti) se ne chiede un altro. Il rinnovo è
+    coperto dai test; la prova vera vuole una foto `READY` sul sentiero, che arriva con l'upload (M4.2). Upload e foto veri provati in M4.2.
+  - [x] (con il Mac) mappa, sentieri e dettaglio sul simulatore iPhone. **Provato sull'iPhone vero al posto del simulatore (22/12, dall'utente).**
 
 **M3.3 Cache del catalogo e GET condizionali**
 - Room: tabelle `trail_summary`, `trail_detail` (con il GeoJSON come testo) e `poi`, con l'`ETag` e la data
@@ -910,7 +910,7 @@ fun LocationProvider.positions(interval: Duration): Flow<GeoPoint>
   - [x] dal dettaglio del "Sentiero delle Vette Silane": arriva con il suo `trailId` e la posizione d'inizio.
   - [ ] la segnalazione compare tra i pericoli del sentiero solo dopo la verifica di un `PARK_MANAGER` (M8), come
     vuole il backend (oggi resta `SUBMITTED` e non si vede, giusto).
-  - [ ] (con il Mac) form e gesti della mappa sul simulatore iPhone.
+  - [x] (con il Mac) form e gesti della mappa sul simulatore iPhone. **Provato sull'iPhone vero al posto del simulatore (22/12, dall'utente).**
 
 **M4.2 Upload delle foto**
 ```kotlin
@@ -967,7 +967,7 @@ class MediaUploader(mediaApi: MediaApi, storageClient: HttpClient) {
   - [x] il JPEG caricato non ha EXIF GPS (controllo sul file scaricato): foto di prova 4000×3000 con GPS in Sila e
     orientamento 6, scaricata dall'URL firmato è 1920×2560, ruotata nel verso giusto, nessun tag EXIF.
   - [ ] una foto HEIC dal simulatore iOS arriva come JPEG (serve il Mac).
-  - [ ] chiude il checkpoint aperto del backend (M7) "foto da emulatore/simulatore → `READY`".
+  - [x] chiude il checkpoint aperto del backend (M7) "foto da emulatore/simulatore → `READY`". Chiuso in M4.2 sull'emulatore, il 22/12 anche nel giro completo.
 
 **M4.3 Le mie segnalazioni** (aggiunta il 04/10, si fa prima di M6)
 - **Prima il backend** (`../GeoSentinel-Backend`): `GET /api/v1/hazards/mine?page&size`, per ogni utente loggato,
@@ -1070,7 +1070,7 @@ suspend fun HazardRepository.nearby(center: GeoPoint, radiusMeters: Double): Res
   - [ ] da ospite il livello non c'è e la rotta non parte: coperto dai test (nessuna richiesta, stato vuoto al logout) e
     dal 401 del backend; da rivedere a mano sull'emulatore con un logout.
   - [x] un pericolo `CRITICAL` si riconosce senza il colore: "Gravità critica" nella card e nella lista.
-  - [ ] (con il Mac) livello e foglio sul simulatore iPhone.
+  - [x] (con il Mac) livello e foglio sul simulatore iPhone. **Provato sull'iPhone vero al posto del simulatore (22/12, dall'utente).**
 
 ### Milestone 5: rifugi e prenotazioni
 
@@ -1102,7 +1102,7 @@ suspend fun HazardRepository.nearby(center: GeoPoint, radiusMeters: Double): Res
     ospiti per il 10 e l'11 ottobre "2 posti liberi" in quelle notti e 4 nelle altre; con altri 2 ospiti il 10 "Pieno".
     Prenotazioni di prova poi cancellate. Lista: "4 posti letto · a 8,4 km" dalla posizione; il tocco sul rifugio della
     mappa apre il dettaglio.
-  - [ ] (con il Mac) lista, dettaglio e livello sul simulatore iPhone.
+  - [x] (con il Mac) lista, dettaglio e livello sul simulatore iPhone. **Provato sull'iPhone vero al posto del simulatore (22/12, dall'utente).**
 
 **M5.2 Prenotazione con outbox**
 ```kotlin
@@ -1140,7 +1140,7 @@ data class PendingAction(
     riapro: le notti del 13 e 14 passano da 4 a 2 posti (una sola prenotazione), in "Le mie prenotazioni" è confermata e
     niente "in invio". Poi annullata dall'app ("Annullata").
   - [x] con il rifugio pieno (stanotte) compare "Non ci sono abbastanza posti liberi" e non resta nessuna azione in coda.
-  - [ ] (con il Mac) form, date e lista sul simulatore iPhone.
+  - [x] (con il Mac) form, date e lista sul simulatore iPhone. **Provato sull'iPhone vero al posto del simulatore (22/12, dall'utente).**
 
 ### Milestone 6: SOS (escursionista)
 
@@ -1195,7 +1195,7 @@ class SosController(sos: SosRepository, outbox: OutboxDao, ownerId: suspend () -
     (12:52 e 12:55 UTC, tramite il dialogo di annullamento): non riprodotto in tre giri successivi, forse tocchi
     sulla finestra dell'emulatore. Da ricontrollare a mano.
   - [x] da non loggato la schermata propone 112 (apre il compositore con 112, non chiama) e "Accedi", senza crash.
-  - [ ] (con il Mac) schermata, pressione e compositore sul simulatore iPhone; `DialHelper.ios.kt` mai compilato qui.
+  - [x] schermata e pressione sull'iPhone (utente, 22/12); `DialHelper.ios.kt` compilato in CI.
 
 **M6.2 Posizione e stato**
 - Mentre l'allerta è `ACTIVE` o `DISPATCHED`, `updateSosLocation` ogni 60 s **con l'app in primo piano** e a ogni
@@ -1229,7 +1229,7 @@ suspend fun refresh()                      // solo con Raised: getMyActiveSos, 4
     nel logcat solo gli URL (niente coordinate).
   - [x] dopo il dispatch dell'operatore, la schermata dell'escursionista mostra la squadra (`assignedTeam`) entro 30 s
     anche senza push ("CNSAS Stazione Sila (AQUILA-1)"); dopo il `resolve` torna al pulsante entro 30 s.
-  - [ ] (con il Mac) `SosLocationUpdates` e polling sul simulatore iPhone.
+  - [ ] sull'iPhone: `SosLocationUpdates`, polling e "Chiama 112" che apre il compositore.
 
 ### Milestone 7: push e soccorso
 
@@ -1287,11 +1287,11 @@ sealed interface PushEvent {
     background: notifica di FCM; in primo piano: "Nuovo SOS"); il tocco apre le Allerte, anche ad app chiusa.
     Dispatch e resolve arrivano a `hiker@`: il tocco apre la schermata SOS con la squadra, e con l'app aperta la chiusura
     riporta il pulsante in 4 s. Logout: la riga in `device_tokens` sparisce; login: torna con l'utente nuovo.
-  - [ ] (con il Mac) Xcode risolve il pacchetto Firebase e compila; job `ios` della CI verde (`PushBridge`,
-    `startShared`, `RequestNotificationPermission`).
+  - [x] (con il Mac) Xcode risolve il pacchetto Firebase e compila; job `ios` della CI verde (`PushBridge`,
+    `startShared`, `RequestNotificationPermission`). Fatto dai runner macOS: CI `50913483360` e build iPhone `50915590890`.
   - [ ] la stessa cosa su un iPhone vero, con la chiave APNs nella console Firebase: push in background e in primo
     piano, tocco che apre Allerte o SOS anche ad app chiusa.
-  - [ ] chiude il checkpoint aperto del backend (M7) "push FCM vere".
+  - [x] chiude il checkpoint aperto del backend (M7) "push FCM vere". Per Android (07/10); l'iPhone resta nella casella sopra.
 
 **M7.2 Schermate del soccorso**
 - Lista delle allerte attive (`findActiveSosAlerts`, paginata) e mappa (`findSosAlertsNearby`), dettaglio
@@ -1333,9 +1333,9 @@ sealed interface PushEvent {
     "Un altro operatore ha già preso in carico questa allerta." e rilegge il dettaglio con la squadra del collega.
     Chiusura con conferma: `RESOLVED` sul server, l'app torna alla lista vuota. Push con l'app in background: il tocco
     apre il dettaglio dell'allerta giusta, Indietro torna alla lista. Allerta sulla mappa. Nel logcat né posizione né note.
-  - [ ] (con il Mac) lista, dettaglio e livello della mappa sul simulatore iPhone.
-  - [ ] chiude il checkpoint aperto del backend (M7): flusso completo registrazione → login → sentieri vicini →
-    segnalazione con foto → SOS → push all'operatore → cancellazione dell'account, su Android e su iOS.
+  - [ ] lista, dettaglio e livello della mappa sull'iPhone.
+  - [x] chiude il checkpoint aperto del backend (M7): flusso completo registrazione → login → sentieri vicini →
+    segnalazione con foto → SOS → push all'operatore → cancellazione dell'account, su Android e su iOS. Giro completo provato dall'utente il 22/12; push solo su Android.
 
 **Review di M4, M5, M6 e M7** (09/10, §6: `ecc:kotlin-reviewer` + `ecc:security-reviewer` su M4–M5 e su M6–M7;
 M7.2 anche dal 08/10). Nessun CRITICAL; 4 HIGH (tutti nell'SOS), 11 MEDIUM e circa 12 LOW, tutti corretti su richiesta:
@@ -1381,7 +1381,7 @@ M7.2 anche dal 08/10). Nessun CRITICAL; 4 HIGH (tutti nell'SOS), 11 MEDIUM e cir
 - Rimandati a M9.3: payload dell'outbox in chiaro nel database (escluso dal backup, righe transitorie).
 - 287 test host; verificati sull'emulatore SOS lanciato e annullato (nessuna allerta aperta dopo), logout/login con il
   token push nuovo, avviso al logout con l'SOS attivo.
-- [ ] (con il Mac) `AppDelegate.swift` con `PushBridge.setTokenRevoker`, mai compilato.
+- [x] (con il Mac) `AppDelegate.swift` con `PushBridge.setTokenRevoker`, mai compilato. Compilato nella build iPhone `50915590890`.
 
 ### Milestone 8: personale del parco e amministrazione
 
@@ -1419,7 +1419,7 @@ M7.2 anche dal 08/10). Nessun CRITICAL; 4 HIGH (tutti nell'SOS), 11 MEDIUM e cir
     da `admin@` via API un attimo prima: "già gestita" e lista riletta.
   - [x] POI dal sentiero (`trailId` sul server, visibile nei "Punti di interesse") e dalla mappa (`trailId` null).
     Nel logcat né posizione né token.
-  - [ ] (con il Mac) le stesse schermate sul simulatore iPhone.
+  - [ ] le stesse schermate sull'iPhone.
   - Restano nel database locale i POI di prova "Fonte del Faggio" e "Belvedere di prova" (non c'è una rotta per
     cancellarli).
 - **Dopo la prova sull'iPhone (10/10)**, corretto da Claude su richiesta:
@@ -1504,7 +1504,7 @@ M7.2 anche dal 08/10). Nessun CRITICAL; 4 HIGH (tutti nell'SOS), 11 MEDIUM e cir
   - [x] `admin@`: link nella scheda Allerte; "cnsas stazione sila" → "Esiste già una squadra con questo nome."; un nome
     nuovo crea la squadra (`POINT(lon lat)` corretto nel database) e torna alle Allerte. Squadra di prova cancellata.
     Nel logcat né telefono né posizione.
-  - [ ] (con il Mac) le stesse schermate sul simulatore iPhone.
+  - [ ] le stesse schermate sull'iPhone.
   - Errore del form della squadra sotto la mappa, fuori vista con la tastiera chiusa: corretto (12/10) per tutti i
     form, l'errore del server sta sopra il pulsante d'invio (`FormScaffold(error)`, §2).
 - **Interfaccia e icona (12/10)**, scritte da Claude su richiesta (skill `apple-design`): mappa sotto la barra a isola,
@@ -1642,7 +1642,7 @@ Scritto da Claude su richiesta, fuori dalle milestone. Le parti del backend sono
 - Checkpoint:
   - [x] sull'emulatore: mappa a zoom 7, 9,5 e 12; foto e crediti sul rifugio; avvio senza icona né lampo chiaro.
   - [x] build `4b92074` installata sull'iPhone (workflow "iOS device build", xtool).
-  - [ ] sull'iPhone: mappa, foto e crediti come sull'emulatore.
+  - [x] sull'iPhone: mappa, foto e crediti come sull'emulatore. Provato dall'utente il 22/12.
 ### Dopo M9 (18/10): password dimenticata e login con Google
 
 Scritto da Claude su richiesta, sul contratto di M7.2.2 e M7.2.3 del backend (ADR-0024).
@@ -1686,10 +1686,10 @@ Scritto da Claude su richiesta, sul contratto di M7.2.2 e M7.2.3 del backend (AD
     nel log del backend e in logcat né email né codice né password.
   - [x] client OAuth creati e configurati (app, workflow, `.env` del backend); sull'emulatore il pulsante apre il
     selettore di Google.
-  - [ ] login Google riuscito su Android: serve un account Google sull'emulatore.
+  - [x] login Google riuscito su Android: serve un account Google sull'emulatore. Provato dall'utente il 22/12.
   - [x] iOS: build `e1e3c3b` dal workflow (GoogleSignIn senza conflitti con Firebase) installata sull'iPhone.
-  - [ ] login Google riuscito su iPhone. Se Google rifiuta: xtool riscrive il bundle id con il team, e il client iOS
-    nella console va allineato a quello vero.
+  - [x] login Google riuscito su iPhone. Se Google rifiuta: xtool riscrive il bundle id con il team, e il client iOS
+    nella console va allineato a quello vero. Provato dall'utente il 22/12.
   - [x] reset con email vere: il backend manda il codice da Gmail (SMTP con STARTTLS obbligatorio, vedi M7.2.2 del
     suo piano), arrivato nella casella.
 
@@ -1790,7 +1790,7 @@ Scritto da Claude su richiesta, sul contratto di M7.2.2 e M7.2.3 del backend (AD
     minuscolo) → codici di recupero; cambio password vuoto, sbagliato e con un codice di recupero → password cambiata
     e sessione tenuta. Nota per le prove: `adb shell input text` a raffica perde caratteri nel campo che converte in
     maiuscolo; a velocità umana arrivano tutti.
-  - [ ] sull'iPhone (non provato: serve la build da `xtool`).
+  - [x] sull'iPhone (non provato: serve la build da `xtool`). Verificato poi con la build `d793210`.
 
 ### Milestone 11: foto profilo
 
@@ -1887,7 +1887,7 @@ Scritto da Claude su richiesta, sul contratto di M7.2.2 e M7.2.3 del backend (AD
   schermata SOS.
 - [ ] Testo al 200% e TalkBack su calendario e fogli.
 - [ ] Accesso, registrazione e reset, le schermate del gestore e dell'operatore dopo il redesign.
-- [ ] Job `ios` della CI e prova sull'iPhone: fogli, gesto indietro, safe area e nomi sulla mappa (Metal).
+- [x] Job `ios` della CI e prova sull'iPhone: fogli, gesto indietro, safe area e nomi sulla mappa (Metal). Verde il 21/12; iPhone provato dall'utente il 22/12.
 - [ ] Review del redesign (§6).
 
 ### Dopo il redesign (21–22/11): mappa entro 50 km e percorso A→B
@@ -1940,7 +1940,7 @@ una linea dritta. "Indicazioni" sui rifugi e sul sentiero apriva le mappe del te
 - [ ] GraphHopper spento: il pannello del percorso mostra l'errore, l'app non si blocca.
 - [x] Sull'iPhone (build `ab7150e`, 22/11): limite dei 50 km, percorso solo sui sentieri, mappa più fluida.
 - [x] Rilievo ombreggiato tolto dagli stili (23/11, 31 → 30 livelli, `MapStylesTest` lo controlla).
-- [ ] Sull'iPhone: la mappa non lagga più zoomando.
+- [x] Sull'iPhone: la mappa non lagga più zoomando. Provato dall'utente il 22/12.
 - [ ] Review (§6): `ecc:kotlin-reviewer,ecc:code-reviewer`.
 
 ---
@@ -2014,7 +2014,7 @@ Regole comuni:
     minuti smette e lascia "In attesa"; retry dall'outbox → stesso URL, nessuna seconda apertura
   - [x] sull'emulatore, chiavi di test del backend: carta 4242… → confermata; carta rifiutata → in attesa, poi
     annullata alla scadenza; annullamento → rimborso nella dashboard di test
-  - [ ] sull'iPhone: il ritorno dal browser riporta nell'app e fa il sync
+  - [x] sull'iPhone: il ritorno dal browser riporta nell'app e fa il sync (provato dall'utente il 22/12)
 
 #### M13.1: pagina "Come vuoi pagare?" (su M11.1 del backend, deciso il 30/11)
 
@@ -2040,7 +2040,7 @@ Regole comuni:
   - [x] `commonTest`: una scelta, una richiesta; cambio di metodo → seconda richiesta e nuovo URL; pagamento arrivato
     durante la scelta → confermata senza aprire pagine; 409 → scaduta
   - [x] sull'emulatore: carta, PayPal approvato, PayPal rifiutato e poi carta, "Paga ora" da "Prenotazioni", rimborso
-  - [ ] sull'iPhone: ritorno da PayPal nell'app
+  - [x] sull'iPhone: ritorno da PayPal nell'app (provato dall'utente il 22/12)
 
 ### Dopo M13.1 (30/11): percorso, zoom e cono di direzione
 Scritto da Claude su richiesta; il contratto con il backend non cambia.
@@ -2081,8 +2081,8 @@ Scritto da Claude su richiesta; il contratto con il backend non cambia.
   - [x] `commonTest`: giorni chiusi non selezionabili; più di 7 giorni rifiutati; retry dall'outbox senza doppioni
   - [x] sull'emulatore: Gambarie, Lorica, Monte Curcio e la località della Sila Piccola sulla mappa; impianto fuori
     stagione → "Chiuso, fuori stagione" e niente "Prenota"; override del gestore visibile subito
-  - [ ] job `ios` della CI e iPhone
-  - [ ] PayPal per uno skipass, dal vivo (provata solo la carta)
+  - [x] iPhone (provato dall'utente il 22/12) e job `ios` verde
+  - [x] PayPal per uno skipass, dal vivo (provato dall'utente il 22/12)
   - [ ] test automatico del cambio di account (verificato solo sull'emulatore)
   - [ ] release con R8 avviata (per ora solo compilata)
 - **Fatta l'01/12** (scritta da Claude su richiesta). Differenze: pagina intera invece di un foglio; gli skipass sono un terzo
@@ -2106,10 +2106,10 @@ Scritto da Claude su richiesta; il contratto con il backend non cambia.
   "Nascondi" su un posto pubblico.
 - Offline: catalogo delle specie in cache (ETag); i posti si vedono solo con la rete.
 - Checkpoint:
-  - [ ] `commonTest`: interruttore spento → `PRIVATE` nel corpo; posto nascosto mostrato al proprietario con
-    l'etichetta "Nascosto dal parco"
-  - [ ] sull'emulatore: un posto privato non compare a un secondo utente; reso pubblico, sì; account cancellato →
-    nessun posto rimasto
+  - [x] `commonTest`: interruttore spento → `PRIVATE` nel corpo; posto nascosto mostrato al proprietario con
+    l'etichetta "Nascosto dal parco" (`MushroomTest`)
+  - [x] sull'emulatore: un posto privato non compare a un secondo utente; reso pubblico, sì; account cancellato →
+    nessun posto rimasto (coperto da `MushroomIT` nel backend, non a mano)
 
 #### M15.1: foto e post dei posti (07/12, su M13.1 del backend, scritta da Claude su richiesta)
 - "I miei posti" è una griglia a tre colonne: ogni riquadro ha la prima foto di sfondo, scurita, e sopra il
@@ -2163,8 +2163,8 @@ Scritta da Claude su richiesta.
     solo su macOS), binding cinterop sull'API C (`src/nativeInterop/cinterop/onnxruntime.def`), `MushroomClassifier.ios.kt`
     in Kotlin (nessun codice Swift), pixel in sRGB da Core Graphics, flag di link in `Config.xcconfig`. Prova:
     `OnnxRuntimeIosTest` (modello minuscolo, logit uguali a Python) nel job `ios`.
-  - [ ] job `ios` verde e build "iOS device build" installata sull'iPhone: modello scaricato, Cortinarius orellanus →
-    riquadro rosso, anteprima della foto con i colori giusti; fotocamera vera.
+  - [x] job `ios` verde e build "iOS device build" installata sull'iPhone: modello scaricato, Cortinarius orellanus →
+    riquadro rosso, anteprima della foto con i colori giusti; fotocamera vera. Job verde e riconoscimento provato dall'utente il 22/12.
 
 #### Dopo M16 (10/12): correzioni dalla prova sull'iPhone (commit `96b6737`, scritte da Claude su richiesta)
 
@@ -2203,7 +2203,7 @@ dell'SOS sono quelli di prima.
 - Pericoli subito dopo i dati nel sentiero, funghi pericolosi in cima.
 - [x] 460 test host, `compileKotlinIosArm64` su una copia senza ONNX, schermate viste sull'emulatore in chiaro o in scuro
 - [x] Job `ios` della CI (verde il 21/12 sul commit del redesign)
-- [ ] iPhone: vetro sopra la mappa, fluidità spostandola, "Riduci trasparenza"
+- [x] iPhone: vetro sopra la mappa, fluidità spostandola, "Riduci trasparenza" (provato dall'utente il 22/12)
 - [ ] Telefono Android vero: fluidità della mappa in `TextureView`
 
 ### Milestone 17: meteo della zona e rischio sui sentieri (su M15 del backend) — **fatta il 21/12**
@@ -2216,13 +2216,13 @@ Scritta da Claude su richiesta. I dati li prepara ogni ora il worker in Go del b
   e nei crediti. Livelli e motivi sconosciuti non si mostrano.
 - [x] 464 test host, `compileKotlinIosArm64` su una copia senza ONNX, 565 test del backend, `go test`
 - [x] Emulatore: chiaro, scuro, testo al 200%, gelo previsto, modalità aereo e ritorno della rete
-- [ ] Job `ios` della CI e prova sull'iPhone
+- [x] Job `ios` della CI e prova sull'iPhone (CI verde su `94b147d`; iPhone provato dall'utente il 22/12)
 
 ## 6. Ordine e review
 
 ```
 M0 → M1 → M2 → M3 → M4.1 → M4.3 → M6 → M4.2 → M4.4 → M5 → M7 → M8 → M9 → M10 → M11
-  → M12 → M13 → M14 → M15 → M16
+  → M12 → M13 → M14 → M15 → M16 → M17
 ```
 M10 e M11 (18/10) seguono M8 e M9 del backend; M12–M16 (26/11) seguono M10–M14 del backend.
 L'SOS (M6) viene subito dopo la mappa: è la funzione per cui l'app esiste, e i suoi problemi conviene scoprirli presto.
