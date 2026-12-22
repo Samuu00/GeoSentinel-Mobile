@@ -122,7 +122,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🛠️ Gestire il parco e i soccorsi</b></summary>
+<summary><b>Gestire il parco e i soccorsi</b></summary>
 <br>
 
 | Ruolo | Cosa può fare |
