@@ -61,7 +61,7 @@ Un solo codice Kotlin per Android e iOS.
 Tocca una voce per aprirla.
 
 <details open>
-<summary><b>🗺️ Esplorare la montagna</b></summary>
+<summary><b>Esplorare la montagna</b></summary>
 <br>
 
 - Mappa stradale, chiara e scura, oppure satellitare, con **351 sentieri, 944 punti di interesse e 61 rifugi** della
@@ -74,7 +74,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>⚠️ Segnalare un pericolo</b></summary>
+<summary><b>Segnalare un pericolo</b></summary>
 <br>
 
 - Frana, albero caduto, neve o altro: si sceglie il tipo, la gravità e il punto esatto sulla mappa.
@@ -84,7 +84,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🏠 Prenotare rifugi e skipass</b></summary>
+<summary><b>Prenotare rifugi e skipass</b></summary>
 <br>
 
 - Posti liberi notte per notte, prezzo totale prima di confermare, servizi del rifugio e sentieri che partono da lì.
@@ -95,7 +95,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🍄 Riconoscere un fungo</b></summary>
+<summary><b>Riconoscere un fungo</b></summary>
 <br>
 
 - Una foto e il modello confronta 113 specie **direttamente sul telefono**: l'immagine non viene inviata.
@@ -109,7 +109,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🆘 Chiedere soccorso</b></summary>
+<summary><b>Chiedere soccorso</b></summary>
 <br>
 
 - Il pulsante SOS è presente in ogni scheda. Va tenuto premuto tre secondi, per evitare invii accidentali.
@@ -135,7 +135,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🔐 Proteggere l'account</b></summary>
+<summary><b>Proteggere l'account</b></summary>
 <br>
 
 - Accesso con email o con Google, e verifica in due passaggi facoltativa.
