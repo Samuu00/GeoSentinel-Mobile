@@ -2,6 +2,8 @@
 // il foglio di ricerca e, in basso, il foglio "Vicino a te" con le card dei sentieri dell'area visibile.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
+import it.unical.geosentinel_mobile.core.ui.MapCardShape
 import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,9 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -79,9 +78,7 @@ import geosentinel_mobile.shared.generated.resources.near_peek_collapse
 import geosentinel_mobile.shared.generated.resources.near_peek_expand
 import it.unical.geosentinel_mobile.core.ui.FormTextField
 import it.unical.geosentinel_mobile.core.ui.IconTile
-import it.unical.geosentinel_mobile.core.ui.StatusChip
 import it.unical.geosentinel_mobile.core.ui.daylightShortLabel
-import it.unical.geosentinel_mobile.core.ui.enterStagger
 import it.unical.geosentinel_mobile.core.ui.islandShadow
 import it.unical.geosentinel_mobile.core.ui.rememberDaylight
 import it.unical.geosentinel_mobile.core.ui.theme.MarkerRefuge
@@ -111,7 +108,7 @@ internal fun MapTopBar(onSearch: () -> Unit, onProfile: () -> Unit, initial: Cha
                 Text(stringResource(Res.string.map_search_hint), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         val label = stringResource(Res.string.nav_profile)
         Box(
             Modifier
@@ -220,7 +217,7 @@ internal fun MapSearchSheet(
                     modifier = Modifier.padding(6.dp),
                 )
             }
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+            FadingColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
                 itemsIndexed(hits, key = { _, hit -> hit::class.simpleName + hit.name + hit.hashCode() }) { index, hit ->
                     if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = colors.outlineVariant)
                     SearchRow(hit) { onPick(hit) }
@@ -244,7 +241,7 @@ private fun SearchRow(hit: MapSearchHit, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconTile(icon as ImageVector, tint = tint, size = 40.dp)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(hit.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(kind, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -275,8 +272,7 @@ internal fun NearMePeek(
     val sorted = remember(trails) { trails.closestTo(center, 12) }
     val openLabel = stringResource(Res.string.near_peek_open)
     val toggleLabel = stringResource(if (expanded) Res.string.near_peek_collapse else Res.string.near_peek_expand)
-    val shape = RoundedCornerShape(30.dp)
-    GlassSurface(modifier.fillMaxWidth(), shape = shape, elevation = MapControlElevation) {
+    GlassSurface(modifier.fillMaxWidth(), shape = MapCardShape, elevation = MapControlElevation) {
         // L'animazione sta dentro, altrimenti taglierebbe l'ombra del foglio.
         Column(Modifier.animateContentSize().padding(bottom = if (expanded) 12.dp else 0.dp)) {
             if (expanded) {
@@ -313,7 +309,10 @@ internal fun NearMePeek(
                     Icon(AppIcons.ChevronRight, contentDescription = null, tint = colors.onSurface, modifier = Modifier.padding(start = 2.dp).size(20.dp))
                     Spacer(Modifier.weight(1f))
                     val daylight = rememberDaylight()
-                    daylightShortLabel(daylight)?.let { StatusChip(it, colors.primary, icon = if (daylight.remaining != null) AppIcons.Sunset else AppIcons.Sunrise) }
+                    daylightShortLabel(daylight)?.let {
+                        Icon(if (daylight.remaining != null) AppIcons.Sunset else AppIcons.Sunrise, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(it, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp))
+                    }
                 }
                 // Pulsante apri/chiudi: la direzione della freccia indica dove si sposterà il foglio.
                 Box(
@@ -344,8 +343,8 @@ internal fun NearMePeek(
                         contentPadding = PaddingValues(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        itemsIndexed(sorted, key = { _, trail -> trail.id }) { index, trail ->
-                            PeekTrailCard(trail, index) { onOpenTrail(trail.id) }
+                        itemsIndexed(sorted, key = { _, trail -> trail.id }) { _, trail ->
+                            PeekTrailCard(trail) { onOpenTrail(trail.id) }
                         }
                     }
                 }
@@ -356,10 +355,9 @@ internal fun NearMePeek(
 
 /**
  * Card di un sentiero nel foglio "Vicino a te": numero e nome del sentiero, lunghezza e stato con un pallino colorato.
- * [index] serve a far comparire le card una dopo l'altra con un piccolo ritardo.
  */
 @Composable
-private fun PeekTrailCard(trail: TrailSummaryResponse, index: Int, onClick: () -> Unit) {
+private fun PeekTrailCard(trail: TrailSummaryResponse, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val state = TrailState.of(trail.status.value)
     val (number, title) = remember(trail.name) { splitTrailName(trail.name) }
@@ -372,24 +370,26 @@ private fun PeekTrailCard(trail: TrailSummaryResponse, index: Int, onClick: () -
         Modifier
             .width(184.dp)
             .heightIn(min = 132.dp)
-            .enterStagger(index)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(colors.background)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(14.dp),
+            .padding(16.dp),
     ) {
-        Text(
-            (stringResource(Res.string.trail_eyebrow) + (number?.let { " $it" } ?: "")).uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-        )
+        // Solo con il numero: "Sentiero" da solo, ripetuto su ogni card, non direbbe nulla.
+        if (number != null) {
+            Text(
+                stringResource(Res.string.trail_eyebrow) + " $number",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
         Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.weight(1f, fill = false).height(8.dp))
         Text(
             stringResource(Res.string.trail_length_km, formatKm(trail.lengthM)),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             Box(Modifier.size(8.dp).background(state.color(), CircleShape))

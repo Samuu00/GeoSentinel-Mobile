@@ -59,7 +59,7 @@
     <string name="theme_dark">Scuro</string>
 
     <!-- Accesso, registrazione, login con Google e recupero della password. -->
-    <string name="auth_login_title">Bentornato in quota</string>
+    <string name="auth_login_title">Accedi al tuo account</string>
     <string name="auth_login_body">Con il tuo account puoi segnalare pericoli, prenotare un rifugio e chiedere soccorso dall'app.</string>
     <string name="auth_email">Email</string>
     <string name="auth_password">Password</string>
@@ -791,7 +791,7 @@
     <string name="ski_altitude">Quote</string>
     <string name="ski_altitude_range">%1$d–%2$d m</string>
     <string name="ski_days_title">Prossimi giorni</string>
-    <string name="ski_days_tap">Tocca un giorno aperto per prenotare lo skipass.</string>
+    <string name="ski_days_tap">Tocca un giorno aperto per prenotare</string>
     <string name="ski_not_on_sale">Gli skipass di questo impianto non sono in vendita qui.</string>
     <string name="ski_day_closed">chiuso</string>
     <plurals name="ski_free_passes">
@@ -868,8 +868,7 @@
     <!-- Funghi (M15) -->
     <string name="mushroom_season_title">Funghi in stagione</string>
     <string name="mushroom_none_in_season">Questo mese nessuna specie del catalogo è in stagione.</string>
-    <string name="mushroom_show_all">Mostra tutte le %1$d specie</string>
-    <string name="mushroom_show_less">Mostra meno</string>
+    <string name="mushroom_show_all">Tutte le specie</string>
     <string name="mushroom_warning">Non raccogliere né mangiare funghi senza averli fatti controllare da un esperto o dall'Ispettorato micologico dell'ASL.</string>
     <string name="mushroom_rules">In Calabria la raccolta richiede la tessera o il permesso turistico e ha limiti di peso, orari e misure (L.R. 30/2001). Nei parchi nazionali valgono anche le regole dell'Ente parco.</string>
     <string name="mushroom_rules_link">Leggi la legge regionale</string>
@@ -935,7 +934,8 @@
     <string name="mushroom_danger_none">Nessun pericolo indicato dalla fonte, ma non è un via libera</string>
     <string name="mushroom_my_spots_title">I miei posti dei funghi</string>
     <string name="mushroom_my_spots_intro">I posti che hai segnato, dal più recente. Tocca un posto per il suo diario o i suoi post.</string>
-    <string name="mushroom_my_spots_empty">Non hai ancora segnato posti. Tieni premuto un punto della mappa per aggiungerne uno.</string>
+    <string name="mushroom_my_spots_empty_title">Nessun posto segnato</string>
+    <string name="mushroom_my_spots_empty">Tieni premuto un punto della mappa per aggiungerne uno.</string>
     <string name="mushroom_delete">Cancella</string>
     <string name="mushroom_delete_confirm_title">Cancellare il posto?</string>
     <string name="mushroom_delete_confirm_body">Il posto sparisce per sempre, anche per chi lo vedeva.</string>

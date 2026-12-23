@@ -3,6 +3,7 @@
 // raccolte del proprietario (data e foto); uno pubblico è un feed in cui pubblica chiunque lo veda (nome, data, foto).
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.GlassHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -144,7 +144,7 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
 
     GlassHost(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
         val spot = state.spot
-        LazyColumn(
+        FadingColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
@@ -164,9 +164,9 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
                         Section {
                             Text(stringResource(Res.string.mushroom_found_on, formatDay(spot.foundOn)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             spot.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp)) }
-                            SpotBadgeRow(spot, Modifier.padding(top = 10.dp))
+                            SpotBadgeRow(spot, Modifier.padding(top = 12.dp))
                             state.message?.let {
-                                Text(it.resolve(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                                Text(it.resolve(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
                             }
                         }
                     }
@@ -204,7 +204,7 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
                             if (state.uploading) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    Text(stringResource(Res.string.mushroom_uploading), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
+                                    Text(stringResource(Res.string.mushroom_uploading), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                                 }
                             }
                             Text(
@@ -279,13 +279,13 @@ private fun PostCard(post: SpotPostResponse, diary: Boolean, deleting: Boolean, 
     val day = formatInstantDay(post.createdAt)
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = colors.surfaceContainerLow,
         shadowElevation = 2.dp,
         modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 12.dp).padding(top = 20.dp),
     ) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)) {
                 if (diary) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(colors.secondaryContainer), contentAlignment = Alignment.Center) {
                         Icon(AppIcons.Calendar, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))

@@ -3,6 +3,7 @@
 // (Field, Choices, LocationPicker), per esempio nella creazione di un POI.
 package it.unical.geosentinel_mobile.hazard.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
 import geosentinel_mobile.shared.generated.resources.report_leave_uploading_title
 import geosentinel_mobile.shared.generated.resources.report_leave_uploading_body
 import geosentinel_mobile.shared.generated.resources.report_leave_stay
@@ -91,7 +92,6 @@ import it.unical.geosentinel_mobile.core.location.GeoPoint
 import it.unical.geosentinel_mobile.core.location.dragged
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.toPosition
-import it.unical.geosentinel_mobile.core.ui.FormErrorBanner
 import it.unical.geosentinel_mobile.core.ui.FormScaffold
 import it.unical.geosentinel_mobile.core.ui.FormTextField
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
@@ -150,94 +150,96 @@ fun ReportHazardScreen(trailId: String?, start: GeoPoint, zoom: Double, onBack: 
     val viewModel = koinViewModel<ReportHazardViewModel> { parametersOf(trailId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    if (state.sent) {
-        val encoder = koinInject<ImageEncoder>()
-        val pickPhoto = rememberPhotoPicker { picked -> viewModel.addPhoto { encoder.toJpeg(picked) } }
-        val takePhoto = rememberCameraCapture { captured -> viewModel.addPhoto { encoder.toJpeg(captured) } }
-        // Se ci sono foto in caricamento si chiede conferma prima di uscire (con "Fatto", con Indietro o con il gesto
-        // di sistema): l'upload continua comunque nello scope dell'app, ma fuori da qui l'utente non vedrebbe se va a
-        // buon fine.
-        val uploading = state.photos.any { it.status == PhotoStatus.UPLOADING }
-        var confirmLeave by rememberSaveable { mutableStateOf(false) }
-        val leave = { if (uploading) confirmLeave = true else onBack() }
-        // BackHandler è deprecato a favore di NavigationEventHandler (libreria navigationevent-compose), su cui in
-        // Compose Multiplatform 1.12 si appoggia internamente. Si potrà passare a quello quando la sua API sarà
-        // stabile sia su Android sia su iOS.
-        @Suppress("DEPRECATION")
-        @OptIn(ExperimentalComposeUiApi::class)
-        BackHandler(enabled = uploading) { confirmLeave = true }
-        if (confirmLeave) {
-            AlertDialog(
-                onDismissRequest = { confirmLeave = false },
-                title = { Text(stringResource(Res.string.report_leave_uploading_title)) },
-                text = { Text(stringResource(Res.string.report_leave_uploading_body)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmLeave = false
-                        onBack()
-                    }) { Text(stringResource(Res.string.report_leave_anyway)) }
+    Fading(state.sent) { sent ->
+        if (sent) {
+            val encoder = koinInject<ImageEncoder>()
+            val pickPhoto = rememberPhotoPicker { picked -> viewModel.addPhoto { encoder.toJpeg(picked) } }
+            val takePhoto = rememberCameraCapture { captured -> viewModel.addPhoto { encoder.toJpeg(captured) } }
+            // Se ci sono foto in caricamento si chiede conferma prima di uscire (con "Fatto", con Indietro o con il gesto
+            // di sistema): l'upload continua comunque nello scope dell'app, ma fuori da qui l'utente non vedrebbe se va a
+            // buon fine.
+            val uploading = state.photos.any { it.status == PhotoStatus.UPLOADING }
+            var confirmLeave by rememberSaveable { mutableStateOf(false) }
+            val leave = { if (uploading) confirmLeave = true else onBack() }
+            // BackHandler è deprecato a favore di NavigationEventHandler (libreria navigationevent-compose), su cui in
+            // Compose Multiplatform 1.12 si appoggia internamente. Si potrà passare a quello quando la sua API sarà
+            // stabile sia su Android sia su iOS.
+            @Suppress("DEPRECATION")
+            @OptIn(ExperimentalComposeUiApi::class)
+            BackHandler(enabled = uploading) { confirmLeave = true }
+            if (confirmLeave) {
+                AlertDialog(
+                    onDismissRequest = { confirmLeave = false },
+                    title = { Text(stringResource(Res.string.report_leave_uploading_title)) },
+                    text = { Text(stringResource(Res.string.report_leave_uploading_body)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            confirmLeave = false
+                            onBack()
+                        }) { Text(stringResource(Res.string.report_leave_anyway)) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(Res.string.report_leave_stay)) } },
+                )
+            }
+            FormScaffold(
+                onBack = leave,
+                title = Res.string.report_sent_title,
+                body = Res.string.report_sent_body,
+                error = state.photoError?.resolve(),
+                actions = {
+                    PrimaryPillButton(text = stringResource(Res.string.report_sent_done), onClick = leave, loading = uploading)
                 },
-                dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(Res.string.report_leave_stay)) } },
-            )
-        }
-        FormScaffold(
-            onBack = leave,
-            title = Res.string.report_sent_title,
-            body = Res.string.report_sent_body,
-            error = state.photoError?.resolve(),
-            actions = {
-                PrimaryPillButton(text = stringResource(Res.string.report_sent_done), onClick = leave, loading = uploading)
-            },
-        ) {
-            Field(Res.string.report_photos, error = null) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        stringResource(Res.string.report_photos_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    HazardPhotos(state.photos, onTakePhoto = takePhoto, onPickPhoto = pickPhoto, onRetry = viewModel::retryPhoto, onRemove = viewModel::removePhoto)
+            ) {
+                Field(Res.string.report_photos, error = null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(
+                            stringResource(Res.string.report_photos_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        HazardPhotos(state.photos, onTakePhoto = takePhoto, onPickPhoto = pickPhoto, onRetry = viewModel::retryPhoto, onRemove = viewModel::removePhoto)
+                    }
                 }
             }
+            return@Fading
         }
-        return
-    }
 
-    FormScaffold(
-        onBack = onBack,
-        title = Res.string.report_title,
-        body = Res.string.report_body,
-        error = state.error?.resolve(),
-        actions = {
-            PrimaryPillButton(text = stringResource(Res.string.report_send), onClick = viewModel::submit, loading = state.submitting)
-        },
-    ) {
-        Field(Res.string.report_type, state.fieldErrors[HazardField.TYPE]) {
-            Choices(HazardTypes, selected = state.type, label = { it.label() }, onSelect = viewModel::onTypeChange)
-        }
-        Field(Res.string.report_severity, state.fieldErrors[HazardField.SEVERITY]) {
-            Choices(
-                HazardSeverities,
-                selected = state.severity,
-                label = { it.label() },
-                onSelect = viewModel::onSeverityChange,
-                // Il rosso è riservato alla gravità CRITICAL, come nel resto dell'app.
-                emergency = { it == CreateHazardRequest.Severity.CRITICAL },
+        FormScaffold(
+            onBack = onBack,
+            title = Res.string.report_title,
+            body = Res.string.report_body,
+            error = state.error?.resolve(),
+            actions = {
+                PrimaryPillButton(text = stringResource(Res.string.report_send), onClick = viewModel::submit, loading = state.submitting)
+            },
+        ) {
+            Field(Res.string.report_type, state.fieldErrors[HazardField.TYPE]) {
+                Choices(HazardTypes, selected = state.type, label = { it.label() }, onSelect = viewModel::onTypeChange)
+            }
+            Field(Res.string.report_severity, state.fieldErrors[HazardField.SEVERITY]) {
+                Choices(
+                    HazardSeverities,
+                    selected = state.severity,
+                    label = { it.label() },
+                    onSelect = viewModel::onSeverityChange,
+                    // Il rosso è riservato alla gravità CRITICAL, come nel resto dell'app.
+                    emergency = { it == CreateHazardRequest.Severity.CRITICAL },
+                )
+            }
+            Field(Res.string.report_location, state.fieldErrors[HazardField.LOCATION]) {
+                LocationPicker(start, zoom, onLocationChange = viewModel::onLocationChange)
+            }
+            FormTextField(
+                value = state.description,
+                onValueChange = viewModel::onDescriptionChange,
+                label = stringResource(Res.string.report_description),
+                error = state.fieldErrors[HazardField.DESCRIPTION]?.resolve(),
+                supporting = stringResource(Res.string.report_description_count, state.description.trim().length, HAZARD_DESCRIPTION_MAX),
+                singleLine = false,
+                minLines = 3,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }
-        Field(Res.string.report_location, state.fieldErrors[HazardField.LOCATION]) {
-            LocationPicker(start, zoom, onLocationChange = viewModel::onLocationChange)
-        }
-        FormTextField(
-            value = state.description,
-            onValueChange = viewModel::onDescriptionChange,
-            label = stringResource(Res.string.report_description),
-            error = state.fieldErrors[HazardField.DESCRIPTION]?.resolve(),
-            supporting = stringResource(Res.string.report_description_count, state.description.trim().length, HAZARD_DESCRIPTION_MAX),
-            singleLine = false,
-            minLines = 3,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
     }
 }
 

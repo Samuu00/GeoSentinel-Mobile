@@ -32,11 +32,9 @@ import geosentinel_mobile.shared.generated.resources.credits_terrain_license
 import geosentinel_mobile.shared.generated.resources.credits_title
 import geosentinel_mobile.shared.generated.resources.credits_wikimedia
 import geosentinel_mobile.shared.generated.resources.credits_wikimedia_license
-import it.unical.geosentinel_mobile.core.ui.AppIcons
 import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.GroupDivider
 import it.unical.geosentinel_mobile.core.ui.GroupHeader
-import it.unical.geosentinel_mobile.core.ui.GroupIconIndent
 import it.unical.geosentinel_mobile.core.ui.GroupRow
 import it.unical.geosentinel_mobile.core.ui.LargeTitlePage
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
@@ -81,14 +79,13 @@ private fun Section(title: StringResource, rows: List<Pair<StringResource, Strin
     GroupHeader(stringResource(title))
     GroupCard {
         rows.forEachIndexed { index, (name, license) ->
-            if (index > 0) GroupDivider(GroupIconIndent)
+            if (index > 0) GroupDivider()
             GroupRow(
                 title = stringResource(name),
                 subtitle = stringResource(license),
                 onClick = {},
                 enabled = false,
                 chevron = false,
-                icon = AppIcons.Info,
             )
         }
     }

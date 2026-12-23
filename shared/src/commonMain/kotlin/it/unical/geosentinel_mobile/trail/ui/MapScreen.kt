@@ -3,6 +3,19 @@
 // da A a B. Gestisce anche la posizione dell'utente e la richiesta del permesso solo quando serve.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.api.model.SpotResponse
+import it.unical.geosentinel_mobile.api.model.HazardResponse
+import it.unical.geosentinel_mobile.core.ui.TabMillis
+import it.unical.geosentinel_mobile.core.ui.PopMillis
+import it.unical.geosentinel_mobile.core.ui.Decelerate
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
+import it.unical.geosentinel_mobile.core.ui.Fading
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
+import it.unical.geosentinel_mobile.core.ui.MapCardShape
 import it.unical.geosentinel_mobile.weather.data.WeatherRepository
 import androidx.compose.foundation.layout.height
 import it.unical.geosentinel_mobile.core.ui.scrollEdge
@@ -24,14 +37,10 @@ import it.unical.geosentinel_mobile.ski.ui.SkiResortAreas
 import it.unical.geosentinel_mobile.ski.ui.SkiMapViewModel
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +51,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,23 +62,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,18 +88,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -131,9 +123,6 @@ import geosentinel_mobile.shared.generated.resources.near_me_trails
 import geosentinel_mobile.shared.generated.resources.poi_create_title
 import geosentinel_mobile.shared.generated.resources.report_open
 import geosentinel_mobile.shared.generated.resources.map_type_button
-import geosentinel_mobile.shared.generated.resources.map_type_satellite
-import geosentinel_mobile.shared.generated.resources.map_type_streets
-import geosentinel_mobile.shared.generated.resources.map_type_title
 import geosentinel_mobile.shared.generated.resources.poi_close
 import geosentinel_mobile.shared.generated.resources.trail_length_km
 import geosentinel_mobile.shared.generated.resources.trail_retry
@@ -162,7 +151,6 @@ import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.interaction.ClickResult
 import androidx.compose.runtime.rememberUpdatedState
 import it.unical.geosentinel_mobile.core.location.toPositions
-import it.unical.geosentinel_mobile.core.ui.islandShadow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import it.unical.geosentinel_mobile.core.ui.theme.StatusBarOverDark
 import it.unical.geosentinel_mobile.core.ui.theme.MapMutedDark
@@ -211,19 +199,14 @@ import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.image
-import androidx.compose.ui.unit.DpSize
 import org.maplibre.compose.location.LocationPermission
 import org.maplibre.compose.location.LocationState
 import org.maplibre.compose.location.HeadingRequest
 import org.maplibre.compose.location.rememberDefaultHeadingProvider
 import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.location.rememberSystemSettingsLauncher
-import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.overlay.AttributionDefaults
-import org.maplibre.compose.overlay.attributions
 import org.maplibre.compose.overlay.DisappearingCompassButton
 import org.maplibre.compose.overlay.DisappearingScaleBar
 import org.maplibre.compose.overlay.LocalViewportInsets
@@ -453,7 +436,10 @@ fun MapScreen(
     var choosingType by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     // Foglio "Vicino a te" aperto o chiuso, come l'ha lasciato l'utente (salvato in DataStore).
-    val nearMeOpen by mapSettings.nearMeOpen.collectAsState(initial = true)
+    // Finché la preferenza non è letta (un attimo) vale null e il foglio non si mostra: altrimenti si aprirebbe e si
+    // richiuderebbe a ogni ritorno sulla mappa.
+    val savedNearMeOpen by mapSettings.nearMeOpen.collectAsState(initial = null)
+    val nearMeOpen = savedNearMeOpen ?: true
     // Spazio coperto in basso: il pannello del percorso, misurato, oppure il foglio "Vicino a te".
     var routePanelHeight by remember { mutableStateOf(0.dp) }
     val peekSpace = when {
@@ -846,64 +832,78 @@ fun MapScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        // In basso, uno solo tra: il pannello del percorso, se è attivo, oppure il foglio "Vicino a te" con i sentieri
-        // dell'area. Entrambi si nascondono quando c'è la card di un elemento toccato, che occupa lo stesso spazio.
-        if (route != null && selectedPoiId == null && hazardUi.selected == null && mushroomUi.selected == null) {
-            RoutePanel(
-                plan = route,
-                onRetry = { withLocation(LocationGoal.Route, viewModel::retryRoute) },
-                onClose = viewModel::closeRoute,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp)
-                    .onSizeChanged { size -> routePanelHeight = with(density) { size.height.toDp() } },
-            )
-        } else if (route == null && selectedPoiId == null && hazardUi.selected == null && mushroomUi.selected == null) {
-            NearMePeek(
-                trails = ui.trails,
-                center = idleCenter,
-                zoomTooLow = ui.zoomTooLow,
-                expanded = nearMeOpen,
-                onToggle = { scope.launch { mapSettings.setNearMeOpen(!nearMeOpen) } },
-                onOpenTrail = onOpenTrail,
-                onOpenNearMe = { withLocation(LocationGoal.NearMe, ::openNearMe) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp)
-                    .widthIn(max = 560.dp),
-            )
-        }
-        // POI toccato: card in basso, larga quanto lo schermo (sta sopra la barra in basso, quindi non copre il pulsante SOS).
-        ui.pois.firstOrNull { it.id == selectedPoiId }?.let { poi ->
-            PoiCard(
-                poi = poi,
-                onDirections = { directionsTo(Place(poi.name, poi.location.toGeoPoint())) },
-                onClose = { selectedPoiId = null },
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottomBar + 16.dp),
-            )
-        }
-        // Posto dei funghi toccato: stessa posizione delle altre card.
-        mushroomUi.selected?.takeIf { mushroomOwner != null && showMushroomSpots }?.let { spot ->
-            MushroomSpotCard(
-                spot = spot,
-                species = mushroomSpecies.firstOrNull { it.code == spot.speciesCode },
-                canHide = canHideMushroomSpots,
-                busy = mushroomUi.busy,
-                message = mushroomUi.message,
-                onHide = { mushroomViewModel.hide(spot.id) },
-                onOpen = { onOpenMushroomSpot(spot.id) },
-                onClose = mushroomViewModel::clearSelection,
-                // Larga quanto lo schermo: sta sopra la barra in basso, quindi non copre il pulsante SOS.
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottomBar + 16.dp),
-            )
+        // In basso c'è una cosa sola alla volta: la card dell'elemento toccato, il pannello del percorso oppure "Vicino a
+        // te". Quella nuova sale mentre l'altra svanisce.
+        val poi = ui.pois.firstOrNull { it.id == selectedPoiId }
+        val spot = mushroomUi.selected?.takeIf { mushroomOwner != null && showMushroomSpots }
+        val hazard = hazardUi.selected
+        AnimatedContent(
+            targetState = when {
+                poi != null -> MapBottom.Poi(poi)
+                hazard != null -> MapBottom.Hazard(hazard)
+                spot != null -> MapBottom.Spot(spot)
+                route != null -> MapBottom.Route(route)
+                else -> MapBottom.NearMe
+            },
+            contentKey = { it.key },
+            contentAlignment = Alignment.BottomCenter,
+            transitionSpec = {
+                val enter = fadeIn(tween(TabMillis, easing = Decelerate))
+                val exit = fadeOut(tween(TabMillis / 2))
+                (if (still) enter else enter + slideInVertically(tween(PopMillis, easing = Decelerate)) { it / 4 }) togetherWith exit using null
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        ) { bottom ->
+            // Le card di un elemento stanno a sinistra (su uno schermo largo non coprono la mappa), le altre al centro.
+            val card = bottom is MapBottom.Poi || bottom is MapBottom.Hazard || bottom is MapBottom.Spot
+            Box(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp),
+                contentAlignment = if (card) Alignment.BottomStart else Alignment.BottomCenter,
+            ) {
+                when (bottom) {
+                    is MapBottom.Route -> RoutePanel(
+                        plan = bottom.plan,
+                        onRetry = { withLocation(LocationGoal.Route, viewModel::retryRoute) },
+                        onClose = viewModel::closeRoute,
+                        modifier = Modifier.onSizeChanged { size -> routePanelHeight = with(density) { size.height.toDp() } },
+                    )
+                    MapBottom.NearMe -> if (savedNearMeOpen != null) NearMePeek(
+                        trails = ui.trails,
+                        center = idleCenter,
+                        zoomTooLow = ui.zoomTooLow,
+                        expanded = nearMeOpen,
+                        onToggle = { scope.launch { mapSettings.setNearMeOpen(!nearMeOpen) } },
+                        onOpenTrail = onOpenTrail,
+                        onOpenNearMe = { withLocation(LocationGoal.NearMe, ::openNearMe) },
+                        modifier = Modifier.widthIn(max = 560.dp),
+                    )
+                    is MapBottom.Poi -> PoiCard(
+                        poi = bottom.poi,
+                        onDirections = { directionsTo(Place(bottom.poi.name, bottom.poi.location.toGeoPoint())) },
+                        onClose = { selectedPoiId = null },
+                        modifier = Modifier,
+                    )
+                    is MapBottom.Spot -> MushroomSpotCard(
+                        spot = bottom.spot,
+                        species = mushroomSpecies.firstOrNull { it.code == bottom.spot.speciesCode },
+                        canHide = canHideMushroomSpots,
+                        busy = mushroomUi.busy,
+                        message = mushroomUi.message,
+                        onHide = { mushroomViewModel.hide(bottom.spot.id) },
+                        onOpen = { onOpenMushroomSpot(bottom.spot.id) },
+                        onClose = mushroomViewModel::clearSelection,
+                        modifier = Modifier,
+                    )
+                    is MapBottom.Hazard -> HazardCard(
+                        hazard = bottom.hazard,
+                        onOpenTrail = bottom.hazard.trailId?.let { trailId -> { onOpenTrail(trailId) } },
+                        onClose = hazardViewModel::clearSelection,
+                    )
+                }
+            }
         }
         MapPressMenu(
             at = pressMenu?.first,
@@ -917,19 +917,6 @@ fun MapScreen(
             },
             onDismiss = { pressMenu = null },
         )
-        // Pericolo toccato (o scelto da "Pericoli vicini"): stessa posizione della card dei POI, che non compaiono mai
-        // insieme.
-        hazardUi.selected?.let { hazard ->
-            HazardCard(
-                hazard = hazard,
-                onOpenTrail = hazard.trailId?.let { trailId -> { onOpenTrail(trailId) } },
-                onClose = hazardViewModel::clearSelection,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottomBar + 16.dp),
-            )
-        }
     }
     }
 
@@ -1061,13 +1048,22 @@ private fun MapPill(text: String, emphasized: Boolean = false, onClick: (() -> U
     // Gli avvisi (caricamento, errore) sono live region e vengono annunciati da soli; le azioni no.
     val modifier = if (emphasized) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     val label: @Composable () -> Unit = {
-        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
             Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = content, maxLines = 2)
         }
     }
     GlassSurface(modifier, elevation = 6.dp, tint = if (emphasized) colors.primary else colors.surfaceContainerHigh) {
         Box(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier) { label() }
     }
+}
+
+/** Cosa mostra la mappa in basso. [key] distingue un elemento dall'altro: solo quando cambia parte l'animazione. */
+private sealed class MapBottom(val key: Any) {
+    data object NearMe : MapBottom("near")
+    class Route(val plan: RoutePlan) : MapBottom("route")
+    class Poi(val poi: PoiResponse) : MapBottom(poi.id)
+    class Spot(val spot: SpotResponse) : MapBottom(spot.id)
+    class Hazard(val hazard: HazardResponse) : MapBottom(hazard.id)
 }
 
 /**
@@ -1078,11 +1074,7 @@ private fun MapPill(text: String, emphasized: Boolean = false, onClick: (() -> U
 @Composable
 private fun PoiCard(poi: PoiResponse, onDirections: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLowest,
-        modifier = modifier.widthIn(max = 420.dp).islandShadow(MaterialTheme.shapes.large).semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
+    GlassSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Icona decorativa: il tipo è scritto accanto.
@@ -1092,7 +1084,7 @@ private fun PoiCard(poi: PoiResponse, onDirections: () -> Unit, onClose: () -> U
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(poi.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(poi.type.label()), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(stringResource(poi.type.label()), style = MaterialTheme.typography.bodyMedium)
                 }
                 // Pulsante di chiusura nello stile di iOS: cerchio grigio da 30 dp dentro un'area toccabile da 48 dp.
                 Box(
@@ -1151,7 +1143,7 @@ private fun NearMeSheet(
             } else {
                 Spacer(Modifier.size(12.dp))
             }
-            if (showHazards && tab == NearTab.Hazards) hazards() else trails()
+            Fading(showHazards && tab == NearTab.Hazards) { onHazards -> if (onHazards) hazards() else trails() }
         }
     }
 }
@@ -1163,40 +1155,42 @@ private fun NearMeSheet(
 @Composable
 private fun NearbyTrailsList(nearby: NearbyTrails, onOpenTrail: (String) -> Unit, onRetry: () -> Unit) {
     Column {
-        when (nearby) {
-            NearbyTrails.WaitingForFix, NearbyTrails.Loading -> Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    stringResource(if (nearby == NearbyTrails.WaitingForFix) Res.string.trails_nearby_waiting else Res.string.trails_loading),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            is NearbyTrails.Failed -> Column(Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                Text(nearby.message.resolve(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(Res.string.trail_retry), fontWeight = FontWeight.SemiBold)
+        Fading(nearby, key = { it::class }) { nearby ->
+            when (nearby) {
+                NearbyTrails.WaitingForFix, NearbyTrails.Loading -> Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        stringResource(if (nearby == NearbyTrails.WaitingForFix) Res.string.trails_nearby_waiting else Res.string.trails_loading),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
-            }
-            is NearbyTrails.Loaded -> if (nearby.trails.isEmpty()) {
-                Text(
-                    stringResource(Res.string.trails_nearby_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-            } else {
-                LazyColumn(Modifier.heightIn(max = 480.dp)) {
-                    items(nearby.trails, key = { it.id }) { trail ->
-                        TrailRow(trail, onClick = { onOpenTrail(trail.id) })
-                        HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                is NearbyTrails.Failed -> Column(Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(nearby.message.resolve(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(Res.string.trail_retry), fontWeight = FontWeight.SemiBold)
                     }
                 }
+                is NearbyTrails.Loaded -> if (nearby.trails.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.trails_nearby_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                } else {
+                    FadingColumn(Modifier.heightIn(max = 480.dp)) {
+                        items(nearby.trails, key = { it.id }) { trail ->
+                            TrailRow(trail, onClick = { onOpenTrail(trail.id) })
+                            HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+                NearbyTrails.Hidden -> Unit
             }
-            NearbyTrails.Hidden -> Unit
         }
     }
 }
@@ -1210,7 +1204,7 @@ internal fun TrailRow(trail: TrailSummaryResponse, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

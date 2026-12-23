@@ -13,8 +13,8 @@ L'app funziona ed è coerente, ma guardandola sull'emulatore si vedono difetti v
 Palette, Archivo, cielo con le creste, icone, regola del rosso, bersagli 72/56/48, safe area, stile della mappa, icona.
 
 ## Vetro: le regole
-1. Solo sui comandi che galleggiano (barra in basso, ricerca, controlli della mappa, Indietro, barre in alto e in basso).
-   Mai su card, righe, form e fogli modali. Mai vetro su vetro.
+1. Solo sui comandi che galleggiano (barra in basso, ricerca, controlli e card della mappa, Indietro, barre in alto e in basso).
+   Mai su card delle pagine, righe, form e fogli modali. Mai vetro su vetro.
 2. Un solo componente, `core/ui/Glass.kt`, senza librerie nuove.
 3. Su Android serve la versione 12 (API 31) per la sfocatura e la 13 per la rifrazione del bordo. Sotto, o con
    "Riduci trasparenza" su iOS, la superficie è piena.
@@ -36,3 +36,15 @@ Palette, Archivo, cielo con le creste, icone, regola del rosso, bersagli 72/56/4
 5. Gestore, soccorso, SOS (solo aspetto), testo al 200%.
 
 Ogni fase: build, test host e schermate in chiaro e in scuro.
+
+## Seconda passata (23/12): movimento, segni di "AI slop", più vetro
+Regole che valgono da qui in avanti:
+- **Passaggi**: una sola regola nel `NavHost` (`core/ui/Motion.kt`). Tra due schede una dissolvenza, da una scheda a una
+  pagina uno scorrimento con la barra che scende. Cambi di contenuto con `Fading`, liste con `FadingColumn`, tema con una
+  dissolvenza unica in `GeoSentinelTheme`. Con "Riduci movimento" restano solo le dissolvenze.
+- **Tocco**: nessun effetto proprio (niente pulsanti che si rimpiccioliscono, niente rimbalzi, niente ingressi a cascata).
+- **Testi**: niente etichette in maiuscolo spaziato. **Icone**: tessera colorata (`IconTile`) solo se il colore dice qualcosa.
+- **Dettagli**: stessa testata (`DetailHeroHeight`), dati in `StatStrip`, "Indicazioni" sempre con la stessa icona.
+- **Stati vuoti**: tutti con il tondo del cielo (`SkyBadge`), scelta dell'utente.
+- **Vetro**: più trasparente; nel tema scuro lo sfondo si scurisce prima (`DimDark`) e il contrasto AA nel caso peggiore
+  resta verificato da `GlassContrastTest`. Anche sulle card sopra la mappa e sui pulsanti secondari in fondo ai dettagli.

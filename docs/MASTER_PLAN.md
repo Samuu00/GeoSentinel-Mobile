@@ -2205,6 +2205,10 @@ dell'SOS sono quelli di prima.
 - [x] Job `ios` della CI (verde il 21/12 sul commit del redesign)
 - [x] iPhone: vetro sopra la mappa, fluidità spostandola, "Riduci trasparenza" (provato dall'utente il 22/12)
 - [ ] Telefono Android vero: fluidità della mappa in `TextureView`
+- **Seconda passata (23/12)**: transizioni ovunque, meno decorazioni, più vetro (regole in fondo a `UI_GLASS_PLAN.md`).
+  Corretta anche la scheda Mappa che dopo un accesso poteva aprire il Profilo.
+  - [x] 464 test host, schermate viste sull'emulatore in scuro
+  - [ ] Job `ios` della CI e iPhone: vetro (`NativeFill`), passaggi tra le schede, cambio di tema
 
 ### Milestone 17: meteo della zona e rischio sui sentieri (su M15 del backend) — **fatta il 21/12**
 Scritta da Claude su richiesta. I dati li prepara ogni ora il worker in Go del backend (ADR-0031).

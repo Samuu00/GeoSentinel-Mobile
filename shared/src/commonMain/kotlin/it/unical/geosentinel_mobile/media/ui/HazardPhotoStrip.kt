@@ -3,6 +3,8 @@
 // da altre schermate con foto, come la foto profilo.
 package it.unical.geosentinel_mobile.media.ui
 
+import it.unical.geosentinel_mobile.core.ui.TabMillis
+import coil3.request.crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +57,7 @@ import org.koin.compose.koinInject
 import it.unical.geosentinel_mobile.core.ui.AppIcons
 
 /** Forma delle miniature: rettangolo con gli angoli arrotondati. */
-private val ThumbShape = RoundedCornerShape(14.dp)
+private val ThumbShape = RoundedCornerShape(16.dp)
 
 /** Richieste massime di URL firmato per una foto: il primo più due rinnovi, poi la foto si dà per non disponibile. */
 private const val MaxUrlRequests = 3
@@ -216,5 +218,5 @@ internal fun PhotoViewer(photo: MediaResponse, media: MediaRepository, onClose: 
 @Composable
 internal fun photoRequest(url: String, mediaId: String): ImageRequest {
     val context = LocalPlatformContext.current
-    return remember(url) { ImageRequest.Builder(context).data(url).memoryCacheKey(mediaId).diskCacheKey(mediaId).build() }
+    return remember(url) { ImageRequest.Builder(context).data(url).memoryCacheKey(mediaId).diskCacheKey(mediaId).crossfade(TabMillis).build() }
 }

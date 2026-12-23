@@ -117,7 +117,7 @@ internal fun WeatherChip(palette: SkyPalette, night: Boolean) {
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
     ) {
         Row(
-            Modifier.heightIn(min = 32.dp).padding(start = 12.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+            Modifier.heightIn(min = 32.dp).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(sky.icon(night), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -175,7 +175,7 @@ private fun DayRow(label: String, day: WeatherRiskDayResponse) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (low) AppIcons.Info else AppIcons.Alert, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             Text(

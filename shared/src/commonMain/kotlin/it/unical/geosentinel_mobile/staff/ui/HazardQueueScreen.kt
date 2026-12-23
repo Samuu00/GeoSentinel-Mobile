@@ -2,6 +2,8 @@
 // Contiene anche piccoli componenti riusati dalle altre schermate del personale (messaggi, avvisi, date).
 package it.unical.geosentinel_mobile.staff.ui
 
+import it.unical.geosentinel_mobile.core.ui.SkyBadge
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
@@ -16,20 +18,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -89,7 +84,7 @@ import it.unical.geosentinel_mobile.core.ui.AppIcons
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 /** Forma delle card delle schermate del personale. */
-internal val CardShape = RoundedCornerShape(20.dp)
+internal val CardShape = RoundedCornerShape(24.dp)
 
 /**
  * Coda delle segnalazioni per il gestore. Con [trailId] mostra quelle di un sentiero, come schermata aperta sopra le
@@ -118,10 +113,10 @@ fun HazardQueueScreen(
     val title = stringResource(if (trailId == null) Res.string.staff_pending_title else Res.string.staff_queue_title)
     val skyState = remember { SkyBarState() }
     GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(title, skyState, listState::headerScroll, onBack) }) {
-        LazyColumn(
+        FadingColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 24.dp + pageBottomInset()),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -196,7 +191,7 @@ private fun QueueRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Icona decorativa: tipo e gravità sono scritti accanto.
             Icon(AppIcons.Alert, contentDescription = null, tint = hazard.severity.color(), modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 stringResource(hazard.type.label()),
                 style = MaterialTheme.typography.bodyLarge,
@@ -215,7 +210,7 @@ private fun QueueRow(
             Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
         }
         // Le foto sono la prova che permette di verificare la segnalazione senza andare sul posto.
-        HazardPhotoStrip(hazard.id, Modifier.padding(top = 10.dp))
+        HazardPhotoStrip(hazard.id, Modifier.padding(top = 12.dp))
         if (showPlace) {
             val trailId = hazard.trailId
             if (trailId != null && onOpenTrail != null) {
@@ -277,7 +272,7 @@ private fun StatusChip(status: HazardResponse.Status) {
         stringResource(status.label()),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }
 
@@ -315,7 +310,9 @@ internal fun Message(text: String, title: String? = null, isError: Boolean = fal
         modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 32.dp),
     ) {
         if (title != null) {
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            SkyBadge()
+            Spacer(Modifier.height(24.dp))
+            Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
         }
         Text(

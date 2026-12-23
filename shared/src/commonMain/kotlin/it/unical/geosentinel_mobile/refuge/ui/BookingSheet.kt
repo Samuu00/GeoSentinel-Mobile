@@ -338,7 +338,7 @@ private fun PriceSummary(pricePerNightCents: Int?, onlinePayment: Boolean, night
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         ) {
             if (pricePerNightCents == null || total == null) {
@@ -707,17 +707,17 @@ internal fun Ticket(
     val colors = MaterialTheme.colorScheme
     val card = colors.surfaceContainerLowest
     val page = colors.background
-    val shape = RoundedCornerShape(26.dp)
+    val shape = MaterialTheme.shapes.medium
     Column(modifier.fillMaxWidth().cardShadow(shape).clip(shape).background(card)) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .background(colors.primaryContainer)
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp)
                 .semantics(mergeDescendants = true) { },
         ) {
             if (note != null) {
-                Text(note.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.onPrimaryContainer)
+                Text(note, style = MaterialTheme.typography.labelLarge, color = colors.onPrimaryContainer)
                 Spacer(Modifier.height(6.dp))
             }
             Text(name, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
@@ -729,7 +729,7 @@ internal fun Ticket(
             )
             // Totale su una riga sua, con l'importo in evidenza a destra.
             if (totalCents != null) {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.booking_total), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.weight(1f))
                     Text(formatEuro(totalCents), style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
                 }
@@ -778,7 +778,7 @@ internal fun DateBlock(date: LocalDate, muted: Boolean = false) {
     ) {
         val content = if (muted) colors.onSurfaceVariant else colors.onPrimaryContainer
         Text(date.day.toString(), style = MaterialTheme.typography.headlineSmall, color = content)
-        Text(stringResource(date.monthName()).take(3).uppercase(), style = MaterialTheme.typography.labelSmall, color = content)
+        Text(stringResource(date.monthName()).take(3), style = MaterialTheme.typography.labelSmall, color = content)
     }
 }
 

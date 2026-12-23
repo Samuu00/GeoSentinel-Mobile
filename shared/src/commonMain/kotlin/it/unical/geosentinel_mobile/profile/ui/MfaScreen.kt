@@ -3,6 +3,7 @@
 // form con lo scheletro comune; i passi con dati segreti bloccano gli screenshot.
 package it.unical.geosentinel_mobile.profile.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -106,42 +107,48 @@ fun MfaScreen(onBack: () -> Unit) {
         BackHandler(onBack = stepBack)
     }
 
-    when (state.step) {
-        MfaStep.OVERVIEW -> FormScaffold(
-            onBack = onBack,
-            title = Res.string.mfa_title,
-            body = if (state.enabled) Res.string.mfa_on_body else Res.string.mfa_off_body,
-            error = state.error?.resolve(),
-            actions = {
-                if (!state.enabled) PrimaryPillButton(stringResource(Res.string.mfa_enable), onClick = viewModel::startSetup, loading = state.busy)
-                Spacer(Modifier.size(12.dp))
-            },
-        ) {
-            if (state.enabled) {
-                GroupCard {
-                    GroupRow(stringResource(Res.string.mfa_regenerate), onClick = viewModel::openRegenerate)
-                    GroupDivider()
-                    GroupRow(stringResource(Res.string.mfa_disable), onClick = viewModel::openDisable, color = MaterialTheme.colorScheme.error, chevron = false)
+    // La chiave è sensibile quanto i codici di recupero: chi la vede può generare codici validi per sempre. Con uno dei due
+    // sullo schermo si bloccano screenshot e anteprima nelle app recenti. Il blocco sta qui e non nei singoli passi: durante
+    // la dissolvenza ce ne sono due, e quello che esce toglierebbe il blocco a quello che entra.
+    if (state.step == MfaStep.SETUP || state.step == MfaStep.CODES) SecureScreen()
+    Fading(state.step) { step ->
+        when (step) {
+            MfaStep.OVERVIEW -> FormScaffold(
+                onBack = onBack,
+                title = Res.string.mfa_title,
+                body = if (state.enabled) Res.string.mfa_on_body else Res.string.mfa_off_body,
+                error = state.error?.resolve(),
+                actions = {
+                    if (!state.enabled) PrimaryPillButton(stringResource(Res.string.mfa_enable), onClick = viewModel::startSetup, loading = state.busy)
+                    Spacer(Modifier.size(12.dp))
+                },
+            ) {
+                if (state.enabled) {
+                    GroupCard {
+                        GroupRow(stringResource(Res.string.mfa_regenerate), onClick = viewModel::openRegenerate)
+                        GroupDivider()
+                        GroupRow(stringResource(Res.string.mfa_disable), onClick = viewModel::openDisable, color = MaterialTheme.colorScheme.error, chevron = false)
+                    }
                 }
             }
+            MfaStep.SETUP -> CodeStep(
+                state = state, viewModel = viewModel, onBack = stepBack,
+                title = Res.string.mfa_setup_title, body = Res.string.mfa_setup_body, button = Res.string.mfa_setup_button,
+            ) {
+                SetupKey(state, onOpenFailed = viewModel::onOpenAppFailed)
+                EmailCode(state, viewModel)
+            }
+            MfaStep.DISABLE -> CodeStep(
+                state = state, viewModel = viewModel, onBack = stepBack,
+                title = Res.string.mfa_disable_title, body = Res.string.mfa_disable_body, button = Res.string.mfa_disable,
+                label = Res.string.mfa_disable_label, freeText = true,
+            )
+            MfaStep.REGENERATE -> CodeStep(
+                state = state, viewModel = viewModel, onBack = stepBack,
+                title = Res.string.mfa_regenerate, body = Res.string.mfa_regenerate_body, button = Res.string.mfa_regenerate_button,
+            )
+            MfaStep.CODES -> RecoveryCodes(state, viewModel, onBack = stepBack)
         }
-        MfaStep.SETUP -> CodeStep(
-            state = state, viewModel = viewModel, onBack = stepBack,
-            title = Res.string.mfa_setup_title, body = Res.string.mfa_setup_body, button = Res.string.mfa_setup_button,
-        ) {
-            SetupKey(state, onOpenFailed = viewModel::onOpenAppFailed)
-            EmailCode(state, viewModel)
-        }
-        MfaStep.DISABLE -> CodeStep(
-            state = state, viewModel = viewModel, onBack = stepBack,
-            title = Res.string.mfa_disable_title, body = Res.string.mfa_disable_body, button = Res.string.mfa_disable,
-            label = Res.string.mfa_disable_label, freeText = true,
-        )
-        MfaStep.REGENERATE -> CodeStep(
-            state = state, viewModel = viewModel, onBack = stepBack,
-            title = Res.string.mfa_regenerate, body = Res.string.mfa_regenerate_body, button = Res.string.mfa_regenerate_button,
-        )
-        MfaStep.CODES -> RecoveryCodes(state, viewModel, onBack = stepBack)
     }
 
     if (confirmLeave) {
@@ -215,9 +222,6 @@ private fun SetupKey(state: MfaUiState, onOpenFailed: (UiMessage) -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val secret = state.secret ?: return
-    // La chiave è sensibile quanto i codici di recupero: chi la vede può generare codici validi per sempre. Per
-    // questo la schermata blocca screenshot e anteprima nelle app recenti.
-    SecureScreen()
     state.otpauthUri?.let { uri ->
         OutlinedButton(
             onClick = { runCatching { uriHandler.openUri(uri) }.onFailure { onOpenFailed(UiMessage(Res.string.error_mfa_no_app)) } },
@@ -257,7 +261,6 @@ private fun EmailCode(state: MfaUiState, viewModel: MfaViewModel) {
  */
 @Composable
 private fun RecoveryCodes(state: MfaUiState, viewModel: MfaViewModel, onBack: () -> Unit) {
-    SecureScreen()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     FormScaffold(

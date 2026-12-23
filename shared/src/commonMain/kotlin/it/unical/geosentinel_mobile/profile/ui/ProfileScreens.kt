@@ -3,6 +3,7 @@
 // accedere o registrarsi. Contiene anche le schermate per cambiare nome e password e il selettore del tema.
 package it.unical.geosentinel_mobile.profile.ui
 
+import androidx.compose.animation.animateColorAsState
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
 import it.unical.geosentinel_mobile.core.ui.GlassHost
@@ -10,7 +11,6 @@ import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,18 +21,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -45,10 +38,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -161,7 +152,6 @@ import it.unical.geosentinel_mobile.core.ui.GroupRow
 import it.unical.geosentinel_mobile.core.ui.pageBottomInset
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.media.ui.AvatarPhoto
-import it.unical.geosentinel_mobile.core.ui.StatusChip
 import geosentinel_mobile.shared.generated.resources.nav_profile
 import geosentinel_mobile.shared.generated.resources.credits_title
 import geosentinel_mobile.shared.generated.resources.profile_info_section
@@ -264,9 +254,9 @@ fun ProfileScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
                                 )
-                                StatusChip(stringResource(profile.role.label()), MaterialTheme.colorScheme.primary, icon = AppIcons.Mountain)
+                                Text(stringResource(profile.role.label()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -617,7 +607,7 @@ private fun ThemeSwitch(current: ThemeMode, onSelected: (ThemeMode) -> Unit) {
     val options = ThemeMode.entries
     val thumbOffset by animateDpAsState(
         targetValue = SegmentSize * options.indexOf(current),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     )
     Box(
         Modifier
@@ -637,17 +627,18 @@ private fun ThemeSwitch(current: ThemeMode, onSelected: (ThemeMode) -> Unit) {
             options.forEach { mode ->
                 val label = stringResource(mode.label())
                 val selected = mode == current
+                val tint by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 Box(
                     modifier = Modifier
                         .size(SegmentSize)
                         .clip(CircleShape)
-                        .selectable(selected = selected, role = Role.RadioButton) { onSelected(mode) }
+                        .selectable(selected = selected, interactionSource = null, indication = null, role = Role.RadioButton) { onSelected(mode) }
                         .semantics { contentDescription = label },
                     contentAlignment = Alignment.Center,
                 ) {
                     ThemeGlyph(
                         mode = mode,
-                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = tint,
                         modifier = Modifier.size(20.dp),
                     )
                 }

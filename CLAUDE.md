@@ -20,6 +20,8 @@ gestori del parco e soccorritori. **Kotlin Multiplatform** (Android + iOS), unic
 
 **21/12: M17 fatta** (meteo su M15 del backend, worker in Go; scritta da Claude su richiesta): feature `weather/`, `LocalAreaWeather` fornito da `App`, chip nelle testate e "Meteo sul sentiero" nel dettaglio. Posizione arrotondata a 0,1° prima dell'invio, niente cache su disco (una previsione vecchia inganna), rischio alto in ambra e mai "sicuro". 464 test host, provata sull'emulatore e sull'iPhone, CI verde.
 
+**23/12: transizioni, pulizia dell'interfaccia, più vetro** (scritta da Claude su richiesta, regole in fondo a `docs/UI_GLASS_PLAN.md`): transizioni definite una volta sola nel `NavHost` (`pushed<Route.X>`, `core/ui/Motion.kt`), `Fading` e `FadingColumn` per i cambi di contenuto, cambio di tema con una fotografia che svanisce, barra in basso fuori dallo `Scaffold`. Niente effetti al tocco, maiuscoli spaziati o tessere decorative. 464 test host, provata sull'emulatore; iOS da compilare e provare.
+
 **22/12: tutte le milestone scritte (M0–M17)**, build `94b147d` sull'iPhone, provata dall'utente (login Google compreso). Le prove e le
 review non fatte sono le caselle ancora aperte in `docs/MASTER_PLAN.md`; push su iPhone mai provate (serve la chiave APNs).
 

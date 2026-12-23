@@ -2,6 +2,7 @@
 // squadre libere da scegliere, e in fondo le azioni per inviare una squadra o chiudere l'allerta.
 package it.unical.geosentinel_mobile.rescue.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
 import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
@@ -88,7 +89,7 @@ import org.koin.core.parameter.parametersOf
 import kotlin.time.Instant
 
 /** Forma delle card informative della schermata. */
-private val CardShape = RoundedCornerShape(20.dp)
+private val CardShape = RoundedCornerShape(24.dp)
 
 /**
  * Dettaglio dell'allerta [alertId] per l'operatore, aperto dalla scheda Allerte, dalla mappa o da una notifica push.
@@ -146,20 +147,25 @@ fun RescueAlertDetailScreen(alertId: String, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp),
                 ) {
-                    val loadError = state.loadError
-                    when {
-                        alert == null && loadError != null -> {
-                            Text(
-                                loadError.resolve(),
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                            PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::retry)
+                    Fading(state, key = { if (it.alert != null) 0 else if (it.loadError != null) 1 else 2 }) { state ->
+                        val alert = state.alert
+                        val loadError = state.loadError
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            when {
+                                alert == null && loadError != null -> {
+                                    Text(
+                                        loadError.resolve(),
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    )
+                                    PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::retry)
+                                }
+                                alert == null -> Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(Modifier.size(36.dp))
+                                }
+                                else -> AlertContent(alert, state, now, onSelectTeam = viewModel::selectTeam, onRetryTeams = viewModel::retryTeams)
+                            }
                         }
-                        alert == null -> Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(36.dp))
-                        }
-                        else -> AlertContent(alert, state, now, onSelectTeam = viewModel::selectTeam, onRetryTeams = viewModel::retryTeams)
                     }
                 }
             }
@@ -179,7 +185,7 @@ private fun AlertContent(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         AlertBadge(waiting = alert.status == SosAlertResponse.Status.ACTIVE)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
             Text(stringResource(Res.string.rescue_detail_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             // Lo stato può cambiare con la schermata aperta (squadra inviata da un collega, chiusura): la regione "live"

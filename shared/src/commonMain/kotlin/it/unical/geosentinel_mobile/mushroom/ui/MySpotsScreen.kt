@@ -2,6 +2,8 @@
 // prima foto del posto di sfondo e sopra il segnaposto con il nome; il tocco apre la pagina del posto (diario o feed).
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import geosentinel_mobile.shared.generated.resources.mushroom_my_spots_empty_title
+import it.unical.geosentinel_mobile.core.ui.EmptyState
 import androidx.compose.runtime.remember
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
@@ -125,7 +127,7 @@ fun MySpotsScreen(onBack: () -> Unit, onOpenSpot: (String) -> Unit) {
                 when {
                     state.items.isEmpty() && state.loading -> fullWidth("loading") { Progress() }
                     state.items.isEmpty() && state.error != null -> fullWidth("error") { ErrorWithRetry(state.error!!, viewModel::retry) }
-                    state.items.isEmpty() -> fullWidth("empty") { CenteredText(stringResource(Res.string.mushroom_my_spots_empty)) }
+                    state.items.isEmpty() -> fullWidth("empty") { EmptyState(stringResource(Res.string.mushroom_my_spots_empty_title), stringResource(Res.string.mushroom_my_spots_empty)) }
                     else -> {
                         items(state.items, key = { it.id }) { spot ->
                             SpotTile(spot, spot.speciesCode?.let(species::get), onOpen = { onOpenSpot(spot.id) })

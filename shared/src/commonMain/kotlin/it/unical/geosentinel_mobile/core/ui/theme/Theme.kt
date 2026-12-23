@@ -3,6 +3,20 @@
 // così i componenti leggono i colori da `MaterialTheme.colorScheme` e non usano valori esadecimali.
 package it.unical.geosentinel_mobile.core.ui.theme
 
+import kotlin.coroutines.cancellation.CancellationException
+import it.unical.geosentinel_mobile.core.ui.Decelerate
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -142,8 +156,7 @@ private fun appTypography(): Typography {
         bodySmall = TextStyle(fontFamily = text, fontSize = 13.sp, lineHeight = 18.sp),
         labelLarge = TextStyle(fontFamily = text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
         labelMedium = TextStyle(fontFamily = text, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
-        // Occhielli sopra i titoli (per esempio "SEZIONE" o "SENTIERO 401"): maiuscolo con spaziatura larga.
-        labelSmall = TextStyle(fontFamily = text, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+        labelSmall = TextStyle(fontFamily = text, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
     )
 }
 
@@ -202,6 +215,9 @@ fun StatusBarOverDark(overDark: Boolean?) {
     }
 }
 
+/** Durata in millisecondi della dissolvenza tra il tema chiaro e quello scuro. */
+private const val ThemeMillis = 400
+
 /**
  * Il tema dell'app. [mode] è la scelta dell'utente (Sistema, Chiaro, Scuro). Non si usano i colori dinamici di
  * Android 12 e successivi, perché il verde dell'app e il rosso dell'SOS devono restare sempre gli stessi.
@@ -216,15 +232,51 @@ fun GeoSentinelTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    // Cambio di tema in dissolvenza: si fotografa la schermata con i colori vecchi, si applica il tema nuovo una volta sola
+    // e la fotografia svanisce sopra. Animare i colori uno per uno ricomporrebbe tutta l'app a ogni fotogramma.
+    var shownDark by remember { mutableStateOf(darkTheme) }
+    var capturing by remember { mutableStateOf(false) }
+    var before by remember { mutableStateOf<ImageBitmap?>(null) }
+    val beforeAlpha = remember { Animatable(0f) }
+    val layer = rememberGraphicsLayer()
+    LaunchedEffect(darkTheme) {
+        if (darkTheme == shownDark) return@LaunchedEffect
+        try {
+            capturing = true
+            // Il primo fotogramma disegna nel livello, il secondo garantisce che sia finito.
+            repeat(2) { withFrameNanos { } }
+            before = layer.toImageBitmap()
+            beforeAlpha.snapTo(1f)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Senza fotografia (memoria, GPU) il tema cambia di colpo, come prima.
+            before = null
+        } finally {
+            capturing = false
+        }
+        shownDark = darkTheme
+        beforeAlpha.animateTo(0f, tween(ThemeMillis, easing = Decelerate))
+        before = null
+    }
     val statusBarOverDark = remember { StatusBarRequests() }
-    SystemBarsAppearance(mode, statusBarOverDark.overDark ?: darkTheme)
+    SystemBarsAppearance(mode, statusBarOverDark.overDark ?: shownDark)
     CompositionLocalProvider(LocalStatusBarOverDark provides statusBarOverDark) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            colorScheme = if (shownDark) DarkColorScheme else LightColorScheme,
             typography = appTypography(),
             shapes = AppShapes,
-            content = content,
-        )
+        ) {
+            Box(
+                Modifier.drawWithContent {
+                    // A riposo si disegna e basta: il livello si registra solo per la fotografia.
+                    if (capturing) layer.record { this@drawWithContent.drawContent() }
+                    drawContent()
+                    before?.let { drawImage(it, alpha = beforeAlpha.value) }
+                },
+                propagateMinConstraints = true,
+            ) { content() }
+        }
     }
 }
 

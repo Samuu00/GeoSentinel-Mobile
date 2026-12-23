@@ -8,12 +8,8 @@ import it.unical.geosentinel_mobile.weather.ui.WeatherChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.heading
@@ -191,7 +185,7 @@ internal fun DaylightChip(daylight: Daylight, palette: SkyPalette, modifier: Mod
     val label = daylightLabel(daylight) ?: return
     Surface(color = palette.chip, contentColor = palette.content, shape = CircleShape, modifier = modifier) {
         Row(
-            Modifier.heightIn(min = 32.dp).padding(start = 12.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+            Modifier.heightIn(min = 32.dp).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(if (daylight.remaining != null) AppIcons.Sunset else AppIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -215,13 +209,11 @@ internal val RidgeBand = 92.dp
  *
  * @param parallax di quanti pixel la testata è salita scorrendo: le creste scendono più lentamente del contenuto,
  *   e gli strati più lontani ancora più piano, per dare profondità.
- * @param rise valore da 0 a 1 per l'animazione d'ingresso, in cui le creste salgono dal basso (1 = ancora abbassate).
  * @param sheet il colore del foglio che copre il fondo con gli angoli arrotondati; null se non c'è il foglio.
  */
 internal fun Modifier.skyBackdrop(
     palette: SkyPalette,
     parallax: () -> Float = { 0f },
-    rise: () -> Float = { 0f },
     sheet: Color? = null,
 ): Modifier = drawWithCache {
     val w = size.width
@@ -244,13 +236,12 @@ internal fun Modifier.skyBackdrop(
     val lip = Path().apply { addRoundRect(RoundRect(0f, h - corner, w, h + corner, CornerRadius(corner))) }
     onDrawBehind {
         val lift = parallax().coerceAtLeast(0f)
-        val riseBy = rise() * 28.dp.toPx()
         drawRect(sky)
         stars.forEach { (p, r) -> drawCircle(Color.White.copy(alpha = 0.8f), r, p) }
         clipRect(0f, 0f, w, h) {
-            translate(top = lift * 0.45f + riseBy * 1.3f) { drawPath(far, palette.farRidge) }
-            translate(top = lift * 0.25f + riseBy) { drawPath(near, palette.nearRidge) }
-            translate(top = lift * 0.1f + riseBy * 0.6f) { drawPath(forest, palette.forest) }
+            translate(top = lift * 0.45f) { drawPath(far, palette.farRidge) }
+            translate(top = lift * 0.25f) { drawPath(near, palette.nearRidge) }
+            translate(top = lift * 0.1f) { drawPath(forest, palette.forest) }
         }
         if (sheet != null) drawPath(lip, sheet)
     }
@@ -258,8 +249,7 @@ internal fun Modifier.skyBackdrop(
 
 /**
  * La testata delle pagine principali: il cielo dell'ora, il chip della luce, il titolo grande in Archivo e, sotto
- * le creste, l'inizio del foglio su cui sta il contenuto. All'ingresso le creste salgono con un'animazione a molla
- * (assente con "Riduci movimento"); scorrendo, gli strati si muovono con un effetto di parallasse.
+ * le creste, l'inizio del foglio su cui sta il contenuto. Scorrendo, gli strati si muovono con un effetto di parallasse.
  *
  * @param intro una riga facoltativa sotto il titolo.
  * @param trailing un elemento facoltativo a destra del titolo.
@@ -284,9 +274,6 @@ internal fun SkyHeader(
     val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
     var placedTop by remember { mutableFloatStateOf(Float.NaN) }
     var firstTop by remember { mutableFloatStateOf(Float.NaN) }
-    val still = rememberReduceMotion()
-    val rise = remember { Animatable(if (still) 0f else 1f) }
-    LaunchedEffect(Unit) { rise.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessVeryLow)) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier
@@ -301,7 +288,6 @@ internal fun SkyHeader(
                     palette,
                     // Quanto è salita la testata rispetto alla posizione in cui è comparsa.
                     parallax = { if (placedTop.isNaN()) 0f else firstTop - placedTop },
-                    rise = { rise.value },
                     sheet = sheet,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -312,18 +298,14 @@ internal fun SkyHeader(
                         .widthIn(max = PageMaxWidth)
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .padding(top = topInset + if (topBar) 56.dp else 12.dp)
-                        .graphicsLayer {
-                            alpha = 1f - rise.value
-                            translationY = rise.value * 12.dp.toPx()
-                        },
+                        .padding(top = topInset + if (topBar) 56.dp else 12.dp),
                 ) {
                     // A capo se non entrano sulla stessa riga (testo grande).
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DaylightChip(daylight, palette)
                         WeatherChip(palette, night = daylight.phase == SkyPhase.NIGHT)
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             title,

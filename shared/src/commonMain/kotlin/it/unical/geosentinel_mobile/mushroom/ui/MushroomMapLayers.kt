@@ -1,6 +1,8 @@
 // Posti dei funghi sulla mappa principale: i bollini, la card del posto toccato e il menu della pressione lunga.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.MapCardShape
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -20,7 +22,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -55,7 +56,6 @@ import it.unical.geosentinel_mobile.core.location.toPosition
 import it.unical.geosentinel_mobile.core.ui.AppIcons
 import it.unical.geosentinel_mobile.core.ui.TonalPillButton
 import it.unical.geosentinel_mobile.core.ui.UiMessage
-import it.unical.geosentinel_mobile.core.ui.islandShadow
 import it.unical.geosentinel_mobile.core.ui.resolve
 import it.unical.geosentinel_mobile.core.ui.theme.MarkerMushroom
 import it.unical.geosentinel_mobile.trail.ui.fadeInFrom
@@ -123,11 +123,7 @@ fun MushroomSpotCard(
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLowest,
-        modifier = modifier.widthIn(max = 420.dp).islandShadow(MaterialTheme.shapes.large).semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
+    GlassSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).background(MarkerMushroom, CircleShape), contentAlignment = Alignment.Center) {
@@ -136,7 +132,7 @@ fun MushroomSpotCard(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     SpotTitle(species)
-                    Text(stringResource(Res.string.mushroom_found_on, formatDay(spot.foundOn)), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(stringResource(Res.string.mushroom_found_on, formatDay(spot.foundOn)), style = MaterialTheme.typography.bodyMedium)
                 }
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(30.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
@@ -146,8 +142,8 @@ fun MushroomSpotCard(
             }
             Column(Modifier.padding(end = 12.dp)) {
                 spot.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp)) }
-                SpotBadgeRow(spot, Modifier.padding(top = 10.dp))
-                message?.let { Text(it.resolve(), style = MaterialTheme.typography.bodySmall, color = colors.error, modifier = Modifier.padding(top = 8.dp)) }
+                SpotBadgeRow(spot, Modifier.padding(top = 12.dp))
+                message?.let { Text(it.resolve(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
                 // Diario (posto proprio e privato) o feed (posto pubblico) nella pagina del posto.
                 Spacer(Modifier.size(12.dp))
                 // Azione principale della card: pulsante pieno, così non si confonde con le etichette di stato sopra.
@@ -165,7 +161,7 @@ fun MushroomSpotCard(
 @Composable
 internal fun SpotTitle(species: SpeciesResponse?) {
     Text(species?.commonNameIt ?: stringResource(Res.string.mushroom_species_unknown), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    species?.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    species?.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic) }
 }
 
 /**
@@ -177,19 +173,19 @@ internal fun SpotBadgeRow(spot: SpotResponse, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         spotBadges(spot).forEach { badge ->
-            val (text, icon, content) = when (badge) {
-                SpotBadge.PRIVATE -> Triple(Res.string.mushroom_badge_private, AppIcons.Lock, colors.onSurfaceVariant)
-                SpotBadge.PUBLIC -> Triple(Res.string.mushroom_badge_public, AppIcons.Users, colors.onSurfaceVariant)
-                SpotBadge.HIDDEN_BY_PARK -> Triple(Res.string.mushroom_badge_hidden, AppIcons.Alert, colors.error)
+            val (text, icon) = when (badge) {
+                SpotBadge.PRIVATE -> Pair(Res.string.mushroom_badge_private, AppIcons.Lock)
+                SpotBadge.PUBLIC -> Pair(Res.string.mushroom_badge_public, AppIcons.Users)
+                SpotBadge.HIDDEN_BY_PARK -> Pair(Res.string.mushroom_badge_hidden, AppIcons.Alert)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .border(1.dp, if (badge == SpotBadge.HIDDEN_BY_PARK) colors.error else colors.outlineVariant, CircleShape)
-                    .padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                    .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(14.dp))
-                Text(stringResource(text), style = MaterialTheme.typography.labelMedium, color = content, modifier = Modifier.padding(start = 5.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(stringResource(text), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
             }
         }
     }

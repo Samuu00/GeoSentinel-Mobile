@@ -83,7 +83,7 @@ private val TileCorner = 16.dp
 private val TileShape = RoundedCornerShape(TileCorner)
 
 /** Forma della barra "Scatta | Galleria", con gli stessi angoli da 20 dp dei campi dei form. */
-private val BarShape = RoundedCornerShape(20.dp)
+private val BarShape = RoundedCornerShape(24.dp)
 
 /**
  * Mostra le foto della segnalazione come miniature, ognuna con un badge nell'angolo che ne indica lo stato: anello
@@ -123,8 +123,8 @@ internal fun HazardPhotos(
         if (photos.size < MAX_HAZARD_PHOTOS) AddBar(onTakePhoto, onPickPhoto)
         // FlowRow va a capo invece di scorrere in orizzontale, così nessuna miniatura resta tagliata sul bordo.
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             photos.forEachIndexed { index, photo ->
                 PhotoTile(
@@ -255,8 +255,8 @@ private fun PhotoTile(number: Int, photo: PhotoUpload, onRetry: () -> Unit, onRe
 }
 
 /**
- * Badge circolare con lo stato della foto. Il passaggio da uno stato all'altro usa una piccola animazione a molla, così
- * la spunta "scatta" dentro quando la foto è arrivata. Le icone sono decorative: lo stato è già nella descrizione
+ * Badge circolare con lo stato della foto. Il passaggio da uno stato all'altro è una breve dissolvenza in cui il
+ * simbolo nuovo cresce al suo posto. Le icone sono decorative: lo stato è già nella descrizione
  * della miniatura.
  */
 @Composable
@@ -265,7 +265,7 @@ private fun StatusBadge(status: PhotoStatus, modifier: Modifier) {
     AnimatedContent(
         targetState = status,
         transitionSpec = {
-            (scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), initialScale = 0.4f) + fadeIn())
+            (scaleIn(spring(stiffness = Spring.StiffnessMedium), initialScale = 0.8f) + fadeIn())
                 .togetherWith(fadeOut(tween(90)))
         },
         modifier = modifier,

@@ -2,6 +2,7 @@
 // soggiorno, prenotazioni in arrivo e passate, avvisi dei rifiuti e foglio delle azioni su una prenotazione).
 package it.unical.geosentinel_mobile.refuge.ui
 
+import it.unical.geosentinel_mobile.core.ui.GroupIconIndent
 import geosentinel_mobile.shared.generated.resources.ski_passes_tab
 import it.unical.geosentinel_mobile.ski.ui.skiPassItems
 import it.unical.geosentinel_mobile.ski.ui.SkiPassDialogs
@@ -55,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -139,7 +139,6 @@ import it.unical.geosentinel_mobile.media.data.MediaRepository
 import it.unical.geosentinel_mobile.media.ui.photoRequest
 import it.unical.geosentinel_mobile.media.ui.rememberSignedUrl
 import it.unical.geosentinel_mobile.core.db.QueuedBooking
-import it.unical.geosentinel_mobile.core.db.RefusedBooking
 import it.unical.geosentinel_mobile.trail.ui.DefaultArea
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -322,20 +321,19 @@ private fun LazyListScope.exploreItems(
                     stringResource(if (list.nearMe) Res.string.refuges_near_me else Res.string.refuges_near_area),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 8.dp),
+                    modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp),
                 )
             }
             // Una card per elemento: la lista è lazy, quindi le copertine si chiedono solo per le card che entrano in
             // vista.
-            itemsIndexed(list.refuges, key = { _, refuge -> "refuge-" + refuge.id }) { index, refuge ->
+            itemsIndexed(list.refuges, key = { _, refuge -> "refuge-" + refuge.id }) { _, refuge ->
                 LaunchedEffect(refuge.id) { onCover(refuge.id) }
                 RefugeCard(
                     refuge,
                     from = list.from,
                     cover = covers[refuge.id],
                     coverKnown = refuge.id in covers,
-                    index = index,
-                    modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                    modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp),
                 ) { onOpenRefuge(refuge.id) }
             }
         }
@@ -344,7 +342,7 @@ private fun LazyListScope.exploreItems(
 
 /**
  * Card di un rifugio in stile cartolina: la foto in testa con la distanza da [from] in un chip, sotto il nome, quota,
- * posti e stagione. Tutta la card apre il dettaglio. [index] serve per l'entrata a cascata delle card; [coverKnown]
+ * posti e stagione. Tutta la card apre il dettaglio. [coverKnown]
  * dice se la risposta sulla copertina è già arrivata.
  */
 @Composable
@@ -353,12 +351,11 @@ private fun RefugeCard(
     from: GeoPoint,
     cover: MediaResponse?,
     coverKnown: Boolean,
-    index: Int,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    TapCard(onClick = onClick, modifier = modifier, index = index, onClickLabel = stringResource(Res.string.refuge_open)) {
+    TapCard(onClick = onClick, modifier = modifier, onClickLabel = stringResource(Res.string.refuge_open)) {
         Box {
             Cover(cover, loading = !coverKnown)
             Surface(
@@ -374,20 +371,17 @@ private fun RefugeCard(
                 }
             }
         }
-        Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(refuge.name, style = MaterialTheme.typography.titleLarge)
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Mountain, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    MetaLine(
-                        listOf(
-                            refuge.altitudeM?.let { stringResource(Res.string.refuge_altitude, it) },
-                            pluralStringResource(Res.plurals.refuge_beds, refuge.capacity, refuge.capacity),
-                            refuge.season,
-                        ),
-                    )
-                }
+                MetaLine(
+                    listOf(
+                        refuge.altitudeM?.let { stringResource(Res.string.refuge_altitude, it) },
+                        pluralStringResource(Res.plurals.refuge_beds, refuge.capacity, refuge.capacity),
+                        refuge.season,
+                    ),
+                    Modifier.padding(top = 4.dp),
+                )
             }
             // Prezzo a persona per notte in evidenza a destra, come nelle app di prenotazione.
             refuge.pricePerNightCents?.let { cents ->
@@ -665,7 +659,7 @@ private fun NextStay(booking: BookingResponse, refuge: RefugeResponse?, today: L
                     TonalPillButton(
                         stringResource(Res.string.refuge_directions),
                         onClick = { directions(refuge.name, refuge.location.lat, refuge.location.lon) },
-                        icon = AppIcons.MapPin,
+                        icon = AppIcons.Navigation,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -767,15 +761,15 @@ private fun BookingActionsSheet(
                 GroupCard {
                     GroupRow(stringResource(Res.string.refuge_open), icon = AppIcons.House, onClick = { close(onOpenRefuge) })
                     if (refuge != null) {
-                        GroupDivider(60.dp)
+                        GroupDivider(GroupIconIndent)
                         GroupRow(
                             stringResource(Res.string.refuge_directions),
-                            icon = AppIcons.MapPin,
+                            icon = AppIcons.Navigation,
                             chevron = false,
                             onClick = { close { directions(refuge.name, refuge.location.lat, refuge.location.lon) } },
                         )
                         refuge.phone?.let { phone ->
-                            GroupDivider(60.dp)
+                            GroupDivider(GroupIconIndent)
                             GroupRow(stringResource(Res.string.refuge_call), icon = AppIcons.Phone, chevron = false, onClick = { dial(phone) })
                         }
                     }

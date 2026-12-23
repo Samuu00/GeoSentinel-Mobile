@@ -3,6 +3,13 @@
 // una barra fissa apre il foglio "Prenota".
 package it.unical.geosentinel_mobile.refuge.ui
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
+import it.unical.geosentinel_mobile.core.ui.Fading
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
+import it.unical.geosentinel_mobile.core.ui.DetailHeroHeight
 import it.unical.geosentinel_mobile.core.ui.glassMapOptions
 import it.unical.geosentinel_mobile.core.ui.GlassHost
 import geosentinel_mobile.shared.generated.resources.booking_guests_count
@@ -23,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
@@ -65,7 +71,6 @@ import coil3.compose.AsyncImage
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.booking_open
 import geosentinel_mobile.shared.generated.resources.refuge_about_title
-import geosentinel_mobile.shared.generated.resources.refuge_altitude
 import geosentinel_mobile.shared.generated.resources.refuge_amenities_title
 import geosentinel_mobile.shared.generated.resources.refuge_amenity_dogs_allowed
 import geosentinel_mobile.shared.generated.resources.refuge_amenity_drinking_water
@@ -82,15 +87,12 @@ import geosentinel_mobile.shared.generated.resources.refuge_directions
 import geosentinel_mobile.shared.generated.resources.refuge_few_beds
 import geosentinel_mobile.shared.generated.resources.refuge_free_beds
 import geosentinel_mobile.shared.generated.resources.refuge_full
-import geosentinel_mobile.shared.generated.resources.refuge_full_tonight
 import geosentinel_mobile.shared.generated.resources.refuge_manage_title
-import geosentinel_mobile.shared.generated.resources.refuge_next_free
 import geosentinel_mobile.shared.generated.resources.refuge_nights_title
 import geosentinel_mobile.shared.generated.resources.refuge_photo_count
 import geosentinel_mobile.shared.generated.resources.refuge_read_less
 import geosentinel_mobile.shared.generated.resources.refuge_read_more
 import geosentinel_mobile.shared.generated.resources.refuge_tonight
-import geosentinel_mobile.shared.generated.resources.refuge_tonight_lower
 import geosentinel_mobile.shared.generated.resources.refuge_trails_title
 import geosentinel_mobile.shared.generated.resources.staff_capacity_edit
 import geosentinel_mobile.shared.generated.resources.staff_price_edit
@@ -108,7 +110,6 @@ import it.unical.geosentinel_mobile.api.model.MediaResponse
 import it.unical.geosentinel_mobile.api.model.RefugeResponse
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.toPosition
-import it.unical.geosentinel_mobile.core.ui.BackButton
 import it.unical.geosentinel_mobile.core.ui.CompactBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -118,7 +119,6 @@ import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.GroupDivider
 import it.unical.geosentinel_mobile.core.ui.GroupRow
 import it.unical.geosentinel_mobile.core.ui.LoadingMore
-import it.unical.geosentinel_mobile.core.ui.MetaLine
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.core.ui.SectionHeader
@@ -154,12 +154,10 @@ import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.style.TextAlign
-import it.unical.geosentinel_mobile.core.ui.cardShadow
 import geosentinel_mobile.shared.generated.resources.booking_less
 import geosentinel_mobile.shared.generated.resources.booking_more
 import geosentinel_mobile.shared.generated.resources.refuge_nights_tap
@@ -169,13 +167,11 @@ import it.unical.geosentinel_mobile.trail.data.ElevationRepository
 import androidx.compose.runtime.produceState
 import it.unical.geosentinel_mobile.trail.ui.isSourceCredit
 import it.unical.geosentinel_mobile.core.ui.Stat
-import it.unical.geosentinel_mobile.core.ui.StatTiles
+import it.unical.geosentinel_mobile.core.ui.StatStrip
 import geosentinel_mobile.shared.generated.resources.stat_altitude
 import geosentinel_mobile.shared.generated.resources.stat_beds
 import geosentinel_mobile.shared.generated.resources.stat_season
 
-/** Altezza della testata con la foto o la mappa. */
-private val HeroHeight = 320.dp
 /** Quanto il pannello del contenuto sale sopra la foto; è anche il raggio dei suoi angoli alti arrotondati. */
 private val PanelLip = 28.dp
 /** Zoom della mappa in testata, che mostra il rifugio con paesi e strade attorno. */
@@ -185,7 +181,7 @@ private const val LargeTextScale = 1.3f
 
 /**
  * Pagina del rifugio [refugeId]. In alto le foto (o la mappa, se non ce ne sono) da bordo a bordo; sotto, un pannello
- * con il nome, le tessere di quota, posti e stagione, i pulsanti "Chiama" e "Indicazioni", subito la disponibilità
+ * con il nome, i dati di quota, posti e stagione, i pulsanti "Chiama" e "Indicazioni", subito la disponibilità
  * delle prossime notti (ogni giorno apre "Prenota" da quella data), poi descrizione, servizi, sentieri vicini e, per
  * chi gestisce il rifugio, la sezione di gestione. In basso, fissa, c'è la barra con il numero di persone e
  * "Prenota", che apre [BookingSheet].
@@ -225,16 +221,16 @@ fun RefugeDetailScreen(
     GlassHost(
         Modifier.fillMaxSize(),
         overlay = {
-            if (collapsed && loaded != null) CompactBar(loaded.name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack)
+            CompactBar(loaded?.name.orEmpty(), collapsed && loaded != null, onBack, actions = null)
             // L'azione principale sta in basso, nella zona raggiungibile con il pollice.
-            if (loaded != null) {
-                StickyActionBar(Modifier.align(Alignment.BottomCenter)) {
-                    BookBar(guests = guests, maxGuests = minOf(loaded.capacity, MaxGuestsPerBooking), onGuests = { guests = it }) { sheetArrival = "" }
+            AnimatedVisibility(loaded != null, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+                StickyActionBar {
+                    BookBar(guests = guests, maxGuests = minOf(loaded?.capacity ?: 1, MaxGuestsPerBooking), onGuests = { guests = it }) { sheetArrival = "" }
                 }
             }
         },
     ) {
-        LazyColumn(
+        FadingColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
             // Spazio in fondo per non finire sotto la barra fissa.
@@ -244,7 +240,7 @@ fun RefugeDetailScreen(
             when (val refuge = state.refuge) {
                 Section.Loading, Section.Hidden -> item(key = "skeleton") { DetailSkeleton() }
                 is Section.Failed -> item(key = "error") {
-                    Spacer(Modifier.height(HeroHeight / 2))
+                    Spacer(Modifier.height(DetailHeroHeight / 2))
                     ErrorState(refuge.message.resolve(), onRetry = viewModel::retry)
                 }
                 is Section.Loaded -> {
@@ -264,10 +260,12 @@ fun RefugeDetailScreen(
                         }
                     }
                     item(key = "nights") {
-                        when (val nights = state.nights) {
-                            Section.Loading, Section.Hidden -> LoadingMore()
-                            is Section.Failed -> ErrorState(nights.message.resolve(), onRetry = viewModel::retry, compact = true)
-                            is Section.Loaded -> NightStrip(nights.value) { date -> sheetArrival = date.toString() }
+                        Fading(state.nights, key = { it::class }) { nights ->
+                            when (nights) {
+                                Section.Loading, Section.Hidden -> LoadingMore()
+                                is Section.Failed -> ErrorState(nights.message.resolve(), onRetry = viewModel::retry, compact = true)
+                                is Section.Loaded -> NightStrip(nights.value) { date -> sheetArrival = date.toString() }
+                            }
                         }
                     }
                     // Le righe della descrizione che citano le fonti (OpenStreetMap, copyright) si tolgono: le
@@ -366,7 +364,7 @@ private fun BookingHost(refuge: RefugeResponse, arrival: String, guests: Int, on
 @Composable
 private fun Hero(refuge: RefugeResponse, photos: List<MediaResponse>) {
     val background = MaterialTheme.colorScheme.background
-    Box(Modifier.fillMaxWidth().height(HeroHeight)) {
+    Box(Modifier.fillMaxWidth().height(DetailHeroHeight)) {
         if (photos.isEmpty()) MapHero(refuge) else Gallery(photos)
         // Inizio del pannello che sale sulla foto: una fascia con gli angoli alti arrotondati nel colore della pagina.
         Box(
@@ -420,7 +418,7 @@ private fun Gallery(photos: List<MediaResponse>) {
                 .clip(CircleShape)
                 .background(colors.inverseSurface.copy(alpha = 0.6f))
             if (photos.size <= 5) {
-                Row(pill.padding(horizontal = 10.dp, vertical = 8.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(pill.padding(horizontal = 12.dp, vertical = 8.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(photos.size) { index ->
                         val current = index == pager.currentPage
                         Box(Modifier.size(6.dp).background(colors.inverseOnSurface.copy(alpha = if (current) 1f else 0.5f), CircleShape))
@@ -431,7 +429,7 @@ private fun Gallery(photos: List<MediaResponse>) {
                     stringResource(Res.string.refuge_photo_count, pager.currentPage + 1, photos.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.inverseOnSurface,
-                    modifier = pill.padding(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = pill.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
         }
@@ -472,7 +470,7 @@ private fun MapHero(refuge: RefugeResponse) {
     }
 }
 
-/** Nome del rifugio in grande e, sotto, le tessere con i dati disponibili: quota, posti e stagione. */
+/** Nome del rifugio in grande e, sotto, i dati disponibili: quota, posti e stagione. */
 @Composable
 private fun Title(refuge: RefugeResponse) {
     // Si usa la quota del rifugio; se manca (succede per i rifugi importati) si ricava dai dati di elevazione nel
@@ -483,7 +481,7 @@ private fun Title(refuge: RefugeResponse) {
     }
     Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp)) {
         Text(refuge.name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-        // Senza prezzo una riga sotto il nome dice di chiederlo al rifugio; con il prezzo c'è la tessera "Notte".
+        // Senza prezzo una riga sotto il nome dice di chiederlo al rifugio; con il prezzo c'è il dato "Notte".
         if (refuge.pricePerNightCents == null) {
             Text(
                 stringResource(Res.string.refuge_price_ask),
@@ -492,7 +490,7 @@ private fun Title(refuge: RefugeResponse) {
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        StatTiles(
+        StatStrip(
             listOfNotNull(
                 altitude?.let { Stat(stringResource(Res.string.stat_altitude), formatThousands(it), "m") },
                 Stat(stringResource(Res.string.stat_beds), refuge.capacity.toString()),
@@ -510,8 +508,8 @@ private fun formatThousands(value: Int): String =
     value.toString().reversed().chunked(3).joinToString(" ").reversed()
 
 /**
- * Pulsanti "Chiama" (solo se il rifugio ha un numero) e "Indicazioni", affiancati a metà larghezza. Le indicazioni
- * usano il percorso calcolato dall'app ([LocalDirections]). Senza numero, "Indicazioni" resta comunque largo metà.
+ * Pulsanti "Chiama" (solo se il rifugio ha un numero) e "Indicazioni", affiancati. Le indicazioni
+ * usano il percorso calcolato dall'app ([LocalDirections]). Senza numero, "Indicazioni" prende tutta la larghezza.
  */
 @Composable
 private fun Contacts(refuge: RefugeResponse) {
@@ -527,10 +525,9 @@ private fun Contacts(refuge: RefugeResponse) {
         TonalPillButton(
             stringResource(Res.string.refuge_directions),
             onClick = { directions(refuge.name, refuge.location.lat, refuge.location.lon) },
-            icon = AppIcons.MapPin,
+            icon = AppIcons.Navigation,
             modifier = Modifier.weight(1f),
         )
-        if (refuge.phone == null) Spacer(Modifier.weight(1f))
     }
 }
 
@@ -583,7 +580,7 @@ private fun NightCell(night: NightAvailability, tonight: Boolean, onClick: () ->
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Text(
-            (if (tonight) stringResource(Res.string.refuge_tonight) else stringResource(night.date.weekday())).uppercase(),
+            stringResource(if (tonight) Res.string.refuge_tonight else night.date.weekday()),
             style = MaterialTheme.typography.labelSmall,
             color = if (tonight) content else colors.onSurfaceVariant,
         )
@@ -616,10 +613,9 @@ private fun NightCell(night: NightAvailability, tonight: Boolean, onClick: () ->
  */
 @Composable
 private fun BookBar(guests: Int, maxGuests: Int, onGuests: (Int) -> Unit, onBook: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val guestsLabel = pluralStringResource(Res.plurals.booking_guests_count, guests, guests)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = CircleShape, color = colors.surfaceContainerLowest, modifier = Modifier.cardShadow(CircleShape)) {
+        GlassSurface(elevation = 6.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = false) { }) {
                 IconButton(onClick = { onGuests(guests - 1) }, enabled = guests > 1, modifier = Modifier.size(56.dp)) {
                     Icon(AppIcons.Minus, contentDescription = stringResource(Res.string.booking_less))
@@ -711,7 +707,7 @@ private fun RefugeResponse.Amenities.label(): StringResource? = when (this) {
 @Composable
 private fun DetailSkeleton() {
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(HeroHeight).skeleton(RectangleShape))
+        Box(Modifier.fillMaxWidth().height(DetailHeroHeight).skeleton(RectangleShape))
         Column(Modifier.padding(20.dp)) {
             Box(Modifier.fillMaxWidth(0.65f).height(28.dp).skeleton())
             Spacer(Modifier.height(12.dp))

@@ -3,6 +3,8 @@
 // stesso aspetto e lo stesso comportamento (accessibilità, tastiera, safe area).
 package it.unical.geosentinel_mobile.core.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -189,12 +191,10 @@ fun PrimaryPillButton(
     icon: ImageVector? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
         shape = CircleShape,
-        interactionSource = interaction,
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.tertiary,
             contentColor = colors.onTertiary,
@@ -204,8 +204,7 @@ fun PrimaryPillButton(
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
         modifier = modifier
             .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = 56.dp)
-            .pressScale(interaction),
+            .heightIn(min = 56.dp),
     ) {
         if (loading) {
             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = colors.onSurfaceVariant)
@@ -213,7 +212,7 @@ fun PrimaryPillButton(
             if (icon != null) {
                 // Icona decorativa: l'azione è già scritta accanto, quindi i lettori di schermo la ignorano.
                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
             }
             SingleLineLabel(text, MaterialTheme.typography.titleMedium)
         }
@@ -267,15 +266,13 @@ internal fun TonalPillButton(
     enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        interactionSource = interaction,
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-        modifier = modifier.heightIn(min = 48.dp).pressScale(interaction),
+        modifier = modifier.heightIn(min = 48.dp),
     ) {
         if (icon != null) {
             // Icona decorativa: l'azione è già scritta accanto.
@@ -283,6 +280,28 @@ internal fun TonalPillButton(
             Spacer(Modifier.size(8.dp))
         }
         SingleLineLabel(text, MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * Pulsante di vetro per l'azione secondaria nella barra fissa in fondo ai dettagli, accanto a [PrimaryPillButton]. Solo
+ * sopra un contenuto che scorre: dentro la pagina si usa [TonalPillButton].
+ */
+@Composable
+internal fun GlassPillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    GlassSurface(modifier.heightIn(min = 56.dp), elevation = 6.dp) {
+        Row(
+            Modifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                // Icona decorativa: l'azione è già scritta accanto.
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            SingleLineLabel(text, MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
@@ -357,7 +376,7 @@ internal fun FormScaffold(
                             modifier = Modifier
                                 .widthIn(max = 480.dp)
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
+                                .padding(horizontal = 20.dp)
                                 .padding(top = topInset + 72.dp)
                                 .semantics { heading() },
                         )
@@ -368,14 +387,14 @@ internal fun FormScaffold(
                     // Spazio per il pulsante Indietro.
                     Spacer(Modifier.height(60.dp))
                 }
-                Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp)) {
+                Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
                     if (!brand) {
                         Text(stringResource(title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-                        Spacer(Modifier.size(10.dp))
+                        Spacer(Modifier.size(8.dp))
                     }
                     Text(stringResource(body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.size(28.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) { content() }
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
                     Spacer(Modifier.size(24.dp))
                 }
             }

@@ -2,6 +2,8 @@
 // modifica, form del nuovo ticket, più le etichette di stato e priorità.
 package it.unical.geosentinel_mobile.staff.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
@@ -12,7 +14,6 @@ import geosentinel_mobile.shared.generated.resources.ticket_status_unknown
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,8 +33,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,9 +42,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -154,10 +150,12 @@ fun ManagementScreen(onOpenTrail: (String) -> Unit, onOpenTicket: (String) -> Un
             onResetMfa?.let { ManageLink(stringResource(Res.string.staff_mfa_reset_title), onClick = it) }
         }
     }
-    if (tickets) {
-        TicketListScreen(onOpenTicket = onOpenTicket, tabs = tabs)
-    } else {
-        HazardQueueScreen(trailId = null, onBack = null, onOpenTrail = onOpenTrail, tabs = tabs)
+    Fading(tickets, Modifier.fillMaxSize()) { onTickets ->
+        if (onTickets) {
+            TicketListScreen(onOpenTicket = onOpenTicket, tabs = tabs)
+        } else {
+            HazardQueueScreen(trailId = null, onBack = null, onOpenTrail = onOpenTrail, tabs = tabs)
+        }
     }
 }
 
@@ -189,7 +187,7 @@ private fun TicketListScreen(onOpenTicket: (String) -> Unit, tabs: @Composable (
     val listState = rememberLazyListState()
     val skyState = remember { SkyBarState() }
     GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.ticket_list_title), skyState, listState::headerScroll, null) }) {
-    LazyColumn(
+    FadingColumn(
         state = listState,
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = PaddingValues(bottom = 24.dp + pageBottomInset()),
@@ -330,24 +328,28 @@ fun TicketDetailScreen(ticketId: String, onBack: () -> Unit, onOpenTrail: (Strin
             // Spazio per il pulsante tondo Indietro sotto la barra di stato: questa pagina non ha la testata col paesaggio.
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.safeDrawing))
             Spacer(Modifier.height(56.dp))
-            when {
-                ticket == null && loadError != null -> Message(text = loadError.resolve(), isError = true) {
-                    PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::reload)
-                }
-                ticket == null -> CenteredProgress()
-                else -> Column(
-                    Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    TicketInfo(ticket, state.me, onOpenTrail)
-                    FormErrorBanner(state.actionError?.resolve())
-                    val draft = state.draft
-                    if (draft != null) {
-                        EditForm(draft, state.busy, viewModel)
-                    } else {
-                        Actions(ticket, state, viewModel, onCancel = { confirmCancel = true })
+            Fading(state, key = { if (it.ticket != null) 0 else if (it.loadError != null) 1 else 2 }) { state ->
+                val ticket = state.ticket
+                val loadError = state.loadError
+                when {
+                    ticket == null && loadError != null -> Message(text = loadError.resolve(), isError = true) {
+                        PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::reload)
                     }
-                    Spacer(Modifier.height(24.dp + WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()))
+                    ticket == null -> CenteredProgress()
+                    else -> Column(
+                        Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TicketInfo(ticket, state.me, onOpenTrail)
+                        FormErrorBanner(state.actionError?.resolve())
+                        val draft = state.draft
+                        Fading(draft, key = { it != null }) { shown ->
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (shown != null) EditForm(shown, state.busy, viewModel) else Actions(ticket, state, viewModel, onCancel = { confirmCancel = true })
+                            }
+                        }
+                        Spacer(Modifier.height(24.dp + WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()))
+                    }
                 }
             }
         }
@@ -376,7 +378,7 @@ fun TicketDetailScreen(ticketId: String, onBack: () -> Unit, onOpenTrail: (Strin
 private fun TicketInfo(ticket: TicketResponse, me: String?, onOpenTrail: (String) -> Unit) {
     Column {
         Text(ticket.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(stringResource(statusLabel(ticket.status.value)))
             Chip(stringResource(Res.string.ticket_priority_label, stringResource(priorityLabel(ticket.priority.value))))
         }
@@ -391,7 +393,7 @@ private fun TicketInfo(ticket: TicketResponse, me: String?, onOpenTrail: (String
             listOfNotNull(ticket.place(), stringResource(assignee), opened, resolved).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 12.dp),
         )
         ticket.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
@@ -529,7 +531,7 @@ private fun Chip(text: String) {
         text,
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }
 

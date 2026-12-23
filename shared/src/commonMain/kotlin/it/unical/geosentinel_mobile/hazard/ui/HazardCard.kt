@@ -1,7 +1,8 @@
 // Card che compare sopra la mappa quando l'utente tocca il simbolo di un pericolo.
 package it.unical.geosentinel_mobile.hazard.ui
 
-import androidx.compose.foundation.BorderStroke
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
+import it.unical.geosentinel_mobile.core.ui.MapCardShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,14 +44,7 @@ import it.unical.geosentinel_mobile.core.ui.AppIcons
  */
 @Composable
 fun HazardCard(hazard: HazardResponse, onOpenTrail: (() -> Unit)?, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 3.dp,
-        modifier = modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
+    GlassSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             // Icona decorativa (contentDescription null): tipo e gravità sono già scritti accanto.
             Icon(
@@ -69,7 +62,6 @@ fun HazardCard(hazard: HazardResponse, onOpenTrail: (() -> Unit)?, onClose: () -
                 Text(
                     if (hazard.status == HazardResponse.Status.SUBMITTED) severity + " · " + stringResource(hazard.status.label()) else severity,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
                 )
                 hazard.description?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -83,7 +75,7 @@ fun HazardCard(hazard: HazardResponse, onOpenTrail: (() -> Unit)?, onClose: () -
                 HazardPhotoStrip(hazard.id, Modifier.padding(top = 8.dp))
                 if (onOpenTrail != null) {
                     TextButton(onClick = onOpenTrail, contentPadding = PaddingValues(horizontal = 0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(Res.string.poi_open_trail), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(Res.string.poi_open_trail), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

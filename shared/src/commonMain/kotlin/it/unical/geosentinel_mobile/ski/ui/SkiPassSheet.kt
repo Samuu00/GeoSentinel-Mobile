@@ -299,7 +299,7 @@ private fun SkiPriceSummary(resort: SkiResortResponse, days: Int, skiers: Int) {
     GroupCard(Modifier.padding(bottom = 16.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         ) {
             if (price == null || total == null) {
                 Text(stringResource(Res.string.ski_price_ask), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)

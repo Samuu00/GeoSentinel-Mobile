@@ -3,6 +3,7 @@
 // risultato è solo un aiuto, mai un via libera al consumo. La parola "commestibile" qui non compare mai.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
@@ -113,26 +114,30 @@ fun RecognizeMushroomScreen(onBack: () -> Unit) {
         item(key = "content") {
             Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp)) {
                 Disclaimer()
-                when (val model = state.model) {
-                    ModelState.Loading -> Waiting(stringResource(Res.string.mushroom_recognize_loading))
-                    ModelState.Unsupported -> Note(stringResource(Res.string.mushroom_recognize_unsupported))
-                    ModelState.Unavailable -> Note(stringResource(Res.string.mushroom_recognize_unavailable))
-                    is ModelState.Failed -> {
-                        Note(model.message.resolve(), isError = true)
-                        PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::loadModel, fill = false)
-                    }
-                    is ModelState.Ready -> {
-                        GroupHeader(stringResource(Res.string.mushroom_recognize_photo_section))
-                        GroupCard {
-                            takePhoto?.let {
-                                GroupRow(stringResource(Res.string.mushroom_take_photo), onClick = it, icon = AppIcons.Camera, enabled = !state.analysing, chevron = false)
-                                GroupDivider(16.dp)
+                Fading(state.model, key = { it::class }) { model ->
+                    Column(Modifier.fillMaxWidth()) {
+                        when (model) {
+                            ModelState.Loading -> Waiting(stringResource(Res.string.mushroom_recognize_loading))
+                            ModelState.Unsupported -> Note(stringResource(Res.string.mushroom_recognize_unsupported))
+                            ModelState.Unavailable -> Note(stringResource(Res.string.mushroom_recognize_unavailable))
+                            is ModelState.Failed -> {
+                                Note(model.message.resolve(), isError = true)
+                                PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::loadModel, fill = false)
                             }
-                            GroupRow(stringResource(Res.string.mushroom_add_photo), onClick = pickPhoto, icon = AppIcons.Plus, enabled = !state.analysing, chevron = false)
-                        }
-                        when {
-                            state.analysing -> Waiting(stringResource(Res.string.mushroom_recognize_analysing))
-                            state.error != null -> Note(state.error!!.resolve(), isError = true)
+                            is ModelState.Ready -> {
+                                GroupHeader(stringResource(Res.string.mushroom_recognize_photo_section))
+                                GroupCard {
+                                    takePhoto?.let {
+                                        GroupRow(stringResource(Res.string.mushroom_take_photo), onClick = it, icon = AppIcons.Camera, enabled = !state.analysing, chevron = false)
+                                        GroupDivider(16.dp)
+                                    }
+                                    GroupRow(stringResource(Res.string.mushroom_add_photo), onClick = pickPhoto, icon = AppIcons.Plus, enabled = !state.analysing, chevron = false)
+                                }
+                                when {
+                                    state.analysing -> Waiting(stringResource(Res.string.mushroom_recognize_analysing))
+                                    state.error != null -> Note(state.error!!.resolve(), isError = true)
+                                }
+                            }
                         }
                     }
                 }
@@ -310,7 +315,7 @@ private fun Alert(title: String, body: String, background: Color, content: Color
 private fun Waiting(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
     }
 }
 

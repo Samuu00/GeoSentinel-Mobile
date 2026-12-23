@@ -3,6 +3,8 @@
 // descrizione dei sentieri importati da OpenStreetMap.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
+import it.unical.geosentinel_mobile.core.ui.DetailHeroHeight
 import it.unical.geosentinel_mobile.core.ui.CappedTextScale
 import it.unical.geosentinel_mobile.weather.ui.weatherToday
 import it.unical.geosentinel_mobile.weather.ui.shownDays
@@ -11,7 +13,6 @@ import geosentinel_mobile.shared.generated.resources.weather_trail_title
 import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.glassMapOptions
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,12 +66,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.profile_login
-import geosentinel_mobile.shared.generated.resources.report_open
 import geosentinel_mobile.shared.generated.resources.trail_description
-import geosentinel_mobile.shared.generated.resources.trail_difficulty
 import geosentinel_mobile.shared.generated.resources.trail_hazards
 import geosentinel_mobile.shared.generated.resources.trail_hazards_none
-import geosentinel_mobile.shared.generated.resources.trail_length_km
 import geosentinel_mobile.shared.generated.resources.trail_load_failed_title
 import geosentinel_mobile.shared.generated.resources.trail_login_for_more
 import geosentinel_mobile.shared.generated.resources.trail_photo_description
@@ -92,7 +89,6 @@ import it.unical.geosentinel_mobile.core.location.GeoPoint
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.toBoundingBox
 import it.unical.geosentinel_mobile.core.location.toPositions
-import it.unical.geosentinel_mobile.core.ui.BackButton
 import it.unical.geosentinel_mobile.core.ui.CompactBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.ScrollState
@@ -101,7 +97,6 @@ import androidx.compose.ui.platform.LocalDensity
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.core.ui.StickyActionBar
 import androidx.compose.foundation.shape.RoundedCornerShape
-import geosentinel_mobile.shared.generated.resources.trail_tile_difficulty
 import geosentinel_mobile.shared.generated.resources.trail_tile_length
 import it.unical.geosentinel_mobile.core.ui.UiMessage
 import it.unical.geosentinel_mobile.core.ui.resolve
@@ -127,7 +122,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.IconTile
-import it.unical.geosentinel_mobile.core.ui.TonalPillButton
+import it.unical.geosentinel_mobile.core.ui.GlassPillButton
 import it.unical.geosentinel_mobile.core.ui.LocalDirections
 import it.unical.geosentinel_mobile.trail.data.ElevationProfile
 import it.unical.geosentinel_mobile.mushroom.ui.MushroomSeasonCard
@@ -179,16 +174,17 @@ fun TrailDetailScreen(
     val scroll = rememberScrollState()
     // Quando l'anteprima è scorsa via (fin sotto la barra in alto) compare la barra compatta con il nome, come nelle
     // pagine di iOS.
-    val heroPx = with(LocalDensity.current) { (PreviewHeight - 96.dp).toPx() }
+    val heroPx = with(LocalDensity.current) { (DetailHeroHeight - 96.dp).toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > heroPx } }
     GlassHost(
         Modifier.fillMaxSize(),
         overlay = {
             val trail = ui.trail
-            if (collapsed && trail != null) CompactBar(trail.name, collapsed = true, onBack = onBack, actions = null) else BackButton(onBack)
+            CompactBar(trail?.name.orEmpty(), collapsed && trail != null, onBack, actions = null)
             if (trail != null) TrailActions(trail, canReport = ui.hazards != Section.Hidden, onReportHazard = onReportHazard, modifier = Modifier.align(Alignment.BottomCenter))
         },
     ) {
+        Fading(ui, Modifier.fillMaxSize(), key = { if (it.trail != null) 0 else if (it.error != null) 1 else 2 }) { ui ->
         val trail = ui.trail
         val error = ui.error
         when {
@@ -208,11 +204,9 @@ fun TrailDetailScreen(
             error != null -> LoadFailed(error, onRetry = viewModel::retry)
             else -> Loading()
         }
+        }
     }
 }
-
-/** Altezza dell'anteprima del percorso in testata. */
-private val PreviewHeight = 300.dp
 
 /**
  * Contenuto della pagina quando il sentiero è disponibile: testata con l'anteprima e pannello dei dati. I pericoli
@@ -240,7 +234,7 @@ private fun TrailContent(
     ) {
         // Anteprima da bordo a bordo e, sopra il suo margine inferiore, l'inizio del pannello del contenuto con gli
         // angoli arrotondati da 28 dp.
-        Box(Modifier.fillMaxWidth().height(PreviewHeight)) {
+        Box(Modifier.fillMaxWidth().height(DetailHeroHeight)) {
             PathPreview(trail, state, Modifier.fillMaxSize())
             Box(
                 Modifier
@@ -257,8 +251,8 @@ private fun TrailContent(
             val facts = remember(trail.description) { trailFacts(trail.description) }
             val number = fromName ?: facts.waymark
             Text(
-                (stringResource(Res.string.trail_eyebrow) + (number?.let { " $it" } ?: "") + (facts.caiScale?.let { " · CAI $it" } ?: "")).uppercase(),
-                style = MaterialTheme.typography.labelSmall,
+                stringResource(Res.string.trail_eyebrow) + (number?.let { " $it" } ?: "") + (facts.caiScale?.let { " · CAI $it" } ?: ""),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.size(4.dp))
@@ -377,11 +371,11 @@ private fun TrailActions(trail: TrailDetailResponse, canReport: Boolean, onRepor
             CappedTextScale(1.3f) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (canReport) {
-                    TonalPillButton(
+                    GlassPillButton(
                         stringResource(Res.string.report_short),
                         onClick = { onReportHazard(start.toGeoPoint()) },
                         icon = AppIcons.Alert,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 PrimaryPillButton(
@@ -501,12 +495,12 @@ private fun PoiRow(poi: PoiResponse) {
 private fun HazardRow(hazard: HazardResponse) {
     val tint = hazard.severity.color()
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 14.dp).semantics(mergeDescendants = true) { },
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 16.dp).semantics(mergeDescendants = true) { },
         verticalAlignment = Alignment.Top,
     ) {
         // Icona decorativa: tipo e gravità sono scritti accanto (il rosso solo per CRITICAL).
         IconTile(AppIcons.Alert, tint = tint, size = 40.dp)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
             Text(stringResource(hazard.type.label()), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(hazard.severity.label()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -518,15 +512,18 @@ private fun HazardRow(hazard: HazardResponse) {
     }
 }
 
-/** Grafico del profilo altimetrico: l'area sotto la linea sfuma verso il basso; quota minima e massima negli angoli in alto. */
+/** Grafico del profilo altimetrico: l'area sotto la linea sfuma verso il basso; quota massima e minima sono scritte sulle rispettive linee. */
 @Composable
 private fun ElevationChart(profile: ElevationProfile) {
     val colors = MaterialTheme.colorScheme
     val line = colors.primary
     val description = stringResource(Res.string.trail_profile_description, profile.minM, profile.maxM, profile.ascentM)
     GroupCard {
-        Box(Modifier.fillMaxWidth().height(132.dp).clearAndSetSemantics { contentDescription = description }) {
-            Canvas(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 14.dp)) {
+        Box(Modifier.fillMaxWidth().height(160.dp).clearAndSetSemantics { contentDescription = description }) {
+            // Le etichette stanno sulle linee della quota massima e minima: negli angoli in alto sembravano la quota di
+            // partenza e quella d'arrivo.
+            Canvas(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 32.dp)) {
+                listOf(0f, size.height).forEach { y -> drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()) }
                 val values = profile.meters
                 val low = profile.minM.toFloat()
                 val range = (profile.maxM - profile.minM).coerceAtLeast(20).toFloat()
@@ -549,16 +546,16 @@ private fun ElevationChart(profile: ElevationProfile) {
                 drawPath(stroke, line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             Text(
-                "${profile.minM} m",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 10.dp),
-            )
-            Text(
                 "${profile.maxM} m",
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 10.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 8.dp),
+            )
+            Text(
+                "${profile.minM} m",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 8.dp),
             )
         }
     }
@@ -669,15 +666,17 @@ private fun PhotoStrip(
 /** Corpo di una sezione caricata a parte: indicatore, errore con "Riprova" oppure il contenuto [content]. */
 @Composable
 private fun <T> SectionBody(section: Section<T>, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
-    when (section) {
-        Section.Loading, Section.Hidden -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-        is Section.Failed -> Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            Text(section.message.resolve(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(Res.string.trail_retry), fontWeight = FontWeight.SemiBold)
+    Fading(section, key = { it::class }) { section ->
+        when (section) {
+            Section.Loading, Section.Hidden -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            is Section.Failed -> Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(section.message.resolve(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(Res.string.trail_retry), fontWeight = FontWeight.SemiBold)
+                }
             }
+            is Section.Loaded -> content(section.value)
         }
-        is Section.Loaded -> content(section.value)
     }
 }
 
@@ -716,8 +715,8 @@ private fun LoadFailed(message: UiMessage, onRetry: () -> Unit) {
 private fun SectionTitle(text: StringResource) {
     Text(
         stringResource(text),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 32.dp, bottom = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(top = 32.dp, bottom = 12.dp).semantics { heading() },
     )
 }
 

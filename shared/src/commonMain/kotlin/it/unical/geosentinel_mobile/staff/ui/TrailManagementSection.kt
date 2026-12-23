@@ -80,7 +80,7 @@ fun TrailManagementSection(
             stringResource(Res.string.staff_trail_status),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
         )
         Choices(
             TrailStatuses,

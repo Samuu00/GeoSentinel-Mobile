@@ -14,7 +14,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,7 +50,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -80,7 +80,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -170,26 +169,23 @@ internal fun SkyTopBar(
     CompactBar(title, collapsed, onBack, actions, overSky = if (overSheet) null else palette)
 }
 
-/** Titolo di un gruppo di righe, in maiuscolo con spaziatura larga, appena sopra la card; annunciato come intestazione. */
+/** Titolo di un gruppo di righe, appena sopra la card; annunciato come intestazione. */
 @Composable
 internal fun GroupHeader(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(start = 16.dp, top = 28.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
-/**
- * Ombra morbida e leggermente verde per le card sul fondo chiaro. Nel tema scuro non c'è ombra: le card si
- * distinguono dal fondo per il tono più chiaro.
- */
+/** Ombra appena accennata per le card sul fondo chiaro. Nel tema scuro non c'è: le card si distinguono per il tono. */
 @Composable
-internal fun Modifier.cardShadow(shape: Shape = MaterialTheme.shapes.medium, elevation: Dp = 10.dp): Modifier {
+internal fun Modifier.cardShadow(shape: Shape = MaterialTheme.shapes.medium): Modifier {
     if (isDarkTheme()) return this
-    val tint = Color(0xFF0E2A1E).copy(alpha = 0.10f)
-    return shadow(elevation, shape, clip = false, ambientColor = tint, spotColor = tint)
+    val tint = Color.Black.copy(alpha = 0.08f)
+    return shadow(3.dp, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
 /** Card che raccoglie un gruppo di righe separate da linee sottili, così l'occhio le legge come un insieme. */
@@ -209,12 +205,12 @@ internal fun GroupCard(modifier: Modifier = Modifier, content: @Composable () ->
 @Composable
 internal fun GroupDivider(indent: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = indent), color = MaterialTheme.colorScheme.outlineVariant)
 
-/** Rientro della linea dopo una riga con l'icona: 16 dp di margine, 36 dp di icona e 14 dp di spazio. */
-internal val GroupIconIndent = 66.dp
+/** Rientro della linea dopo una riga con l'icona: 16 dp di margine, 24 dp di icona e 16 dp di spazio. */
+internal val GroupIconIndent = 56.dp
 
 /**
  * Tessera quadrata con angoli arrotondati che contiene un'icona, su un fondo tenue dello stesso colore dell'icona.
- * Il colore predefinito è il verde felce; le righe che eseguono un'azione (Esci, Elimina) ne passano uno proprio.
+ * Si usa solo quando il colore dice qualcosa (gravità di un pericolo, tipo di un luogo).
  * È decorativa e non ha descrizione per i lettori di schermo.
  */
 @Composable
@@ -259,8 +255,9 @@ internal fun GroupRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            IconTile(icon, tint = if (action) color else colors.primary)
-            Spacer(Modifier.width(14.dp))
+            // Senza tessera colorata: tutte uguali, non distinguerebbero una riga dall'altra.
+            Icon(icon, contentDescription = null, tint = if (action) color else colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -312,6 +309,9 @@ internal fun Modifier.islandShadow(shape: Shape, elevation: Dp = 12.dp): Modifie
     return shadow(elevation, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
+/** Altezza della testata con la mappa o la foto nei dettagli di sentiero, rifugio e impianto. */
+internal val DetailHeroHeight = 300.dp
+
 // Altezza della barra compatta in cima alle pagine (Indietro, titolo piccolo, azioni).
 private val CompactBarHeight = 52.dp
 
@@ -342,7 +342,7 @@ internal fun LargeTitlePage(
 ) {
     val skyState = remember { SkyBarState() }
     val list = @Composable {
-        LazyColumn(
+        FadingColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(bottom = 24.dp + pageBottomInset()),
@@ -358,10 +358,12 @@ internal fun LargeTitlePage(
         modifier.fillMaxSize(),
         overlay = { SkyTopBar(title, skyState, listState::headerScroll, onBack, actions) },
     ) {
-        if (onRefresh != null) {
-            PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) { list() }
-        } else {
+        // Un contenitore solo, con o senza aggiornamento: se cambiasse insieme al segmento (Esplora non si aggiorna
+        // trascinando, Prenotazioni sì) la lista verrebbe ricreata e il passaggio non sarebbe animato.
+        val pull = rememberPullToRefreshState()
+        Box(Modifier.fillMaxSize().pullToRefresh(refreshing, pull, enabled = onRefresh != null, onRefresh = { onRefresh?.invoke() })) {
             list()
+            if (onRefresh != null) PullToRefreshDefaults.Indicator(pull, refreshing, Modifier.align(Alignment.TopCenter))
         }
     }
 }
@@ -447,7 +449,7 @@ internal fun SegmentedControl(
     // Bianco di giorno; di notte un tono appena più chiaro del binario.
     val thumbColor = colors.surfaceContainerHigh
     val dark = isDarkTheme()
-    val position by animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+    val position by animateFloatAsState(selected.toFloat(), spring(stiffness = Spring.StiffnessMediumLow))
     Row(
         modifier
             .fillMaxWidth()
@@ -468,6 +470,7 @@ internal fun SegmentedControl(
     ) {
         options.forEachIndexed { index, label ->
             val isSelected = index == selected
+            val labelColor by animateColorAsState(if (isSelected) colors.onSurface else colors.onSurfaceVariant)
             val badge = badges[index]
             Row(
                 horizontalArrangement = Arrangement.Center,
@@ -476,16 +479,15 @@ internal fun SegmentedControl(
                     .weight(1f)
                     .heightIn(min = 40.dp)
                     .clip(CircleShape)
-                    .selectable(selected = isSelected, role = Role.Tab) { onSelect(index) }
+                    .selectable(selected = isSelected, interactionSource = null, indication = null, role = Role.Tab) { onSelect(index) }
                     .semantics { if (badge != null) stateDescription = badge }
                     .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
-                // Su una riga: il grassetto della voce scelta la allargava e la mandava a capo, allungando il binario.
                 SingleLineLabel(
                     label,
                     MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor,
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(6.dp))
@@ -566,7 +568,8 @@ internal data class Stat(val label: String, val value: String, val unit: String?
 @Composable
 internal fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
     if (stats.isEmpty()) return
-    if (LocalDensity.current.fontScale > 1.3f) return StatRows(stats, modifier)
+    // Con il testo grande, o con più di tre dati, i valori affiancati verrebbero troncati.
+    if (LocalDensity.current.fontScale > 1.3f || stats.size > 3) return StatRows(stats, modifier)
     val colors = MaterialTheme.colorScheme
     val single = stats.size == 1
     val shape = MaterialTheme.shapes.medium
@@ -604,7 +607,7 @@ internal fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
     }
 }
 
-/** I dati di un luogo uno sotto l'altro: con il testo molto grande, affiancati, i numeri verrebbero troncati. */
+/** I dati di un luogo uno sotto l'altro, con l'etichetta a sinistra e il valore a destra. */
 @Composable
 private fun StatRows(stats: List<Stat>, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -623,36 +626,6 @@ private fun StatRows(stats: List<Stat>, modifier: Modifier) {
 }
 
 /**
- * I dati di un luogo in tessere separate e affiancate, una card per dato (per esempio Quota, Posti, Stagione).
- * Con una lista vuota non mostra nulla.
- */
-@Composable
-internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
-    if (stats.isEmpty()) return
-    if (LocalDensity.current.fontScale > 1.3f) return StatRows(stats, modifier)
-    val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.medium
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        stats.forEach { stat ->
-            Surface(shape = shape, color = colors.surfaceContainerLowest, modifier = Modifier.weight(1f).cardShadow(shape)) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp).semantics(mergeDescendants = true) { }) {
-                    Text(stat.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        stat.value + (stat.unit?.let { " $it" } ?: ""),
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        // La riga ha sempre tre posti: con meno dati le tessere restano larghe un terzo invece di allungarsi.
-        repeat(3 - stats.size.coerceAtMost(3)) { Spacer(Modifier.weight(1f)) }
-    }
-}
-
-/**
  * Capsula di stato (Aperto, Attenzione, Chiuso, Confermata): icona facoltativa e testo nel colore [color], su un
  * fondo tenue dello stesso colore oppure su [container] se indicato.
  */
@@ -664,7 +637,7 @@ internal fun StatusChip(text: String, color: Color, modifier: Modifier = Modifie
         shape = CircleShape,
         modifier = modifier,
     ) {
-        Row(Modifier.heightIn(min = 30.dp).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 30.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -675,8 +648,7 @@ internal fun StatusChip(text: String, color: Color, modifier: Modifier = Modifie
 }
 
 /**
- * Card toccabile delle liste: bianca, angoli da 24 dp e ombra morbida. Si rimpicciolisce leggermente sotto il dito
- * ed entra in sequenza con le altre in base alla posizione [index] nella lista.
+ * Card toccabile delle liste: bianca, angoli da 24 dp e ombra morbida.
  *
  * @param onClickLabel descrizione dell'azione per i lettori di schermo.
  */
@@ -684,21 +656,17 @@ internal fun StatusChip(text: String, color: Color, modifier: Modifier = Modifie
 internal fun TapCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    index: Int = 0,
     onClickLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
-    val interaction = remember { MutableInteractionSource() }
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = modifier
-            .enterStagger(index)
-            .pressScale(interaction)
             .cardShadow(shape)
             .clip(shape)
-            .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
+            .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
     ) {
         Column(content = content)
     }

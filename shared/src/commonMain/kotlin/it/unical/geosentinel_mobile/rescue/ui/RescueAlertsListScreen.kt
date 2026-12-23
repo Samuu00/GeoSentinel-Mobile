@@ -2,6 +2,9 @@
 // periodicamente e a ogni notifica. Contiene anche alcune funzioni condivise con il dettaglio (ora corrente, "da quanto").
 package it.unical.geosentinel_mobile.rescue.ui
 
+import it.unical.geosentinel_mobile.core.ui.EmptyState
+import it.unical.geosentinel_mobile.core.ui.ErrorState
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import androidx.compose.runtime.remember
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
@@ -10,27 +13,19 @@ import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,12 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -79,13 +70,9 @@ import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.api.model.SosAlertResponse
 import it.unical.geosentinel_mobile.core.push.PushEvent
 import it.unical.geosentinel_mobile.core.push.PushManager
-import it.unical.geosentinel_mobile.core.ui.GroupIconIndent
-import it.unical.geosentinel_mobile.core.ui.GroupDivider
-import it.unical.geosentinel_mobile.core.ui.groupedItem
 import it.unical.geosentinel_mobile.core.ui.HeaderLink
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.core.ui.pageBottomInset
-import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.core.ui.resolve
 import it.unical.geosentinel_mobile.core.ui.theme.EmergencyRed
 import kotlinx.coroutines.delay
@@ -153,7 +140,7 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
     val skyState = remember { SkyBarState() }
     GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.rescue_alerts_title), skyState, listState::headerScroll, null) }) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
+            FadingColumn(
                 state = listState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(bottom = 24.dp + pageBottomInset()),
@@ -171,17 +158,15 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
                 when {
                     state.items.isEmpty() && state.loading -> item(key = "loading") { CenteredProgress() }
                     state.items.isEmpty() && state.error != null -> item(key = "error") {
-                        Message(text = state.error!!.resolve(), isError = true) {
-                            PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::retry)
-                        }
+                        ErrorState(state.error!!.resolve(), onRetry = viewModel::retry)
                     }
                     state.items.isEmpty() -> item(key = "empty") {
-                        Message(title = stringResource(Res.string.rescue_alerts_empty_title), text = stringResource(Res.string.rescue_alerts_empty_body))
+                        EmptyState(stringResource(Res.string.rescue_alerts_empty_title), stringResource(Res.string.rescue_alerts_empty_body))
                     }
                     else -> {
                         item(key = "group-gap") { Spacer(Modifier.height(8.dp)) }
-                        itemsIndexed(state.items, key = { _, alert -> alert.id }) { index, alert ->
-                            AlertCard(alert, now, index) { onOpenAlert(alert.id) }
+                        itemsIndexed(state.items, key = { _, alert -> alert.id }) { _, alert ->
+                            AlertCard(alert, now) { onOpenAlert(alert.id) }
                         }
                         when {
                             state.loadingMore -> item(key = "more") { CenteredProgress(small = true) }
@@ -195,24 +180,23 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
 }
 
 /**
- * Card di un'allerta, che entra a cascata secondo [index]. In alto il simbolo della campanella (rosso pieno se manca
+ * Card di un'allerta. In alto il simbolo della campanella (rosso pieno se manca
  * la squadra), lo stato e da quanto è aperta; sotto una linea sottile, la squadra assegnata o, senza squadra, dove si
  * trova l'escursionista.
  */
 @Composable
-private fun AlertCard(alert: SosAlertResponse, now: Instant, index: Int, onOpen: () -> Unit) {
+private fun AlertCard(alert: SosAlertResponse, now: Instant, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val waiting = alert.status == SosAlertResponse.Status.ACTIVE
     TapCard(
         onClick = onOpen,
-        index = index,
         onClickLabel = stringResource(Res.string.rescue_alert_open),
         modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
     ) {
         Column(Modifier.semantics(mergeDescendants = true) { }) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconTile(AppIcons.Bell, tint = if (waiting) EmergencyRed else colors.primary, size = 44.dp)
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(alert.status.label()), style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -225,10 +209,10 @@ private fun AlertCard(alert: SosAlertResponse, now: Instant, index: Int, onOpen:
                 Icon(AppIcons.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val team = alert.assignedTeam
                 Icon(if (team != null) AppIcons.Users else AppIcons.Navigation, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     if (team != null) stringResource(Res.string.rescue_team_label, "${team.name} (${team.callSign})") else coordinatesLabel(alert.location.lat, alert.location.lon),
                     style = MaterialTheme.typography.bodyMedium,
@@ -261,31 +245,6 @@ internal fun AlertBadge(waiting: Boolean) {
 private fun CenteredProgress(small: Boolean = false) {
     Box(Modifier.fillMaxWidth().padding(vertical = if (small) 12.dp else 48.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(modifier = Modifier.size(if (small) 24.dp else 36.dp), strokeWidth = if (small) 2.dp else 3.dp)
-    }
-}
-
-/** Messaggio per lo stato vuoto o d'errore: testo centrato, titolo facoltativo e al massimo un'azione. */
-@Composable
-private fun Message(text: String, title: String? = null, isError: Boolean = false, action: (@Composable () -> Unit)? = null) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 32.dp),
-    ) {
-        if (title != null) {
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-        }
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = if (isError) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
-        )
-        if (action != null) {
-            Spacer(Modifier.height(24.dp))
-            action()
-        }
     }
 }
 

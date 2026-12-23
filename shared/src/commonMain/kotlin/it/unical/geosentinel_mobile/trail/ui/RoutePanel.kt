@@ -1,6 +1,8 @@
 // Pannello che compare sulla mappa durante il calcolo di un percorso da A a B a piedi.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.GlassSurface
+import it.unical.geosentinel_mobile.core.ui.MapCardShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
@@ -16,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +41,6 @@ import geosentinel_mobile.shared.generated.resources.route_summary
 import geosentinel_mobile.shared.generated.resources.route_to
 import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.islandShadow
 import it.unical.geosentinel_mobile.core.ui.resolve
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -53,12 +53,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun RoutePanel(plan: RoutePlan, onRetry: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLowest,
+    GlassSurface(
         // Il pannello consuma i tocchi (anche negli spazi tra le righe), così non arrivano alla mappa sottostante, dove
         // aprirebbero il sentiero che si trova sotto il dito.
-        modifier = modifier.widthIn(max = 560.dp).islandShadow(MaterialTheme.shapes.large).pointerInput(Unit) { detectTapGestures() },
+        modifier = modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures() },
+        shape = MapCardShape,
     ) {
         Column(Modifier.padding(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, end = 12.dp)) {
@@ -88,13 +87,13 @@ internal fun RoutePanel(plan: RoutePlan, onRetry: () -> Unit, onClose: () -> Uni
                 when (val result = plan.result) {
                     RouteResult.WaitingForOrigin, RouteResult.Loading -> {
                         CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(stringResource(Res.string.route_loading), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(Res.string.route_loading), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
                     }
                     is RouteResult.Found -> {
                         // Icona decorativa: il testo dice già che si tratta di un percorso.
-                        Icon(AppIcons.Route, contentDescription = null, tint = colors.tertiary, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Icon(AppIcons.Route, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             pluralStringResource(Res.plurals.route_summary, result.trailCount, formatKm(result.lengthM), result.trailCount),
                             style = MaterialTheme.typography.titleSmall,
@@ -102,8 +101,8 @@ internal fun RoutePanel(plan: RoutePlan, onRetry: () -> Unit, onClose: () -> Uni
                         )
                     }
                     is RouteResult.Failed -> {
-                        Text(result.message.resolve(), style = MaterialTheme.typography.bodyMedium, color = colors.error, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onRetry) { Text(stringResource(Res.string.trail_retry)) }
+                        Text(result.message.resolve(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onRetry) { Text(stringResource(Res.string.trail_retry), color = colors.onSurface) }
                     }
                 }
             }
@@ -117,7 +116,6 @@ private fun Label(text: org.jetbrains.compose.resources.StringResource) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.width(32.dp),
     )
 }

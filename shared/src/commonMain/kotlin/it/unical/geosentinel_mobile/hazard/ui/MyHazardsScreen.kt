@@ -2,15 +2,16 @@
 // stato di verifica.
 package it.unical.geosentinel_mobile.hazard.ui
 
+import it.unical.geosentinel_mobile.core.ui.ErrorState
+import it.unical.geosentinel_mobile.core.ui.EmptyState
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
 import it.unical.geosentinel_mobile.core.ui.GlassHost
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,11 +52,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,7 +117,7 @@ fun MyHazardsScreen(onBack: () -> Unit, onOpenTrail: (String) -> Unit, onGoToMap
     val skyState = remember { SkyBarState() }
     GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.my_hazards_title), skyState, listState::headerScroll, onBack) }) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
+            FadingColumn(
                 state = listState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
@@ -131,13 +129,11 @@ fun MyHazardsScreen(onBack: () -> Unit, onOpenTrail: (String) -> Unit, onGoToMap
                 when {
                     state.items.isEmpty() && state.loading -> item(key = "loading") { CenteredProgress() }
                     state.items.isEmpty() && state.error != null -> item(key = "error") {
-                        Message(text = state.error!!.resolve(), isError = true) {
-                            PrimaryPillButton(stringResource(Res.string.trail_retry), onClick = viewModel::retry)
-                        }
+                        ErrorState(state.error!!.resolve(), onRetry = viewModel::retry)
                     }
                     state.items.isEmpty() -> item(key = "empty") {
-                        Message(title = stringResource(Res.string.my_hazards_empty_title), text = stringResource(Res.string.my_hazards_empty_body)) {
-                            PrimaryPillButton(stringResource(Res.string.my_hazards_go_to_map), onClick = onGoToMap)
+                        EmptyState(stringResource(Res.string.my_hazards_empty_title), stringResource(Res.string.my_hazards_empty_body)) {
+                            PrimaryPillButton(stringResource(Res.string.my_hazards_go_to_map), onClick = onGoToMap, fill = false)
                         }
                     }
                     else -> {
@@ -165,7 +161,7 @@ fun MyHazardsScreen(onBack: () -> Unit, onOpenTrail: (String) -> Unit, onGoToMap
 @Composable
 private fun HazardCard(hazard: HazardResponse, onOpenTrail: (String) -> Unit, first: Boolean, last: Boolean) {
     Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).groupedItem(first, last)) {
-        if (!first) GroupDivider(54.dp)
+        if (!first) GroupDivider(52.dp)
         HazardRowContent(hazard, onOpenTrail)
     }
 }
@@ -190,7 +186,7 @@ private fun HazardRowContent(hazard: HazardResponse, onOpenTrail: (String) -> Un
     ) {
         // Icona decorativa: tipo e gravità sono scritti accanto.
         Icon(AppIcons.Alert, contentDescription = null, tint = hazard.severity.color(), modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -216,7 +212,7 @@ private fun HazardRowContent(hazard: HazardResponse, onOpenTrail: (String) -> Un
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            HazardPhotoStrip(hazard.id, Modifier.padding(top = 10.dp))
+            HazardPhotoStrip(hazard.id, Modifier.padding(top = 12.dp))
         }
         if (trailId != null) {
             Icon(
@@ -246,7 +242,7 @@ private fun StatusChip(status: HazardResponse.Status) {
         stringResource(status.label()),
         style = MaterialTheme.typography.labelMedium,
         color = content,
-        modifier = Modifier.clip(CircleShape).background(background).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.clip(CircleShape).background(background).padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }
 
@@ -258,29 +254,6 @@ private fun CenteredProgress(small: Boolean = false) {
             modifier = Modifier.size(if (small) 24.dp else 36.dp),
             strokeWidth = if (small) 2.dp else 3.dp,
         )
-    }
-}
-
-/** Messaggio a tutta pagina per lo stato vuoto o d'errore: titolo facoltativo, testo centrato e una sola azione. */
-@Composable
-private fun Message(text: String, title: String? = null, isError: Boolean = false, action: @Composable () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 32.dp),
-    ) {
-        if (title != null) {
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-        }
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = if (isError) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
-        )
-        Spacer(Modifier.height(24.dp))
-        action()
     }
 }
 

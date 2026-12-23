@@ -1,62 +1,133 @@
 // Animazioni comuni dell'interfaccia.
-// Il movimento è usato poco e sempre con uno scopo: le card entrano in sequenza quando compare una lista e
-// gli elementi toccabili si rimpiccioliscono leggermente sotto il dito. Se l'utente ha chiesto di ridurre il
-// movimento (vedi `rememberReduceMotion`), gli elementi compaiono senza animazione.
+// Il movimento è usato poco e sempre per accompagnare un passaggio: tra schermate, tra contenuti, tra temi. Il tocco
+// non ne ha uno proprio (niente pulsanti che si rimpiccioliscono), e nemmeno il contenuto di una pagina che entra: si
+// ripeterebbe a ogni cambio di scheda. Con "Riduci movimento" (`rememberReduceMotion`) restano solo le dissolvenze.
 package it.unical.geosentinel_mobile.core.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+
+// Transizioni tra le schermate. Le usa il NavHost in App.
+
+/** Curva di tutte le transizioni: parte decisa e rallenta a lungo, come le pagine di iOS e il movimento di Material 3. */
+internal val Decelerate = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/** Durata in millisecondi dell'apertura di una pagina. */
+internal const val PushMillis = 380
+
+/** Durata in millisecondi del ritorno alla pagina precedente, un po' più rapido. */
+internal const val PopMillis = 320
+
+/** Durata in millisecondi del passaggio tra due schede. */
+internal const val TabMillis = 220
 
 /**
- * Riduce l'elemento al 97% mentre è premuto e lo riporta alla dimensione normale con un'animazione a molla.
- * Si applica a card e pulsanti che hanno il proprio [interactionSource], da cui si legge lo stato di pressione.
- * La scala è applicata in `graphicsLayer`, quindi non provoca un nuovo layout.
+ * La scheda nuova compare in dissolvenza sopra quella vecchia, che resta ferma sotto ([tabHold]). Niente scorrimento
+ * laterale, che farebbe pensare di poterle sfogliare con il dito.
+ */
+internal fun tabEnter(): EnterTransition = fadeIn(tween(TabMillis, easing = Decelerate))
+
+/**
+ * La scheda vecchia resta piena finché la nuova non l'ha coperta, così in mezzo non si vede mai il fondo. L'opacità
+ * finale è 99% e non 100% perché un'animazione tra due valori uguali finirebbe subito, togliendo la pagina.
+ */
+internal fun tabHold(): ExitTransition = fadeOut(tween(TabMillis), targetAlpha = 0.99f)
+
+/** Ritorno alla mappa, che nella pila sta sotto: è la scheda in uscita a dissolversi e a scoprirla. */
+internal fun tabExit(): ExitTransition = fadeOut(tween(TabMillis, easing = Decelerate))
+
+/** La pagina nuova entra da destra; con "Riduci movimento" compare in dissolvenza, come tutte le altre qui sotto. */
+internal fun pushEnter(still: Boolean): EnterTransition =
+    if (still) fadeIn(tween(TabMillis)) else slideInHorizontally(tween(PushMillis, easing = Decelerate)) { it }
+
+/** Quella sotto si sposta di un quarto verso sinistra, più lenta, e dà la profondità. */
+internal fun pushExit(still: Boolean): ExitTransition =
+    if (still) tabHold() else slideOutHorizontally(tween(PushMillis, easing = Decelerate)) { -it / 4 }
+
+/** Al ritorno la pagina sotto rientra da sinistra. */
+internal fun popEnter(still: Boolean): EnterTransition =
+    if (still) EnterTransition.None else slideInHorizontally(tween(PopMillis, easing = Decelerate)) { -it / 4 }
+
+/** E quella chiusa esce a destra. */
+internal fun popExit(still: Boolean): ExitTransition =
+    if (still) tabExit() else slideOutHorizontally(tween(PopMillis, easing = Decelerate)) { it }
+
+/**
+ * Passaggio in dissolvenza tra due contenuti dello stesso spazio (caricamento, errore, dati; i passi di un form). Si anima
+ * solo quando cambia [key]: gli altri cambiamenti di [target] aggiornano il contenuto al suo posto.
  */
 @Composable
-internal fun Modifier.pressScale(interactionSource: InteractionSource): Modifier {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val still = rememberReduceMotion()
-    val scale by animateFloatAsState(
-        if (pressed && !still) 0.97f else 1f,
-        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-    )
-    return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
+internal fun <T> Fading(target: T, modifier: Modifier = Modifier, key: (T) -> Any? = { it }, content: @Composable (T) -> Unit) {
+    AnimatedContent(
+        targetState = target,
+        modifier = modifier,
+        contentKey = key,
+        contentAlignment = Alignment.TopCenter,
+        transitionSpec = {
+            fadeIn(tween(TabMillis, easing = Decelerate)) togetherWith fadeOut(tween(TabMillis / 2)) using
+                SizeTransform(clip = false) { _, _ -> tween(TabMillis, easing = Decelerate) }
+        },
+    ) { value -> content(value) }
 }
 
 /**
- * Ingresso in sequenza della card in posizione [index] di una lista: la card sale di 16 dp e diventa visibile
- * in 380 ms, partendo 45 ms dopo la precedente. Il ritardo cresce solo per le prime 8 card; le successive
- * compaiono scorrendo e partono senza attendere. L'animazione avviene una sola volta per card.
+ * LazyColumn in cui gli elementi nuovi compaiono in dissolvenza, quelli tolti svaniscono e gli altri scorrono al loro posto:
+ * vale per il cambio di segmento, per i dati che arrivano al posto delle sagome e per una riga cancellata. Gli elementi
+ * che entrano scorrendo non si animano. Si riconoscono dalla chiave, quindi ogni elemento deve averne una.
  */
 @Composable
-internal fun Modifier.enterStagger(index: Int): Modifier {
+internal fun FadingColumn(
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: LazyListScope.() -> Unit,
+) {
     val still = rememberReduceMotion()
-    val progress = remember { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (progress.value < 1f) {
-            delay(45L * index.coerceIn(0, 8))
-            progress.animateTo(1f, tween(380))
-        }
-    }
-    return graphicsLayer {
-        val p = progress.value
-        alpha = p
-        translationY = (1f - p) * 16.dp.toPx()
-    }
+    LazyColumn(modifier, state, contentPadding, verticalArrangement = verticalArrangement, horizontalAlignment = horizontalAlignment) { FadingScope(this, still, horizontalAlignment).content() }
+}
+
+/** Avvolge ogni elemento della lista con l'animazione di [FadingColumn]. */
+private class FadingScope(private val list: LazyListScope, private val still: Boolean, private val alignment: Alignment.Horizontal) : LazyListScope by list {
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) =
+        list.item(key, contentType) { Animated(this@FadingScope.still, this@FadingScope.alignment) { content() } }
+
+    override fun items(count: Int, key: ((index: Int) -> Any)?, contentType: (index: Int) -> Any?, itemContent: @Composable LazyItemScope.(index: Int) -> Unit) =
+        list.items(count, key, contentType) { index -> Animated(this@FadingScope.still, this@FadingScope.alignment) { itemContent(index) } }
+}
+
+/** Un elemento di [FadingColumn], con le sue animazioni di entrata, spostamento e uscita. */
+@Composable
+private fun LazyItemScope.Animated(still: Boolean, alignment: Alignment.Horizontal, content: @Composable () -> Unit) {
+    Column(
+        Modifier.animateItem(
+            fadeInSpec = tween(TabMillis, easing = Decelerate),
+            placementSpec = if (still) null else tween(PopMillis, easing = Decelerate),
+            fadeOutSpec = tween(TabMillis / 2),
+        ),
+        horizontalAlignment = alignment,
+    ) { content() }
 }

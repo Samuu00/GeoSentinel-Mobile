@@ -1,6 +1,8 @@
 // Contenuto della scheda "Pericoli" nel foglio "Vicino a te" della mappa.
 package it.unical.geosentinel_mobile.hazard.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
+import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -51,40 +52,42 @@ import it.unical.geosentinel_mobile.core.ui.AppIcons
 @Composable
 fun NearbyHazardsList(nearby: NearbyHazards, onSelect: (HazardResponse) -> Unit, onRetry: () -> Unit) {
     Column {
-        when (nearby) {
-            NearbyHazards.WaitingForFix, NearbyHazards.Loading -> Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    stringResource(if (nearby == NearbyHazards.WaitingForFix) Res.string.trails_nearby_waiting else Res.string.hazards_loading),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            is NearbyHazards.Failed -> Column(Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                Text(nearby.message.resolve(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(Res.string.trail_retry), fontWeight = FontWeight.SemiBold)
+        Fading(nearby, key = { it::class }) { nearby ->
+            when (nearby) {
+                NearbyHazards.WaitingForFix, NearbyHazards.Loading -> Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        stringResource(if (nearby == NearbyHazards.WaitingForFix) Res.string.trails_nearby_waiting else Res.string.hazards_loading),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
-            }
-            is NearbyHazards.Loaded -> if (nearby.hazards.isEmpty()) {
-                Text(
-                    stringResource(Res.string.hazards_nearby_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-            } else {
-                LazyColumn(Modifier.heightIn(max = 480.dp)) {
-                    items(nearby.hazards, key = { it.id }) { hazard ->
-                        HazardRow(hazard, from = nearby.from, onClick = { onSelect(hazard) })
-                        HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                is NearbyHazards.Failed -> Column(Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(nearby.message.resolve(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(Res.string.trail_retry), fontWeight = FontWeight.SemiBold)
                     }
                 }
+                is NearbyHazards.Loaded -> if (nearby.hazards.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.hazards_nearby_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                } else {
+                    FadingColumn(Modifier.heightIn(max = 480.dp)) {
+                        items(nearby.hazards, key = { it.id }) { hazard ->
+                            HazardRow(hazard, from = nearby.from, onClick = { onSelect(hazard) })
+                            HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+                NearbyHazards.Hidden -> Unit
             }
-            NearbyHazards.Hidden -> Unit
         }
     }
 }
@@ -101,7 +104,7 @@ private fun HazardRow(hazard: HazardResponse, from: GeoPoint, onClick: () -> Uni
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Icona decorativa: la gravità è scritta nel testo sotto.

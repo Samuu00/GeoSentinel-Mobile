@@ -8,7 +8,6 @@ import it.unical.geosentinel_mobile.weather.ui.WeatherUpdates
 import it.unical.geosentinel_mobile.weather.ui.LocalAreaWeather
 import it.unical.geosentinel_mobile.weather.data.WeatherRepository
 import it.unical.geosentinel_mobile.core.ui.CappedTextScale
-import androidx.compose.animation.core.Animatable
 import it.unical.geosentinel_mobile.core.ui.scrollEdge
 import it.unical.geosentinel_mobile.core.ui.rememberGlassBackdrop
 import it.unical.geosentinel_mobile.core.ui.glassSource
@@ -23,17 +22,12 @@ import it.unical.geosentinel_mobile.refuge.ui.REFUGES_SKI_PASSES
 import it.unical.geosentinel_mobile.payment.ui.PaymentScreen
 import it.unical.geosentinel_mobile.payment.data.PayableKind
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +40,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
@@ -64,14 +57,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import it.unical.geosentinel_mobile.trail.ui.Place
 import it.unical.geosentinel_mobile.core.ui.LocalDirections
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,8 +76,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -125,7 +113,6 @@ import it.unical.geosentinel_mobile.core.ui.LocalBottomBarInset
 import it.unical.geosentinel_mobile.core.ui.rememberReduceMotion
 import it.unical.geosentinel_mobile.core.ui.navigation.BottomNavItem
 import it.unical.geosentinel_mobile.core.ui.navigation.BottomNavItems
-import it.unical.geosentinel_mobile.core.ui.navigation.NoBottomBarRoutes
 import it.unical.geosentinel_mobile.core.ui.navigation.Route
 import it.unical.geosentinel_mobile.core.ui.theme.EmergencyOnRed
 import it.unical.geosentinel_mobile.core.ui.theme.EmergencyRed
@@ -157,28 +144,41 @@ import it.unical.geosentinel_mobile.staff.ui.MfaResetScreen
 import it.unical.geosentinel_mobile.staff.ui.TicketCreateScreen
 import it.unical.geosentinel_mobile.staff.ui.TicketDetailScreen
 import it.unical.geosentinel_mobile.staff.ui.PoiCreateScreen
-import it.unical.geosentinel_mobile.staff.ui.ManageLink
 import it.unical.geosentinel_mobile.staff.ui.RefugeCapacityScreen
 import it.unical.geosentinel_mobile.staff.ui.RefugePriceScreen
 import it.unical.geosentinel_mobile.core.ui.centsToEuroInput
 import it.unical.geosentinel_mobile.staff.ui.RescueTeamCreateScreen
 import it.unical.geosentinel_mobile.trail.ui.DefaultArea
-import geosentinel_mobile.shared.generated.resources.staff_capacity_edit
 import it.unical.geosentinel_mobile.staff.ui.TrailManagementSection
 import it.unical.geosentinel_mobile.core.location.GeoPoint
 import it.unical.geosentinel_mobile.sos.data.SosState
 import it.unical.geosentinel_mobile.sos.ui.SosController
 import it.unical.geosentinel_mobile.sos.ui.SosLocationUpdates
 import it.unical.geosentinel_mobile.sos.ui.SosScreen
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import it.unical.geosentinel_mobile.core.ui.Decelerate
+import it.unical.geosentinel_mobile.core.ui.PopMillis
+import it.unical.geosentinel_mobile.core.ui.popEnter
+import it.unical.geosentinel_mobile.core.ui.popExit
+import it.unical.geosentinel_mobile.core.ui.pushEnter
+import it.unical.geosentinel_mobile.core.ui.pushExit
+import it.unical.geosentinel_mobile.core.ui.tabEnter
+import it.unical.geosentinel_mobile.core.ui.tabExit
+import it.unical.geosentinel_mobile.core.ui.tabHold
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-
-/** Durata in millisecondi dell'entrata di una schermata "spinta". */
-private const val PushMillis = 320
-
-/** Durata in millisecondi dell'uscita di una schermata "spinta", più rapida dell'entrata. */
-private const val PopMillis = 240
 
 /** Zoom della mappa del form di segnalazione aperto dal dettaglio di un sentiero: vicino all'inizio del percorso. */
 private const val ReportFromTrailZoom = 15.0
@@ -323,6 +323,20 @@ fun App() {
     // riconfigura ogni volta.
     val openAlert: (String) -> Unit = remember(navController) { { id -> navController.navigate(Route.AlertDetail(id)) { launchSingleTop = true } } }
 
+    // Apre una scheda ritrovandola come era. La mappa è il fondo della pila: ci si torna togliendo le altre, mai con
+    // restoreState, che dopo un accesso o un'uscita poteva riaprire un'altra scheda al suo posto.
+    val openTab: (Route) -> Unit = { route ->
+        if (route == Route.Map) {
+            navController.popBackStack<Route.Map>(inclusive = false, saveState = true)
+        } else {
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     // Destinazione di "Indicazioni" chiesta da un'altra schermata, conservata finché la mappa non la prende in carico.
     var pendingRoute by remember { mutableStateOf<Place?>(null) }
     // Segmento della scheda Rifugi (Esplora o Prenotazioni). Sta qui perché "Vedi le prenotazioni" (dal foglio Prenota)
@@ -351,40 +365,25 @@ fun App() {
     GeoSentinelTheme(mode) {
         // Ciò che sta dietro alla barra in basso, che è di vetro e lo mostra sfocato.
         val backdrop = rememberGlassBackdrop()
-        val onMap = destination?.hasRoute<Route.Map>() == true
+        val still = rememberReduceMotion()
+        // La barra sta solo sulle schede. Quando si apre una pagina scende sotto il bordo insieme alla scheda che esce;
+        // resta quindi composta, con l'ultima scheda scelta, finché l'animazione non è finita.
+        val barShown = destination.isTab()
+        val bar = remember { MutableTransitionState(true) }.apply { targetState = barShown }
+        var tab by remember { mutableStateOf(destination) }
+        if (barShown && tab != destination) tab = destination
+        // Altezza della barra. Non torna a 0 quando la barra scende: la scheda che esce si sposterebbe a metà animazione.
+        var barHeight by remember { mutableStateOf(0.dp) }
+        val density = LocalDensity.current
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             // safeDrawing invece di systemBars (il valore predefinito): comprende anche tacca e Dynamic Island, che in
-            // orizzontale stanno di lato. Vale sia per il contenuto sia per il pulsante SOS.
+            // orizzontale stanno di lato, e la tastiera.
             contentWindowInsets = WindowInsets.safeDrawing,
-            bottomBar = {
-                // La barra in basso non compare nei form (con la tastiera aperta ruberebbe spazio) né nel dettaglio del
-                // sentiero.
-                if (NoBottomBarRoutes.any { route -> destination?.hasRoute(route) == true }) return@Scaffold
-                CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides onMap) {
-                TabBar(
-                    role,
-                    destination,
-                    onNavigate = { route ->
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    // Il tocco apre la schermata SOS, dove l'allerta parte solo tenendo premuto per 3 secondi.
-                    onSos = { navController.navigate(Route.SosEmergency) { launchSingleTop = true } },
-                )
-                }
-            },
         ) { innerPadding ->
-            // Il contenuto passa sotto la barra in basso, che galleggia come un'isola, quindi non riceve un margine
-            // inferiore. La mappa sposta da sola i propri controlli; le altre schede aggiungono LocalBottomBarInset in
-            // fondo al contenuto.
-            val bottomBar = innerPadding.calculateBottomPadding()
-            // Solo le schede passano sotto la barra; le schermate spinte con la barra visibile (come l'SOS) si fermano
-            // sopra di essa.
-            val barShown = BottomNavItems.any { item -> destination?.hasRoute(item.route::class) == true }
+            // Le schede passano sotto la barra e aggiungono LocalBottomBarInset in fondo al contenuto; le pagine aperte
+            // sopra si fermano prima della safe area (vedi pushed).
+            val bottomInset = innerPadding.calculateBottomPadding()
             // "Indicazioni" da un rifugio o da un sentiero: si torna alla mappa (la destinazione iniziale, sempre in fondo
             // alla pila) e la mappa chiede il percorso al motore di percorso del backend.
             val directions: (String, Double, Double) -> Unit = { name, lat, lon ->
@@ -393,7 +392,7 @@ fun App() {
             }
             CompositionLocalProvider(
                 LocalAreaWeather provides areaWeather,
-                LocalBottomBarInset provides if (barShown) bottomBar else 0.dp,
+                LocalBottomBarInset provides barHeight,
                 LocalDirections provides directions,
             ) {
             NavHost(
@@ -401,34 +400,19 @@ fun App() {
                 startDestination = Route.Map,
                 // Nessun margine in alto: le testate arrivano sotto la barra di stato e ogni schermata sposta il proprio
                 // contenuto con WindowInsets.safeDrawing.only(Top).
-                // Si registra per il vetro solo dove c'è la barra: altrove sarebbe lavoro inutile.
-                modifier = (if (barShown) Modifier.glassSource(backdrop) else Modifier).padding(
+                // Si registra per il vetro solo finché c'è la barra: altrove sarebbe lavoro inutile.
+                modifier = (if (bar.currentState || bar.targetState) Modifier.glassSource(backdrop) else Modifier).padding(
                     start = innerPadding.calculateStartPadding(LocalLayoutDirection.current),
                     end = innerPadding.calculateEndPadding(LocalLayoutDirection.current),
-                    // La schermata SOS disegna il proprio sfondo scuro fino al bordo e gestisce da sé il margine della
-                    // safe area.
-                    bottom = if (barShown || destination?.hasRoute<Route.SosEmergency>() == true) 0.dp else bottomBar,
                 ),
-                // Cambio di scheda: una breve dissolvenza, senza movimento.
-                enterTransition = { fadeIn(tween(150)) },
-                exitTransition = { fadeOut(tween(100)) },
+                // Una sola regola per tutta l'app: tra due schede una dissolvenza, da una scheda a una pagina uno
+                // scorrimento. Vedi core/ui/Motion.kt.
+                enterTransition = { if (betweenTabs()) tabEnter() else pushEnter(still) },
+                exitTransition = { if (betweenTabs()) tabHold() else pushExit(still) },
+                popEnterTransition = { if (betweenTabs()) EnterTransition.None else popEnter(still) },
+                popExitTransition = { if (betweenTabs()) tabExit() else popExit(still) },
             ) {
-                composable<Route.Map>(
-                    // Quando si apre un sentiero, un rifugio, un'allerta o l'SOS la mappa scivola un po' a sinistra
-                    // lasciando il posto alla nuova schermata (effetto parallasse).
-                    exitTransition = {
-                        val destination = targetState.destination
-                        if (destination.hasRoute<Route.SosEmergency>() || destination.hasRoute<Route.TrailDetail>() ||
-                            destination.hasRoute<Route.RefugeDetail>() || destination.hasRoute<Route.AlertDetail>() ||
-                            destination.hasRoute<Route.SkiResort>()
-                        ) {
-                            slideOutHorizontally(tween(PushMillis)) { -it / 4 }
-                        } else {
-                            fadeOut(tween(100))
-                        }
-                    },
-                    popEnterTransition = { slideInHorizontally(tween(PopMillis)) { -it / 4 } },
-                ) {
+                composable<Route.Map> {
                     MapScreen(
                         onOpenTrail = { id -> navController.navigate(Route.TrailDetail(id)) { launchSingleTop = true } },
                         // Segnalare richiede il login (ruolo HIKER o superiore): l'ospite non vede il pulsante.
@@ -454,13 +438,9 @@ fun App() {
                         // Le allerte aperte compaiono solo per chi vede la scheda Allerte; il tocco apre il dettaglio.
                         onOpenAlert = if (role.canViewAlerts()) openAlert else null,
                         onOpenSkiResort = openSkiResort,
-                        bottomBar = bottomBar,
+                        bottomBar = barHeight,
                         onOpenProfile = {
-                            navController.navigate(Route.Profile) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            openTab(Route.Profile)
                         },
                         avatarInitial = (sessionState as? SessionState.LoggedIn)?.profile?.displayName?.trim()?.firstOrNull(),
                         avatarMediaId = (sessionState as? SessionState.LoggedIn)?.profile?.avatarMediaId,
@@ -477,10 +457,7 @@ fun App() {
                         onOpenMushroomSpot = { id -> navController.navigate(Route.MushroomSpot(id)) { launchSingleTop = true } },
                     )
                 }
-                composable<Route.TrailDetail>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.TrailDetail>(bottomInset) { entry ->
                     val trailId = entry.toRoute<Route.TrailDetail>().id
                     TrailDetailScreen(
                         trailId,
@@ -501,16 +478,10 @@ fun App() {
                         },
                     )
                 }
-                composable<Route.HazardQueue>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.HazardQueue>(bottomInset) { entry ->
                     HazardQueueScreen(entry.toRoute<Route.HazardQueue>().trailId, onBack = { navController.popBackStack() })
                 }
-                composable<Route.PoiCreate>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.PoiCreate>(bottomInset) { entry ->
                     val route = entry.toRoute<Route.PoiCreate>()
                     PoiCreateScreen(
                         route.trailId,
@@ -520,37 +491,25 @@ fun App() {
                         onCreated = { navController.popBackStack() },
                     )
                 }
-                composable<Route.TicketCreate>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.TicketCreate>(bottomInset) { entry ->
                     TicketCreateScreen(
                         entry.toRoute<Route.TicketCreate>().trailId,
                         onBack = { navController.popBackStack() },
                         onCreated = { navController.popBackStack() },
                     )
                 }
-                composable<Route.TicketDetail>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.TicketDetail>(bottomInset) { entry ->
                     TicketDetailScreen(
                         entry.toRoute<Route.TicketDetail>().ticketId,
                         onBack = { navController.popBackStack() },
                         onOpenTrail = { id -> navController.navigate(Route.TrailDetail(id)) { launchSingleTop = true } },
                     )
                 }
-                composable<Route.ReportHazard>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.ReportHazard>(bottomInset) { entry ->
                     val route = entry.toRoute<Route.ReportHazard>()
                     ReportHazardScreen(route.trailId, GeoPoint(route.lat, route.lon), route.zoom, onBack = { navController.popBackStack() })
                 }
-                composable<Route.MushroomSpotCreate>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.MushroomSpotCreate>(bottomInset) { entry ->
                     val route = entry.toRoute<Route.MushroomSpotCreate>()
                     CreateSpotScreen(
                         GeoPoint(route.lat, route.lon),
@@ -562,36 +521,19 @@ fun App() {
                         },
                     )
                 }
-                composable<Route.MyMushroomSpots>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.MyMushroomSpots>(bottomInset) {
                     MySpotsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenSpot = { id -> navController.navigate(Route.MushroomSpot(id)) { launchSingleTop = true } },
                     )
                 }
-                composable<Route.RecognizeMushroom>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.RecognizeMushroom>(bottomInset) {
                     RecognizeMushroomScreen(onBack = { navController.popBackStack() })
                 }
-                composable<Route.MushroomSpot>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.MushroomSpot>(bottomInset) { entry ->
                     MushroomSpotScreen(entry.toRoute<Route.MushroomSpot>().id, onBack = { navController.popBackStack() })
                 }
-                composable<Route.Refuges>(
-                    // Come per la mappa: il dettaglio entra da destra e la lista scivola via con effetto parallasse.
-                    exitTransition = {
-                        val pushed = targetState.destination.hasRoute<Route.RefugeDetail>() || targetState.destination.hasRoute<Route.BookingPayment>() ||
-                            targetState.destination.hasRoute<Route.SkiResort>() || targetState.destination.hasRoute<Route.SkiPassPayment>()
-                        if (pushed) slideOutHorizontally(tween(PushMillis)) { -it / 4 } else fadeOut(tween(100))
-                    },
-                    popEnterTransition = { slideInHorizontally(tween(PopMillis)) { -it / 4 } },
-                ) {
+                composable<Route.Refuges> {
                     RefugeListScreen(
                         segment = refugesSegment,
                         onSegment = { refugesSegment = it },
@@ -600,18 +542,11 @@ fun App() {
                         onOpenSkiResort = openSkiResort,
                         onPaySkiPass = openSkiPassPayment,
                         onOpenMap = {
-                            navController.navigate(Route.Map) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            openTab(Route.Map)
                         },
                     )
                 }
-                composable<Route.SkiResort>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.SkiResort>(bottomInset) { entry ->
                     val userId = (sessionState as? SessionState.LoggedIn)?.profile?.id
                     SkiResortScreen(
                         entry.toRoute<Route.SkiResort>().resortId,
@@ -626,10 +561,7 @@ fun App() {
                         onOverride = { id -> navController.navigate(Route.SkiOverride(id)) { launchSingleTop = true } },
                     )
                 }
-                composable<Route.SkiPassPayment>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.SkiPassPayment>(bottomInset) { entry ->
                     PaymentScreen(
                         PayableKind.SKI_PASS,
                         entry.toRoute<Route.SkiPassPayment>().passId,
@@ -637,22 +569,13 @@ fun App() {
                         onOpenBookings = openMySkiPasses,
                     )
                 }
-                composable<Route.SkiSettings>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.SkiSettings>(bottomInset) { entry ->
                     SkiSettingsScreen(entry.toRoute<Route.SkiSettings>().resortId, onBack = { navController.popBackStack() })
                 }
-                composable<Route.SkiOverride>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.SkiOverride>(bottomInset) { entry ->
                     SkiOverrideScreen(entry.toRoute<Route.SkiOverride>().resortId, onBack = { navController.popBackStack() })
                 }
-                composable<Route.BookingPayment>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.BookingPayment>(bottomInset) { entry ->
                     PaymentScreen(
                         PayableKind.STAY,
                         entry.toRoute<Route.BookingPayment>().bookingId,
@@ -661,10 +584,7 @@ fun App() {
                         onOpenBookings = openMyBookings,
                     )
                 }
-                composable<Route.RefugeDetail>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.RefugeDetail>(bottomInset) { entry ->
                     val userId = (sessionState as? SessionState.LoggedIn)?.profile?.id
                     RefugeDetailScreen(
                         entry.toRoute<Route.RefugeDetail>().refugeId,
@@ -683,24 +603,15 @@ fun App() {
                         },
                     )
                 }
-                composable<Route.RefugeCapacity>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.RefugeCapacity>(bottomInset) { entry ->
                     val route = entry.toRoute<Route.RefugeCapacity>()
                     RefugeCapacityScreen(route.refugeId, route.capacity, onBack = { navController.popBackStack() })
                 }
-                composable<Route.RefugePrice>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.RefugePrice>(bottomInset) { entry ->
                     val route = entry.toRoute<Route.RefugePrice>()
                     RefugePriceScreen(route.refugeId, route.priceDraft, onBack = { navController.popBackStack() })
                 }
-                composable<Route.RescueTeamCreate>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.RescueTeamCreate>(bottomInset) { entry ->
                     val route = entry.toRoute<Route.RescueTeamCreate>()
                     RescueTeamCreateScreen(
                         GeoPoint(route.lat, route.lon),
@@ -720,22 +631,11 @@ fun App() {
                         },
                     )
                 }
-                composable<Route.AlertDetail>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.AlertDetail>(bottomInset) { entry ->
                     val route = entry.toRoute<Route.AlertDetail>()
                     RescueAlertDetailScreen(route.alertId, onBack = { navController.popBackStack() })
                 }
-                composable<Route.Management>(
-                    // Il sentiero di una segnalazione o un ticket entrano da destra e la lista scivola via con effetto
-                    // parallasse.
-                    exitTransition = {
-                        val pushed = targetState.destination.hasRoute<Route.TrailDetail>() || targetState.destination.hasRoute<Route.TicketDetail>()
-                        if (pushed) slideOutHorizontally(tween(PushMillis)) { -it / 4 } else fadeOut(tween(100))
-                    },
-                    popEnterTransition = { slideInHorizontally(tween(PopMillis)) { -it / 4 } },
-                ) {
+                composable<Route.Management> {
                     // Scheda Gestione: le segnalazioni da verificare di tutto il parco e i ticket di manutenzione.
                     ManagementScreen(
                         onOpenTrail = { id -> navController.navigate(Route.TrailDetail(id)) { launchSingleTop = true } },
@@ -748,10 +648,7 @@ fun App() {
                         },
                     )
                 }
-                composable<Route.MfaReset>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.MfaReset>(bottomInset) {
                     MfaResetScreen(onBack = { navController.popBackStack() })
                 }
                 composable<Route.Profile> {
@@ -773,33 +670,20 @@ fun App() {
                         onThemeModeSelected = { scope.launch { themeSettings.setMode(it) } },
                     )
                 }
-                composable<Route.Credits>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.Credits>(bottomInset) {
                     CreditsScreen(onBack = { navController.popBackStack() })
                 }
-                composable<Route.MyHazards>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.MyHazards>(bottomInset) {
                     MyHazardsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenTrail = { id -> navController.navigate(Route.TrailDetail(id)) { launchSingleTop = true } },
                         // Le segnalazioni partono dalla mappa: si passa alla scheda Mappa come dalla barra in basso.
                         onGoToMap = {
-                            navController.navigate(Route.Map) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            openTab(Route.Map)
                         },
                     )
                 }
-                composable<Route.Login>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.Login>(bottomInset) {
                     LoginScreen(
                         onBack = { navController.popBackStack() },
                         // La registrazione sostituisce l'accesso nella pila, così Indietro torna al Profilo.
@@ -810,20 +694,14 @@ fun App() {
                         onLoggedIn = { if (!navController.popBackStack<Route.Profile>(inclusive = false)) navController.popBackStack() },
                     )
                 }
-                composable<Route.Register>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.Register>(bottomInset) {
                     RegisterScreen(
                         onBack = { navController.popBackStack() },
                         onLogin = { navController.navigate(Route.Login) { popUpTo<Route.Register> { inclusive = true } } },
                         onRegistered = { if (!navController.popBackStack<Route.Profile>(inclusive = false)) navController.popBackStack() },
                     )
                 }
-                composable<Route.PasswordReset>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) { entry ->
+                pushed<Route.PasswordReset>(bottomInset) { entry ->
                     PasswordResetScreen(
                         email = entry.toRoute<Route.PasswordReset>().email,
                         onBack = { navController.popBackStack() },
@@ -836,42 +714,57 @@ fun App() {
                         },
                     )
                 }
-                composable<Route.EditName>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.EditName>(bottomInset) {
                     EditNameScreen(onBack = { navController.popBackStack() }, onSaved = { navController.popBackStack() })
                 }
-                composable<Route.ChangePassword>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.ChangePassword>(bottomInset) {
                     ChangePasswordScreen(onBack = { navController.popBackStack() }, onChanged = { navController.popBackStack() })
                 }
-                composable<Route.Mfa>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                pushed<Route.Mfa>(bottomInset) {
                     MfaScreen(onBack = { navController.popBackStack() })
                 }
-                // Schermata SOS, "spinta" sopra la schermata corrente: entra da destra e copre tutto, con uno sfondo pieno.
-                composable<Route.SosEmergency>(
-                    enterTransition = { slideInHorizontally(tween(PushMillis)) { it } },
-                    exitTransition = { ExitTransition.None },
-                    popEnterTransition = { EnterTransition.None },
-                    popExitTransition = { slideOutHorizontally(tween(PopMillis)) { it } },
-                ) {
+                // Schermata SOS: disegna il proprio sfondo scuro fino al bordo e gestisce da sé la safe area.
+                composable<Route.SosEmergency> {
                     SosScreen(onBack = { navController.popBackStack() }, onLogin = { navController.navigate(Route.Login) })
                 }
             }
             }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                AnimatedVisibility(
+                    bar,
+                    enter = if (still) fadeIn() else slideInVertically(tween(PopMillis, easing = Decelerate)) { it },
+                    exit = if (still) fadeOut() else slideOutVertically(tween(PopMillis, easing = Decelerate)) { it },
+                    modifier = Modifier.onSizeChanged { if (it.height > 0) barHeight = with(density) { it.height.toDp() } },
+                ) {
+                    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides (tab?.hasRoute<Route.Map>() == true)) {
+                        // Il tocco sull'SOS apre la schermata, dove l'allerta parte solo tenendo premuto per 3 secondi.
+                        TabBar(role, tab, onNavigate = openTab, onSos = { navController.navigate(Route.SosEmergency) { launchSingleTop = true } })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Vero se la destinazione è una scheda della barra in basso (o se il grafo non è ancora pronto: l'app parte dalla mappa). */
+private fun NavDestination?.isTab(): Boolean = this == null || BottomNavItems.any { hasRoute(it.route::class) }
+
+/** Vero se si passa da una scheda a un'altra. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs(): Boolean =
+    initialState.destination.isTab() && targetState.destination.isTab()
+
+/** Una pagina aperta sopra le schede: si ferma a [bottom] dal fondo (safe area o tastiera), su uno sfondo pieno. */
+private inline fun <reified T : Route> NavGraphBuilder.pushed(bottom: Dp, crossinline content: @Composable (NavBackStackEntry) -> Unit) {
+    composable<T> { entry ->
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(bottom = bottom)) {
+            CompositionLocalProvider(LocalBottomBarInset provides 0.dp) { content(entry) }
         }
     }
 }
 
 /**
  * Barra di navigazione in basso: un'isola a capsula con le schede visibili per [role], con un indicatore color felce che
- * scorre con un'animazione a molla sotto la voce attiva, e accanto, separato, il pulsante rosso dell'SOS da 72 dp.
+ * scorre come una goccia sotto la voce attiva, e accanto, separato, il pulsante rosso dell'SOS da 72 dp.
  * Così l'emergenza è a un tocco da ogni scheda, non solo dalla mappa. Il tocco sull'SOS ([onSos]) apre la schermata
  * SOS, dove l'invio richiede 3 secondi di pressione.
  */
@@ -882,7 +775,11 @@ private fun TabBar(role: UserRole, destination: NavDestination?, onNavigate: (Ro
     val colors = MaterialTheme.colorScheme
     val pill = colors.primaryContainer.copy(alpha = 0.9f)
     val overMap = LocalGlassOverMap.current
-    val position by animateFloatAsState(selected.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
+    // Due molle verso lo stesso punto, una rapida e una lenta: il bordo davanti parte prima e quello dietro lo raggiunge,
+    // così l'indicatore si allunga nella direzione del movimento, in entrambi i versi e senza rimbalzo.
+    val target = selected.coerceAtLeast(0).toFloat()
+    val fast by animateFloatAsState(target, spring(stiffness = 700f))
+    val slow by animateFloatAsState(target, spring(stiffness = 280f))
     CappedTextScale(1.15f) {
     Box {
     // Sopra una pagina il contenuto sfuma prima di arrivare sotto la barra; sopra la mappa no, perché la mappa deve
@@ -911,8 +808,8 @@ private fun TabBar(role: UserRole, destination: NavDestination?, onNavigate: (Ro
                             val width = size.width / items.size
                             drawRoundRect(
                                 pill,
-                                topLeft = Offset(width * position + 2.dp.toPx(), 0f),
-                                size = Size(width - 4.dp.toPx(), size.height),
+                                topLeft = Offset(width * minOf(fast, slow) + 2.dp.toPx(), 0f),
+                                size = Size(width * (1f + abs(fast - slow)) - 4.dp.toPx(), size.height),
                                 cornerRadius = CornerRadius(size.height / 2),
                             )
                         }
@@ -943,7 +840,8 @@ private fun TabBarItem(item: BottomNavItem, selected: Boolean, onClick: () -> Un
             .selectable(
                 selected = selected,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(),
+                // Nessuna onda al tocco: la risposta è l'indicatore che si sposta.
+                indication = null,
                 role = Role.Tab,
                 onClick = onClick,
             ),
@@ -954,75 +852,40 @@ private fun TabBarItem(item: BottomNavItem, selected: Boolean, onClick: () -> Un
         Icon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(24.dp))
         Text(
             text = stringResource(item.label),
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+            style = MaterialTheme.typography.labelSmall,
             color = content,
             maxLines = 1,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             modifier = Modifier.padding(top = 3.dp),
         )
     }
 }
 
-/** Fase dell'alone dell'SOS quando è fermo. */
-private const val HaloAtRest = 0.5f
-
-/**
- * Pulsante SOS rotondo da 72 dp con un alone pulsante. Il tocco dà un feedback aptico e chiama [onClick], che apre la
- * schermata SOS.
- */
+/** Pulsante SOS rotondo da 72 dp. Il tocco dà un feedback aptico e chiama [onClick], che apre la schermata SOS. */
 @Composable
 private fun SosButton(onClick: () -> Unit) {
     val description = stringResource(Res.string.sos_button_description)
     val haptics = LocalHapticFeedback.current
-    val still = rememberReduceMotion()
-    // Un alone attorno al pulsante che "respira" tre volte quando la barra compare e poi resta fermo: un'animazione senza
-    // fine farebbe ridisegnare lo schermo 60 volte al secondo anche a telefono fermo, e in montagna la batteria conta.
-    // Con "Riduci movimento" è fermo da subito. Il valore si legge solo dentro graphicsLayer: a ogni fotogramma si ridisegna l'alone
-    // senza ricomporre il pulsante, cosa che su iPhone rallentava l'interfaccia.
-    val halo = remember { Animatable(HaloAtRest) }
-    LaunchedEffect(still) {
-        if (still) return@LaunchedEffect
-        repeat(3) {
-            halo.snapTo(0f)
-            halo.animateTo(1f, tween(1600, easing = LinearEasing))
-        }
-        halo.snapTo(0f)
-        halo.animateTo(HaloAtRest, tween(800, easing = LinearEasing))
-    }
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(84.dp)) {
-        Box(
-            Modifier
-                .size(84.dp)
-                .graphicsLayer {
-                    val scale = 0.86f + 0.14f * halo.value
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = 0.35f * (1f - halo.value)
-                }
-                .background(EmergencyRed, CircleShape),
-        )
-        Surface(
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            },
-            shape = CircleShape,
-            color = EmergencyRed,
-            contentColor = EmergencyOnRed,
-            shadowElevation = 6.dp,
-            // 72 dp: la dimensione minima prevista per le azioni d'emergenza.
-            modifier = Modifier.size(72.dp).semantics { contentDescription = description },
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                // Lettere spaziate come su un cartello, leggibili da lontano. La dimensione è fissata a 22 sp (e non cresce con il testo) invece di
-                // seguire lo stile del tema, così come è fissa la dimensione del pulsante.
-                Text(
-                    text = stringResource(Res.string.sos_button),
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
-                )
-            }
+    Surface(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onClick()
+        },
+        shape = CircleShape,
+        color = EmergencyRed,
+        contentColor = EmergencyOnRed,
+        shadowElevation = 6.dp,
+        // 72 dp: la dimensione minima prevista per le azioni d'emergenza.
+        modifier = Modifier.size(72.dp).semantics { contentDescription = description },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            // Lettere spaziate come su un cartello, leggibili da lontano. La dimensione è fissata a 22 sp (e non cresce con il testo) invece di
+            // seguire lo stile del tema, così come è fissa la dimensione del pulsante.
+            Text(
+                text = stringResource(Res.string.sos_button),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+            )
         }
     }
 }

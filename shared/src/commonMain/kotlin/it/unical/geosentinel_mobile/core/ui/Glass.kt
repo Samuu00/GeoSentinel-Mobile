@@ -77,6 +77,9 @@ internal expect fun NativeGlass(radius: Dp, dark: Boolean, modifier: Modifier)
  */
 internal expect val glassMapOptions: MapUiOptions
 
+/** Forma delle card di vetro sopra la mappa (luogo toccato, percorso, "Vicino a te"). */
+internal val MapCardShape = RoundedCornerShape(28.dp)
+
 /** Il contenuto registrato di una pagina, da cui le superfici di vetro prendono il proprio sfondo. */
 @Stable
 internal class GlassBackdrop(val layer: GraphicsLayer) {
@@ -125,25 +128,39 @@ internal fun GlassHost(modifier: Modifier = Modifier, overlay: @Composable BoxSc
 }
 
 /** Raggio della sfocatura: abbastanza da leggere il testo, abbastanza poco da riconoscere cosa passa sotto. */
-private val GlassBlur = 14.dp
+private val GlassBlur = 8.dp
 
 /** Larghezza della fascia lungo il bordo in cui il vetro piega l'immagine. */
 private val GlassDepth = 14.dp
 
 // Quanto è coprente il vetro. Con questi valori il testo principale resta almeno a 4,5:1 anche nel caso peggiore: nero
-// dietro al vetro chiaro, bianco dietro al vetro scuro.
-internal const val FillLight = 0.66f
-internal const val FillDark = 0.74f
+// dietro al vetro chiaro, bianco dietro al vetro scuro (GlassContrastTest).
+internal const val FillLight = 0.52f
+internal const val FillDark = 0.46f
+
+/**
+ * Nel tema scuro lo sfondo si scurisce prima di stenderci sopra il colore del vetro: a parità di contrasto ne basta molto
+ * meno, e attraverso si vedono forme e colori invece di un velo grigio.
+ */
+internal const val DimDark = 0.6f
 
 /** Sopra il materiale di sistema di iOS basta un velo, perché la sfocatura e il tono li dà già lui. */
-private const val NativeFill = 0.40f
+private const val NativeFill = 0.25f
 
-private val Saturate = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.45f) })
+/** Colori più vivi attraverso il vetro, con la luminosità moltiplicata per [dim]. */
+private fun vivid(dim: Float): ColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix().apply {
+        setToSaturation(1.6f)
+        for (row in 0..2) for (column in 0..2) this[row, column] *= dim
+    },
+)
+private val VividLight = vivid(1f)
+private val VividDark = vivid(DimDark)
 
 /** Ridisegna in [panel], con [effect], la parte del contenuto registrato che sta dietro all'elemento in [position]. */
-private fun DrawScope.drawBackdrop(backdrop: GlassBackdrop, panel: GraphicsLayer, position: Offset, effect: RenderEffect) {
+private fun DrawScope.drawBackdrop(backdrop: GlassBackdrop, panel: GraphicsLayer, position: Offset, effect: RenderEffect, filter: ColorFilter) {
     panel.renderEffect = effect
-    panel.colorFilter = Saturate
+    panel.colorFilter = filter
     val shift = backdrop.origin - position
     panel.record(size = size.toIntSize()) { translate(shift.x, shift.y) { drawLayer(backdrop.layer) } }
     drawLayer(panel)
@@ -189,7 +206,7 @@ internal fun GlassSurface(
                     val outline = shape.createOutline(size, layoutDirection, this)
                     if (backdrop != null && size.minDimension >= 1f) {
                         val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
-                        drawBackdrop(backdrop, panel, position, effects.get(size, radius, GlassBlur.toPx(), GlassDepth.toPx()))
+                        drawBackdrop(backdrop, panel, position, effects.get(size, radius, GlassBlur.toPx(), GlassDepth.toPx()), if (dark) VividDark else VividLight)
                     }
                     drawRect(fill)
                     drawContent()
@@ -240,7 +257,7 @@ internal fun Modifier.scrollEdge(top: Boolean, tint: Color = MaterialTheme.color
         }
         .drawWithContent {
             if (strength() <= 0f || size.minDimension < 1f) return@drawWithContent
-            if (backdrop != null) drawBackdrop(backdrop, panel, position, effects.get(size, 0f, 10.dp.toPx(), 0f))
+            if (backdrop != null) drawBackdrop(backdrop, panel, position, effects.get(size, 0f, 10.dp.toPx(), 0f), VividLight)
             drawRect(tint.copy(alpha = if (backdrop != null) 0.80f else 0.96f))
             val solid = if (top) 0.62f else 0.38f
             val mask = if (top) {

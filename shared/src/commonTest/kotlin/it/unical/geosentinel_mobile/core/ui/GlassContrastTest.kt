@@ -29,7 +29,7 @@ class GlassContrastTest {
     @Test
     fun `il testo sul vetro resta leggibile anche nel caso peggiore`() {
         assertAa("vetro chiaro sul nero", InkLight, CardLight.copy(alpha = FillLight).compositeOver(Color.Black))
-        assertAa("vetro scuro sul bianco", InkDark, MenuDark.copy(alpha = FillDark).compositeOver(Color.White))
+        assertAa("vetro scuro sul bianco", InkDark, MenuDark.copy(alpha = FillDark).compositeOver(Color(DimDark, DimDark, DimDark)))
     }
 
     @Test

@@ -2,6 +2,7 @@
 // attuale, annullamento e pulsante "Chiama 112". Usa sempre il tema scuro d'emergenza.
 package it.unical.geosentinel_mobile.sos.ui
 
+import it.unical.geosentinel_mobile.core.ui.Fading
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -245,14 +246,18 @@ fun SosScreen(onBack: () -> Unit, onLogin: () -> Unit) {
                 )
                 // Regione "live": TalkBack e VoiceOver annunciano lo stato da soli quando cambia.
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    when (val current = state) {
-                        is SosState.Sending -> SendingStatus(current, late, expired = session is SessionState.Expired)
-                        is SosState.Raised -> RaisedStatus(current.alert)
-                        else -> when {
-                            !loggedIn -> Body(stringResource(if (session is SessionState.Expired) Res.string.sos_expired else Res.string.sos_guest))
-                            else -> {
-                                if (current is SosState.Failed) FormErrorBanner(stringResource(Res.string.sos_failed))
-                                Body(stringResource(Res.string.sos_intro))
+                    Fading(state, key = { it::class }) { current ->
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            when (current) {
+                                is SosState.Sending -> SendingStatus(current, late, expired = session is SessionState.Expired)
+                                is SosState.Raised -> RaisedStatus(current.alert)
+                                else -> when {
+                                    !loggedIn -> Body(stringResource(if (session is SessionState.Expired) Res.string.sos_expired else Res.string.sos_guest))
+                                    else -> {
+                                        if (current is SosState.Failed) FormErrorBanner(stringResource(Res.string.sos_failed))
+                                        Body(stringResource(Res.string.sos_intro))
+                                    }
+                                }
                             }
                         }
                     }
@@ -334,7 +339,7 @@ private fun PositionCard(coordinates: String?) {
     Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.Locate, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column {
                 Text(stringResource(Res.string.sos_position_title), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Text(
