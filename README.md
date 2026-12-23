@@ -61,7 +61,7 @@ Un solo codice Kotlin per Android e iOS.
 Tocca una voce per aprirla.
 
 <details open>
-<summary><b>🗺️ Esplorare la montagna</b></summary>
+<summary><b>Esplorare la montagna</b></summary>
 <br>
 
 - Mappa stradale, chiara e scura, oppure satellitare, con **351 sentieri, 944 punti di interesse e 61 rifugi** della
@@ -74,7 +74,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>⚠️ Segnalare un pericolo</b></summary>
+<summary><b>Segnalare un pericolo</b></summary>
 <br>
 
 - Frana, albero caduto, neve o altro: si sceglie il tipo, la gravità e il punto esatto sulla mappa.
@@ -84,7 +84,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🏠 Prenotare rifugi e skipass</b></summary>
+<summary><b>Prenotare rifugi e skipass</b></summary>
 <br>
 
 - Posti liberi notte per notte, prezzo totale prima di confermare, servizi del rifugio e sentieri che partono da lì.
@@ -95,7 +95,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🍄 Riconoscere un fungo</b></summary>
+<summary><b>Riconoscere un fungo</b></summary>
 <br>
 
 - Una foto e il modello confronta 113 specie **direttamente sul telefono**: l'immagine non viene inviata.
@@ -109,7 +109,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🆘 Chiedere soccorso</b></summary>
+<summary><b>Chiedere soccorso</b></summary>
 <br>
 
 - Il pulsante SOS è presente in ogni scheda. Va tenuto premuto tre secondi, per evitare invii accidentali.
@@ -122,7 +122,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🛠️ Gestire il parco e i soccorsi</b></summary>
+<summary><b>Gestire il parco e i soccorsi</b></summary>
 <br>
 
 | Ruolo | Cosa può fare |
@@ -135,7 +135,7 @@ Tocca una voce per aprirla.
 </details>
 
 <details>
-<summary><b>🔐 Proteggere l'account</b></summary>
+<summary><b>Proteggere l'account</b></summary>
 <br>
 
 - Accesso con email o con Google, e verifica in due passaggi facoltativa.
@@ -178,21 +178,6 @@ flowchart LR
 Il progetto completo comprende altri due repository:
 [GeoSentinel-Backend](https://github.com/Samuu00/GeoSentinel-Backend) e
 [GeoSentinel-ML](https://github.com/Samuu00/GeoSentinel-ML).
-
-## Provarla
-
-L'app gira in locale. Servono JDK 21, l'SDK di Android e il
-[backend](https://github.com/Samuu00/GeoSentinel-Backend) avviato sul PC, sulla porta 8080.
-
-```bash
-git clone https://github.com/Samuu00/GeoSentinel-Mobile.git
-cd GeoSentinel-Mobile
-./gradlew :androidApp:installDebug         # installa l'app sull'emulatore acceso
-./gradlew :shared:testAndroidHostTest      # test sulla JVM
-./gradlew :shared:iosSimulatorArm64Test    # test sul simulatore iOS (serve un Mac)
-```
-
-Per un iPhone vero collegato a un PC Windows c'è una [guida dedicata](tools/ios-device/README.md).
 
 ## Crediti
 
