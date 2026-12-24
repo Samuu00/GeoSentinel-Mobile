@@ -15,6 +15,7 @@ import it.unical.geosentinel_mobile.core.ui.scrollEdge
 import it.unical.geosentinel_mobile.core.ui.rememberGlassBackdrop
 import it.unical.geosentinel_mobile.core.ui.glassSource
 import it.unical.geosentinel_mobile.core.ui.LocalGlassOverMap
+import it.unical.geosentinel_mobile.core.ui.mapNeedsNativeGlass
 import it.unical.geosentinel_mobile.core.ui.LocalGlassBackdrop
 import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import it.unical.geosentinel_mobile.staff.ui.SkiOverrideScreen
@@ -741,9 +742,11 @@ fun App() {
                     exit = if (still) fadeOut() else slideOutVertically(tween(PopMillis, easing = Decelerate)) { it },
                     modifier = Modifier.onSizeChanged { if (it.height > 0) barHeight = with(density) { it.height.toDp() } },
                 ) {
-                    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides overMap) {
+                    // Su iOS la barra è piena anche sulla mappa: il vetro nativo buca con un rettangolo tutto ciò che Compose
+                    // disegna sotto, quindi anche il foglio "Vicino a te", e negli angoli della capsula si vedrebbe la mappa.
+                    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides (overMap && !mapNeedsNativeGlass)) {
                         // Il tocco sull'SOS apre la schermata, dove l'allerta parte solo tenendo premuto per 3 secondi.
-                        TabBar(role, BottomNavItems[tab], onNavigate = openTab, onSos = { navController.navigate(Route.SosEmergency) { launchSingleTop = true } })
+                        TabBar(role, BottomNavItems[tab], overMap, onNavigate = openTab, onSos = { navController.navigate(Route.SosEmergency) { launchSingleTop = true } })
                     }
                 }
             }
@@ -785,12 +788,11 @@ private inline fun <reified T : Route> NavGraphBuilder.place(crossinline content
  * SOS, dove l'invio richiede 3 secondi di pressione.
  */
 @Composable
-private fun TabBar(role: UserRole, current: BottomNavItem, onNavigate: (Route) -> Unit, onSos: () -> Unit) {
+private fun TabBar(role: UserRole, current: BottomNavItem, overMap: Boolean, onNavigate: (Route) -> Unit, onSos: () -> Unit) {
     val items = BottomNavItems.filter { it.isVisible(role) }
     val selected = items.indexOf(current)
     val colors = MaterialTheme.colorScheme
     val pill = colors.primaryContainer
-    val overMap = LocalGlassOverMap.current
     val position by animateFloatAsState(selected.coerceAtLeast(0).toFloat(), tween(TabMillis, easing = Decelerate))
     CappedTextScale(1.15f) {
     Box {

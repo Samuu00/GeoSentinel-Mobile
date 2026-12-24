@@ -72,6 +72,8 @@ Scelta dell'utente dopo una revisione dell'interfaccia. **Dove contraddice le pa
 
 - **Vetro solo sui comandi della mappa principale**: ricerca, gruppo dei pulsanti e barra in basso quando sotto c'è la
   mappa. Altrove `GlassSurface` diventa da sola una `FloatingSurface` piena. Pannelli e card sopra la mappa sono pieni.
+  Su iOS la barra in basso è piena anche sulla mappa: `NativeGlass` buca con un rettangolo ciò che Compose disegna sotto,
+  quindi mai metterlo sopra un pannello (il foglio "Vicino a te" passa sotto la barra).
 - **Card e righe**: `Modifier.panel()`, tinta piena e filo di 1 dp (`hairline()`). Angoli da 20 dp per le card, 8 dp per
   le etichette (`InfoChip`, `StatusChip`), che non hanno bordo: il bordo resta a ciò che si tocca.
 - **Titoli** solo SemiBold, niente parallasse, molle elastiche o aloni. L'SOS è un cerchio rosso fermo.
