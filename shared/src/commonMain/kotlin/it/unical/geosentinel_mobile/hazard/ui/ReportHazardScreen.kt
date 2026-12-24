@@ -3,6 +3,7 @@
 // (Field, Choices, LocationPicker), per esempio nella creazione di un POI.
 package it.unical.geosentinel_mobile.hazard.ui
 
+import it.unical.geosentinel_mobile.core.ui.ChoicePill
 import it.unical.geosentinel_mobile.core.ui.Fading
 import geosentinel_mobile.shared.generated.resources.report_leave_uploading_title
 import geosentinel_mobile.shared.generated.resources.report_leave_uploading_body
@@ -33,8 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -97,10 +96,9 @@ import it.unical.geosentinel_mobile.core.ui.FormTextField
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.core.ui.UiMessage
 import it.unical.geosentinel_mobile.core.ui.resolve
-import it.unical.geosentinel_mobile.core.ui.theme.EmergencyOnRed
-import it.unical.geosentinel_mobile.core.ui.theme.EmergencyRed
 import it.unical.geosentinel_mobile.trail.ui.AttributionButton
 import it.unical.geosentinel_mobile.trail.ui.recentFix
+import it.unical.geosentinel_mobile.trail.ui.UserLocation
 import it.unical.geosentinel_mobile.trail.ui.rememberMapStyle
 import it.unical.geosentinel_mobile.trail.ui.rememberSavedMapType
 import kotlinx.coroutines.delay
@@ -113,7 +111,6 @@ import org.koin.core.parameter.parametersOf
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.location.LocationPermission
 import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.map.MaplibreMap
@@ -268,8 +265,7 @@ internal fun Field(title: StringResource, error: UiMessage?, content: @Composabl
 }
 
 /**
- * Scelta singola tra poche voci, mostrata come capsule (FilterChip) che vanno a capo. Il bersaglio toccabile di 48 dp
- * è garantito da Material anche se la capsula è alta 40 dp. Le voci per cui [emergency] restituisce true, quando
+ * Scelta singola tra poche voci, mostrata come capsule ([ChoicePill]) che vanno a capo. Le voci per cui [emergency] restituisce true, quando
  * selezionate, sono colorate di rosso.
  */
 @Composable
@@ -282,21 +278,7 @@ internal fun <T> Choices(
 ) {
     FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
-            val red = emergency(option)
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(stringResource(label(option)), style = MaterialTheme.typography.bodyMedium) },
-                colors = if (red) {
-                    FilterChipDefaults.filterChipColors(selectedContainerColor = EmergencyRed, selectedLabelColor = EmergencyOnRed)
-                } else {
-                    FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                },
-                modifier = Modifier.heightIn(min = 40.dp),
-            )
+            ChoicePill(stringResource(label(option)), option == selected, onClick = { onSelect(option) }, emergency = emergency(option))
         }
     }
 }
@@ -321,7 +303,7 @@ internal fun LocationPicker(
         baseStyle = style,
         initialCameraPosition = CameraPosition(target = start.toPosition(), zoom = zoom),
     ) {
-        LocationIndicatorLayer(id = "posizione", locationState = location)
+        UserLocation(location)
     }
     val scope = rememberCoroutineScope()
     var locating by remember { mutableStateOf(false) }

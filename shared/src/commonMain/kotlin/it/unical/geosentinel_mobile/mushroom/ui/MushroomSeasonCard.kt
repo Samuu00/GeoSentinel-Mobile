@@ -2,6 +2,7 @@
 // link alle regole della raccolta. Usa il catalogo salvato, quindi funziona anche offline.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.InfoChip
 import it.unical.geosentinel_mobile.core.ui.GroupRow
 import it.unical.geosentinel_mobile.core.ui.GroupDivider
 import it.unical.geosentinel_mobile.core.ui.GroupCard
@@ -150,7 +151,8 @@ private fun SpeciesRow(species: SpeciesResponse, lookalikes: List<String>, compa
         // Con il testo grande l'etichetta va a capo sotto il nome invece di stringerlo.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(species.commonNameIt, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            StatusChip(stringResource(species.edibility.label()), content, icon = if (species.edibility.danger() <= 1) AppIcons.Alert else null, container = background)
+            val label = stringResource(species.edibility.label())
+            if (species.edibility.danger() <= 1) StatusChip(label, content, icon = AppIcons.Alert, container = background) else InfoChip(label)
         }
         species.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant) }
         if (!compact) species.habitat?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }

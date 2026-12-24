@@ -3,6 +3,12 @@
 // da A a B. Gestisce anche la posizione dell'utente e la richiesta del permesso solo quando serve.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.IconTile
+import it.unical.geosentinel_mobile.core.ui.theme.isDarkTheme
+import it.unical.geosentinel_mobile.trail.data.RELIEF_PLACEHOLDER
+import it.unical.geosentinel_mobile.trail.data.reliefUrl
+import it.unical.geosentinel_mobile.core.ui.CloseButton
+import it.unical.geosentinel_mobile.core.ui.theme.warningTextColor
 import it.unical.geosentinel_mobile.api.model.SpotResponse
 import it.unical.geosentinel_mobile.api.model.HazardResponse
 import it.unical.geosentinel_mobile.core.ui.TabMillis
@@ -25,7 +31,7 @@ import it.unical.geosentinel_mobile.core.ui.glassSource
 import it.unical.geosentinel_mobile.core.ui.LocalGlassOverMap
 import it.unical.geosentinel_mobile.core.ui.LocalGlassBackdrop
 import it.unical.geosentinel_mobile.core.ui.rememberGlassBackdrop
-import it.unical.geosentinel_mobile.core.ui.GlassSurface
+import it.unical.geosentinel_mobile.core.ui.FloatingSurface
 import it.unical.geosentinel_mobile.ski.ui.SkiResortMarkers
 import it.unical.geosentinel_mobile.mushroom.data.MushroomRepository
 import it.unical.geosentinel_mobile.mushroom.ui.MapPressMenu
@@ -63,7 +69,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,7 +92,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -153,8 +157,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import it.unical.geosentinel_mobile.core.location.toPositions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import it.unical.geosentinel_mobile.core.ui.theme.StatusBarOverDark
-import it.unical.geosentinel_mobile.core.ui.theme.MapMutedDark
-import it.unical.geosentinel_mobile.core.ui.theme.MapMutedLight
 import it.unical.geosentinel_mobile.core.ui.theme.MapMarkerFillDark
 import it.unical.geosentinel_mobile.core.ui.theme.MapMarkerFillLight
 import it.unical.geosentinel_mobile.core.push.PushEvent
@@ -221,7 +223,7 @@ import it.unical.geosentinel_mobile.core.ui.AppIcons
 internal val DefaultArea = GeoPoint(lat = 39.33, lon = 16.55)
 
 /** Zoom iniziale della mappa. */
-private const val DefaultZoom = 9.5
+private const val DefaultZoom = 10.5
 
 /** Margine tra il percorso e i bordi della parte libera della mappa. */
 private val RouteMargin = 32.dp
@@ -261,7 +263,10 @@ private suspend fun loadStyle(type: MapType, dark: Boolean): BaseStyle = withCon
         MapType.SATELLITE -> "satellite"
     }
     try {
-        BaseStyle.Json(Res.readBytes("files/map/$file.json").decodeToString())
+        val json = Res.readBytes("files/map/$file.json").decodeToString()
+        // Se la copia del rilievo non riesce (memoria piena) la mappa funziona lo stesso, solo senza rilievo.
+        val relief = if (RELIEF_PLACEHOLDER in json) runCatching { reliefUrl() }.getOrDefault(RELIEF_PLACEHOLDER) else ""
+        BaseStyle.Json(json.replace(RELIEF_PLACEHOLDER, relief))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -316,10 +321,10 @@ private val SosClearance = 104.dp
 private val TopBarSpace = 64.dp
 
 /** Spazio occupato dal foglio "Vicino a te" aperto. */
-private val PeekSpace = 224.dp
+private val PeekSpace = 236.dp
 
 /** Spazio occupato dal foglio "Vicino a te" chiuso (solo la capsula). */
-private val PeekClosedSpace = 68.dp
+private val PeekClosedSpace = 72.dp
 
 /** Zoom minimo dopo il tocco su un pericolo vicino: il triangolo si distingue in mezzo ai sentieri. */
 private const val HazardZoom = 15.0
@@ -461,14 +466,13 @@ fun MapScreen(
     // scure sulla stradale chiara. Lasciando la mappa tornano a seguire il tema.
     val mapIsDark = mapType == MapType.SATELLITE || dark
     StatusBarOverDark(mapIsDark)
-    val casing = trailCasing(mapIsDark)
     val mapState = rememberMapState(
         baseStyle = style,
         initialCameraPosition = CameraPosition(target = DefaultArea.toPosition(), zoom = DefaultZoom),
     ) {
         // L'area degli impianti sta sotto i sentieri.
         SkiResortAreas(skiResorts)
-        TrailLines(ui.trails, unknownColor = if (dark) MapMutedDark else MapMutedLight, onTrailClick = onOpenTrail)
+        TrailLines(ui.trails, mapIsDark = mapIsDark, onTrailClick = onOpenTrail)
         // L'ordine di dichiarazione decide l'ordine di disegno. Il percorso da A a B sta sopra i sentieri e sotto i
         // simboli.
         val plan = ui.route
@@ -478,35 +482,32 @@ fun MapScreen(
                 path = remember(found.path) { found.path.toPositions() },
                 destination = plan.destination.point.toPosition(),
                 drawn = { routeDrawn.value },
-                color = colors.tertiary,
-                casing = casing,
             )
         }
         PoiMarkers(
             ui.pois,
-            label = mapLabelInk(mapIsDark),
-            halo = mapLabelHalo(mapIsDark),
+            mapIsDark = mapIsDark,
             onPoiClick = {
                 selectedPoiId = it
                 hazardViewModel.clearSelection()
                 mushroomViewModel.clearSelection()
             },
         )
-        SkiResortMarkers(skiResorts, label = mapLabelInk(mapIsDark), halo = mapLabelHalo(mapIsDark), onResortClick = onOpenSkiResort)
+        SkiResortMarkers(skiResorts, mapIsDark, onResortClick = onOpenSkiResort)
         if (onOpenRefuge != null) {
-            RefugeMarkers(refuges, label = mapLabelInk(mapIsDark), halo = mapLabelHalo(mapIsDark), onRefugeClick = onOpenRefuge)
+            RefugeMarkers(refuges, onRefugeClick = onOpenRefuge)
         }
         // Solo con il livello acceso per l'utente attuale: lo stato del ViewModel si svuota un attimo dopo un cambio di
         // account, e in quell'attimo non si devono vedere i posti di prima.
         val spotsOn = mushroomOwner != null && showMushroomSpots
-        MushroomSpotMarkers(if (spotsOn) mushroomUi.spots else emptyList()) { id ->
+        MushroomSpotMarkers(if (spotsOn) mushroomUi.spots else emptyList(), mapIsDark) { id ->
             selectedPoiId = null
             hazardViewModel.clearSelection()
             mushroomViewModel.select(id)
         }
         if (plan?.result is RouteResult.Found) RouteDestination(plan.destination.point.toPosition())
         // I pericoli stanno sopra sentieri, POI e rifugi: un pericolo non deve restare nascosto.
-        HazardMarkers(hazardUi.shown, halo = casing, otherColor = if (dark) MapMutedDark else MapMutedLight) { id ->
+        HazardMarkers(hazardUi.shown, mapIsDark) { id ->
             selectedPoiId = null
             mushroomViewModel.clearSelection()
             hazardViewModel.select(id)
@@ -787,7 +788,7 @@ fun MapScreen(
                     hazardsFailed -> hazardViewModel::retry
                     else -> null
                 }
-                MapPill(status, onClick = onRetry)
+                MapPill(status, warning = onRetry != null || (onOpenAlert != null && alertsPartial && !ui.zoomTooLow), onRetry = onRetry)
             }
         }
         // Comandi della vista in un unico gruppo in alto a destra, come in Apple Maps: tipo di mappa, posizione, segnala
@@ -860,7 +861,7 @@ fun MapScreen(
             // Le card di un elemento stanno a sinistra (su uno schermo largo non coprono la mappa), le altre al centro.
             val card = bottom is MapBottom.Poi || bottom is MapBottom.Hazard || bottom is MapBottom.Spot
             Box(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp),
+                if (bottom is MapBottom.NearMe) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = bottomBar + 8.dp),
                 contentAlignment = if (card) Alignment.BottomStart else Alignment.BottomCenter,
             ) {
                 when (bottom) {
@@ -872,6 +873,8 @@ fun MapScreen(
                     )
                     MapBottom.NearMe -> if (savedNearMeOpen != null) NearMePeek(
                         trails = ui.trails,
+                        refuges = if (onOpenRefuge != null) refuges.size else 0,
+                        bottomInset = bottomBar,
                         center = idleCenter,
                         zoomTooLow = ui.zoomTooLow,
                         expanded = nearMeOpen,
@@ -1038,22 +1041,26 @@ internal fun LocationState.recentFix(): GeoPoint? {
 
 
 /**
- * Capsula sopra la mappa nei colori delle card: un'azione ([emphasized], nel verde del tema) oppure un avviso. Se
- * [onClick] non è null la capsula è toccabile (per esempio per riprovare dopo un errore).
+ * Capsula sopra la mappa con lo stato del caricamento. Con [warning] (manca qualcosa sulla mappa) ha il triangolo e il testo
+ * in ambra; se [onRetry] non è null si tocca per riprovare e mostra la freccia che gira.
  */
 @Composable
-private fun MapPill(text: String, emphasized: Boolean = false, onClick: (() -> Unit)? = null) {
-    val colors = MaterialTheme.colorScheme
-    val content = if (emphasized) colors.onPrimary else colors.onSurface
-    // Gli avvisi (caricamento, errore) sono live region e vengono annunciati da soli; le azioni no.
-    val modifier = if (emphasized) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-    val label: @Composable () -> Unit = {
-        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = content, maxLines = 2)
+private fun MapPill(text: String, warning: Boolean, onRetry: (() -> Unit)? = null) {
+    val color = if (warning) warningTextColor() else MaterialTheme.colorScheme.onSurface
+    // È una live region: i lettori di schermo la annunciano da soli.
+    FloatingSurface(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, elevation = 6.dp) {
+        Row(
+            Modifier
+                .then(if (onRetry != null) Modifier.clickable(role = Role.Button, onClick = onRetry) else Modifier)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (warning) Icon(AppIcons.Alert, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+            Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+            if (onRetry != null) Icon(AppIcons.Refresh, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         }
-    }
-    GlassSurface(modifier, elevation = 6.dp, tint = if (emphasized) colors.primary else colors.surfaceContainerHigh) {
-        Box(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier) { label() }
     }
 }
 
@@ -1074,30 +1081,17 @@ private sealed class MapBottom(val key: Any) {
 @Composable
 private fun PoiCard(poi: PoiResponse, onDirections: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    GlassSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
+    FloatingSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Icona decorativa: il tipo è scritto accanto.
-                Box(Modifier.size(40.dp).background(poi.type.markerColor(), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(poi.type.icon(), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                }
+                IconTile(poi.type.icon(), tint = markerInk(poi.type.markerColor(), isDarkTheme()), size = 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(poi.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(stringResource(poi.type.label()), style = MaterialTheme.typography.bodyMedium)
                 }
-                // Pulsante di chiusura nello stile di iOS: cerchio grigio da 30 dp dentro un'area toccabile da 48 dp.
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onClose),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(30.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Close, contentDescription = stringResource(Res.string.poi_close), tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                }
+                CloseButton(stringResource(Res.string.poi_close), onClose)
             }
             Spacer(Modifier.size(12.dp))
             // C'è solo "Indicazioni": il sentiero del POI si apre toccandolo direttamente sulla mappa.
@@ -1124,7 +1118,7 @@ private fun NearMeSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = colors.surfaceContainerLowest,
+        containerColor = colors.background,
     ) {
         Column(Modifier.padding(bottom = 24.dp)) {
             Text(
@@ -1197,14 +1191,14 @@ private fun NearbyTrailsList(nearby: NearbyTrails, onOpenTrail: (String) -> Unit
 
 /** Riga di un sentiero: nome, difficoltà e lunghezza, e lo stato con il suo simbolo (non solo con il colore). */
 @Composable
-internal fun TrailRow(trail: TrailSummaryResponse, onClick: () -> Unit) {
+internal fun TrailRow(trail: TrailSummaryResponse, inset: Dp = 20.dp, onClick: () -> Unit) {
     val difficulty = TrailDifficulty.of(trail.difficulty.value)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = inset, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

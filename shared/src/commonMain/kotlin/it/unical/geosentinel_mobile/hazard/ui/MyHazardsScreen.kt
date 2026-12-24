@@ -2,13 +2,14 @@
 // stato di verifica.
 package it.unical.geosentinel_mobile.hazard.ui
 
+import it.unical.geosentinel_mobile.core.ui.StatusChip
 import it.unical.geosentinel_mobile.core.ui.ErrorState
 import it.unical.geosentinel_mobile.core.ui.EmptyState
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -115,7 +114,7 @@ fun MyHazardsScreen(onBack: () -> Unit, onOpenTrail: (String) -> Unit, onGoToMap
     }
 
     val skyState = remember { SkyBarState() }
-    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.my_hazards_title), skyState, listState::headerScroll, onBack) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.my_hazards_title), skyState, listState::headerScroll, onBack) }) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
             FadingColumn(
                 state = listState,
@@ -195,7 +194,7 @@ private fun HazardRowContent(hazard: HazardResponse, onOpenTrail: (String) -> Un
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
-                StatusChip(hazard.status)
+                HazardStatusChip(hazard.status)
             }
             Text(
                 stringResource(hazard.severity.label()) + " · " + remember(hazard.createdAt) { formatDate(hazard.createdAt) },
@@ -230,7 +229,7 @@ private fun HazardRowContent(hazard: HazardResponse, onOpenTrail: (String) -> Un
  * segnalazione non confermata si usa il ruolo `error` del tema (prugna) e non il rosso, riservato alle emergenze.
  */
 @Composable
-private fun StatusChip(status: HazardResponse.Status) {
+internal fun HazardStatusChip(status: HazardResponse.Status) {
     val colors = MaterialTheme.colorScheme
     val (background: Color, content: Color) = when (status) {
         HazardResponse.Status.VERIFIED -> colors.primaryContainer to colors.onPrimaryContainer
@@ -238,12 +237,7 @@ private fun StatusChip(status: HazardResponse.Status) {
         HazardResponse.Status.RESOLVED -> colors.surfaceContainerHigh to colors.onSurfaceVariant
         HazardResponse.Status.SUBMITTED, HazardResponse.Status.unknown_default_open_api -> colors.surfaceContainerHighest to colors.onSurface
     }
-    Text(
-        stringResource(status.label()),
-        style = MaterialTheme.typography.labelMedium,
-        color = content,
-        modifier = Modifier.clip(CircleShape).background(background).padding(horizontal = 12.dp, vertical = 4.dp),
-    )
+    StatusChip(stringResource(status.label()), content, container = background)
 }
 
 /** Indicatore di caricamento centrato: grande per la prima pagina, piccolo ([small]) in fondo alla lista. */

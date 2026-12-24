@@ -2,6 +2,11 @@
 // soggiorno, prenotazioni in arrivo e passate, avvisi dei rifiuti e foglio delle azioni su una prenotazione).
 package it.unical.geosentinel_mobile.refuge.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.aspectRatio
+import geosentinel_mobile.shared.generated.resources.booking_open
+import geosentinel_mobile.shared.generated.resources.refuge_price_ask
 import it.unical.geosentinel_mobile.core.ui.GroupIconIndent
 import geosentinel_mobile.shared.generated.resources.ski_passes_tab
 import it.unical.geosentinel_mobile.ski.ui.skiPassItems
@@ -23,7 +28,6 @@ import it.unical.geosentinel_mobile.core.ui.formatEuro
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -225,6 +229,7 @@ fun RefugeListScreen(segment: Int, onSegment: (Int) -> Unit, onOpenRefuge: (Stri
 
     LargeTitlePage(
         title = stringResource(Res.string.refuges_title),
+        outdoor = true,
         below = {
             SegmentedControl(
                 options = listOf(stringResource(Res.string.refuges_tab_explore), stringResource(Res.string.refuges_tab_bookings), stringResource(Res.string.ski_passes_tab)),
@@ -341,9 +346,9 @@ private fun LazyListScope.exploreItems(
 }
 
 /**
- * Card di un rifugio in stile cartolina: la foto in testa con la distanza da [from] in un chip, sotto il nome, quota,
- * posti e stagione. Tutta la card apre il dettaglio. [coverKnown]
- * dice se la risposta sulla copertina è già arrivata.
+ * Card di un rifugio: la foto a tutta larghezza con la distanza da [from] sopra, poi nome, quota, posti e stagione, e in
+ * fondo il prezzo e "Prenota". Tutta la card apre il dettaglio, dove si prenota. [coverKnown] dice se la risposta sulla
+ * copertina è già arrivata.
  */
 @Composable
 private fun RefugeCard(
@@ -358,56 +363,63 @@ private fun RefugeCard(
     TapCard(onClick = onClick, modifier = modifier, onClickLabel = stringResource(Res.string.refuge_open)) {
         Box {
             Cover(cover, loading = !coverKnown)
-            Surface(
-                color = colors.surfaceContainerLowest.copy(alpha = 0.92f),
-                contentColor = colors.onSurface,
-                shape = CircleShape,
-                modifier = Modifier.padding(12.dp),
-            ) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Navigation, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(distanceLabel(from.distanceTo(refuge.location.toGeoPoint())), style = MaterialTheme.typography.labelMedium)
-                }
+            Row(Modifier.padding(12.dp).photoPill().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(AppIcons.Navigation, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(distanceLabel(from.distanceTo(refuge.location.toGeoPoint())), style = MaterialTheme.typography.labelMedium, color = Color.White)
             }
         }
-        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(refuge.name, style = MaterialTheme.typography.titleLarge)
-                MetaLine(
-                    listOf(
-                        refuge.altitudeM?.let { stringResource(Res.string.refuge_altitude, it) },
-                        pluralStringResource(Res.plurals.refuge_beds, refuge.capacity, refuge.capacity),
-                        refuge.season,
-                    ),
-                    Modifier.padding(top = 4.dp),
-                )
-            }
-            // Prezzo a persona per notte in evidenza a destra, come nelle app di prenotazione.
-            refuge.pricePerNightCents?.let { cents ->
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp, end = 4.dp)) {
-                    Text(formatEuro(cents), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.primary)
-                    Text(stringResource(Res.string.refuge_per_night_short), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Column(Modifier.padding(16.dp)) {
+            Text(refuge.name, style = MaterialTheme.typography.titleLarge)
+            MetaLine(
+                listOf(
+                    refuge.altitudeM?.let { stringResource(Res.string.refuge_altitude, it) },
+                    pluralStringResource(Res.plurals.refuge_beds, refuge.capacity, refuge.capacity),
+                    refuge.season,
+                ),
+                Modifier.padding(top = 4.dp),
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val cents = refuge.pricePerNightCents
+                if (cents != null) {
+                    PriceLabel(cents, stringResource(Res.string.refuge_per_night_short), Modifier.weight(1f))
+                } else {
+                    Text(stringResource(Res.string.refuge_price_ask), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                }
+                // Solo aspetto: il tocco è quello della card.
+                Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = CircleShape) {
+                    Row(Modifier.heightIn(min = 40.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(Res.string.booking_open), style = MaterialTheme.typography.labelLarge)
+                        Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+                    }
                 }
             }
-            Icon(AppIcons.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
         }
     }
 }
 
+/** Prezzo in evidenza con l'unità accanto più piccola, come "42,50 € a notte". */
+@Composable
+internal fun PriceLabel(cents: Int, unit: String, modifier: Modifier = Modifier) {
+    // Con il testo ingrandito l'unità va a capo intera, sotto il prezzo.
+    FlowRow(modifier.semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(formatEuro(cents), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.alignByBaseline())
+        Text(unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
+    }
+}
+
 /**
- * Copertina della card a tutta larghezza, in proporzione 16:9: la foto del rifugio oppure, se non ce n'è, il cielo
- * dell'ora sopra le creste. Mentre la risposta non è arrivata ([loading]) resta un riquadro colorato. È decorativa per
- * lo screen reader, perché il nome è scritto sotto.
+ * Copertina della card: la foto del rifugio oppure, se non ce n'è, il cielo dell'ora sopra le creste. Mentre la
+ * risposta non è arrivata ([loading]) resta un riquadro colorato. È decorativa per lo screen reader, perché il nome è
+ * scritto sotto.
  */
 @Composable
 private fun Cover(cover: MediaResponse?, loading: Boolean) {
-    val fill = MaterialTheme.colorScheme.primaryContainer
     Box(
         Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .background(fill)
+            .background(MaterialTheme.colorScheme.primaryContainer)
             .clearAndSetSemantics { },
     ) {
         if (cover == null) {

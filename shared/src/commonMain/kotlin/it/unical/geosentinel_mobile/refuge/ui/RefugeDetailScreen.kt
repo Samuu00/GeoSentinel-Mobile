@@ -1,19 +1,23 @@
 // Pagina di dettaglio di un rifugio: foto o mappa in testata, dati principali, contatti, disponibilità delle
-// prossime notti, descrizione, servizi, sentieri vicini e, per chi lo gestisce, la modifica dei posti letto. In basso
-// una barra fissa apre il foglio "Prenota".
+// prossime notti con "Prenota", descrizione, servizi, sentieri vicini e, per chi lo gestisce, la modifica dei posti letto.
 package it.unical.geosentinel_mobile.refuge.ui
 
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedVisibility
+import it.unical.geosentinel_mobile.core.ui.theme.StatusBarOverDark
+import androidx.compose.ui.graphics.Brush
+import it.unical.geosentinel_mobile.trail.data.MapType
+import it.unical.geosentinel_mobile.core.ui.theme.isDarkTheme
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.vector.ImageVector
+import it.unical.geosentinel_mobile.core.ui.InfoChip
+import it.unical.geosentinel_mobile.core.ui.MetaLine
+import it.unical.geosentinel_mobile.core.ui.pageBottomInset
+import geosentinel_mobile.shared.generated.resources.refuge_per_night_short
 import it.unical.geosentinel_mobile.core.ui.Fading
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
-import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import it.unical.geosentinel_mobile.core.ui.DetailHeroHeight
 import it.unical.geosentinel_mobile.core.ui.glassMapOptions
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import geosentinel_mobile.shared.generated.resources.booking_guests_count
-import geosentinel_mobile.shared.generated.resources.stat_price_night
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +39,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -122,7 +124,6 @@ import it.unical.geosentinel_mobile.core.ui.LoadingMore
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.core.ui.SectionHeader
-import it.unical.geosentinel_mobile.core.ui.StickyActionBar
 import it.unical.geosentinel_mobile.core.ui.TonalPillButton
 import it.unical.geosentinel_mobile.core.ui.LocalDirections
 import it.unical.geosentinel_mobile.core.ui.rememberDialer
@@ -153,38 +154,21 @@ import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.text.style.TextAlign
-import geosentinel_mobile.shared.generated.resources.booking_less
-import geosentinel_mobile.shared.generated.resources.booking_more
 import geosentinel_mobile.shared.generated.resources.refuge_nights_tap
 import geosentinel_mobile.shared.generated.resources.refuge_cell_beds
 import it.unical.geosentinel_mobile.core.ui.AppIcons
 import it.unical.geosentinel_mobile.trail.data.ElevationRepository
 import androidx.compose.runtime.produceState
 import it.unical.geosentinel_mobile.trail.ui.isSourceCredit
-import it.unical.geosentinel_mobile.core.ui.Stat
-import it.unical.geosentinel_mobile.core.ui.StatStrip
-import geosentinel_mobile.shared.generated.resources.stat_altitude
-import geosentinel_mobile.shared.generated.resources.stat_beds
-import geosentinel_mobile.shared.generated.resources.stat_season
 
-/** Quanto il pannello del contenuto sale sopra la foto; è anche il raggio dei suoi angoli alti arrotondati. */
-private val PanelLip = 28.dp
 /** Zoom della mappa in testata, che mostra il rifugio con paesi e strade attorno. */
 private const val HeroZoom = 12.5
-/** Scala del testo oltre la quale i servizi si dispongono in una sola colonna. */
-private const val LargeTextScale = 1.3f
 
 /**
- * Pagina del rifugio [refugeId]. In alto le foto (o la mappa, se non ce ne sono) da bordo a bordo; sotto, un pannello
- * con il nome, i dati di quota, posti e stagione, i pulsanti "Chiama" e "Indicazioni", subito la disponibilità
- * delle prossime notti (ogni giorno apre "Prenota" da quella data), poi descrizione, servizi, sentieri vicini e, per
- * chi gestisce il rifugio, la sezione di gestione. In basso, fissa, c'è la barra con il numero di persone e
- * "Prenota", che apre [BookingSheet].
+ * Pagina del rifugio [refugeId]. In alto le foto (o la mappa, se non ce ne sono) da bordo a bordo con la quota; sotto, il
+ * nome, la card per prenotare ([BookingCard], che apre [BookingSheet]), "Chiama" e "Indicazioni", poi descrizione, servizi,
+ * sentieri vicini e, per chi gestisce il rifugio, la sezione di gestione.
  *
  * [canManage] decide se mostrare la modifica dei posti letto (al gestore di quel rifugio o a un amministratore): è
  * solo una scelta di interfaccia, perché agli altri il server risponde comunque 403.
@@ -218,23 +202,18 @@ fun RefugeDetailScreen(
     // Quando la testata (primo elemento della lista) è scorsa via, in alto compare una barra con il nome, come
     // nelle pagine di iOS.
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    GlassHost(
+    // Sopra la foto le icone di sistema sono bianche in entrambi i temi (in alto la foto è scurita, vedi Gallery).
+    StatusBarOverDark(if (state.photos.isNotEmpty() && loaded != null && !collapsed) true else null)
+    OverlayPage(
         Modifier.fillMaxSize(),
         overlay = {
             CompactBar(loaded?.name.orEmpty(), collapsed && loaded != null, onBack, actions = null)
-            // L'azione principale sta in basso, nella zona raggiungibile con il pollice.
-            AnimatedVisibility(loaded != null, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-                StickyActionBar {
-                    BookBar(guests = guests, maxGuests = minOf(loaded?.capacity ?: 1, MaxGuestsPerBooking), onGuests = { guests = it }) { sheetArrival = "" }
-                }
-            }
         },
     ) {
         FadingColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
-            // Spazio in fondo per non finire sotto la barra fissa.
-            contentPadding = PaddingValues(bottom = if (loaded != null) 112.dp else 24.dp),
+            contentPadding = PaddingValues(bottom = 24.dp + pageBottomInset()),
             modifier = Modifier.fillMaxSize(),
         ) {
             when (val refuge = state.refuge) {
@@ -247,34 +226,25 @@ fun RefugeDetailScreen(
                     val value = refuge.value
                     item(key = "hero") { Hero(value, state.photos) }
                     item(key = "title") { Title(value) }
+                    item(key = "booking") {
+                        BookingCard(
+                            value,
+                            nights = state.nights,
+                            guests = guests,
+                            onGuests = { guests = it },
+                            onRetry = viewModel::retry,
+                            onPick = { date -> sheetArrival = date.toString() },
+                            onBook = { sheetArrival = "" },
+                        )
+                    }
                     item(key = "contacts") { Contacts(value) }
-                    item(key = "nights-title") {
-                        Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth()) {
-                            SectionHeader(stringResource(Res.string.refuge_nights_title), Modifier.padding(bottom = 0.dp))
-                            Text(
-                                stringResource(Res.string.refuge_nights_tap),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 12.dp),
-                            )
-                        }
-                    }
-                    item(key = "nights") {
-                        Fading(state.nights, key = { it::class }) { nights ->
-                            when (nights) {
-                                Section.Loading, Section.Hidden -> LoadingMore()
-                                is Section.Failed -> ErrorState(nights.message.resolve(), onRetry = viewModel::retry, compact = true)
-                                is Section.Loaded -> NightStrip(nights.value) { date -> sheetArrival = date.toString() }
-                            }
-                        }
-                    }
                     // Le righe della descrizione che citano le fonti (OpenStreetMap, copyright) si tolgono: le
                     // attribuzioni stanno nella pagina dei crediti.
                     value.description?.lines()?.filterNot { isSourceCredit(it.trim()) }?.joinToString("\n")?.trim()?.takeIf { it.isNotBlank() }?.let { description ->
                         item(key = "about-title") { SectionHeader(stringResource(Res.string.refuge_about_title)) }
                         item(key = "about") { Description(description) }
                     }
-                    val amenities = value.amenities.mapNotNull { it.label() }
+                    val amenities = value.amenities.filter { it.label() != null }
                     if (amenities.isNotEmpty()) {
                         item(key = "amenities-title") { SectionHeader(stringResource(Res.string.refuge_amenities_title)) }
                         item(key = "amenities") { Amenities(amenities) }
@@ -285,7 +255,7 @@ fun RefugeDetailScreen(
                             GroupCard(Modifier.widthIn(max = PageMaxWidth).padding(horizontal = 20.dp)) {
                                 state.nearbyTrails.forEachIndexed { index, trail ->
                                     if (index > 0) GroupDivider()
-                                    TrailRow(trail, onClick = { onOpenTrail(trail.id) })
+                                    TrailRow(trail, inset = 16.dp, onClick = { onOpenTrail(trail.id) })
                                 }
                             }
                         }
@@ -360,22 +330,35 @@ private fun BookingHost(refuge: RefugeResponse, arrival: String, guests: Int, on
 
 // Testata.
 
-/** Testata della pagina: la galleria delle foto, o la mappa se non ce ne sono, con il bordo arrotondato del pannello. */
+/**
+ * Testata della pagina: la galleria delle foto, o la mappa se non ce ne sono, da bordo a bordo. In basso a sinistra, sopra
+ * l'immagine, la quota. Se il rifugio non ce l'ha (succede per quelli importati) si ricava dai dati di elevazione.
+ */
 @Composable
 private fun Hero(refuge: RefugeResponse, photos: List<MediaResponse>) {
-    val background = MaterialTheme.colorScheme.background
+    val elevation = koinInject<ElevationRepository>()
+    val altitude by produceState(refuge.altitudeM, refuge.id) {
+        if (value == null) value = elevation.metersAt(refuge.location.toGeoPoint())
+    }
     Box(Modifier.fillMaxWidth().height(DetailHeroHeight)) {
         if (photos.isEmpty()) MapHero(refuge) else Gallery(photos)
-        // Inizio del pannello che sale sulla foto: una fascia con gli angoli alti arrotondati nel colore della pagina.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(PanelLip)
-                .background(background, RoundedCornerShape(topStart = PanelLip, topEnd = PanelLip)),
-        )
+        altitude?.let { meters ->
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 12.dp).photoPill().padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Mountain, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("${formatThousands(meters)} m", style = MaterialTheme.typography.labelMedium, color = Color.White)
+            }
+        }
     }
 }
+
+/** Etichetta scura per i dati scritti sopra una foto: il bianco resta leggibile anche su un cielo chiaro. */
+@Composable
+internal fun Modifier.photoPill(): Modifier =
+    heightIn(min = 32.dp).clip(MaterialTheme.shapes.extraSmall).background(Color(0xFF07100C).copy(alpha = 0.66f))
 
 /**
  * Galleria delle foto del rifugio, una per pagina con lo scorrimento orizzontale. Con più foto mostra dei puntini
@@ -411,25 +394,26 @@ private fun Gallery(photos: List<MediaResponse>) {
                 }
             }
         }
+        // Ombra in cima: ora e icone di sistema restano leggibili anche su un cielo chiaro.
+        Spacer(Modifier.fillMaxWidth().height(88.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
         if (photos.size > 1) {
             val pill = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = PanelLip + 8.dp)
-                .clip(CircleShape)
-                .background(colors.inverseSurface.copy(alpha = 0.6f))
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp)
+                .photoPill()
             if (photos.size <= 5) {
-                Row(pill.padding(horizontal = 12.dp, vertical = 8.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(pill.padding(horizontal = 12.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     repeat(photos.size) { index ->
                         val current = index == pager.currentPage
-                        Box(Modifier.size(6.dp).background(colors.inverseOnSurface.copy(alpha = if (current) 1f else 0.5f), CircleShape))
+                        Box(Modifier.size(6.dp).background(Color.White.copy(alpha = if (current) 1f else 0.5f), CircleShape))
                     }
                 }
             } else {
                 Text(
                     stringResource(Res.string.refuge_photo_count, pager.currentPage + 1, photos.size),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.inverseOnSurface,
-                    modifier = pill.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = Color.White,
+                    modifier = pill.padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
         }
@@ -443,13 +427,14 @@ private fun Gallery(photos: List<MediaResponse>) {
  */
 @Composable
 private fun MapHero(refuge: RefugeResponse) {
-    val style = rememberMapStyle(rememberSavedMapType())
+    val mapType = rememberSavedMapType()
+    val style = rememberMapStyle(mapType)
+    val mapIsDark = mapType == MapType.SATELLITE || isDarkTheme()
     val mapState = rememberMapState(
         baseStyle = style,
         initialCameraPosition = CameraPosition(target = refuge.location.toGeoPoint().toPosition(), zoom = HeroZoom),
     ) {
-        // Etichetta trasparente: il nome è già scritto nel pannello sotto.
-        RefugeMarkers(listOf(refuge), label = Color.Transparent, halo = Color.Transparent, onRefugeClick = {})
+        RefugeMarkers(listOf(refuge), onRefugeClick = {})
     }
     Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         MaplibreMap(
@@ -457,11 +442,11 @@ private fun MapHero(refuge: RefugeResponse) {
             interactions = MapInteractions.None,
             uiOptions = glassMapOptions,
             overlay = {
-                // Attribuzione della mappa in basso a destra, sopra il bordo del pannello: in alto coprirebbe il
+                // Attribuzione della mappa in basso a destra, lontana dalla quota: in alto coprirebbe il
                 // pulsante Indietro, al centro il rifugio.
                 AttributionButton(
                     mapState,
-                    Modifier.align(Alignment.BottomEnd).padding(bottom = PanelLip + 4.dp, end = 8.dp),
+                    Modifier.align(Alignment.BottomEnd).padding(bottom = 4.dp, end = 8.dp),
                     alignEnd = true,
                     startExpanded = false,
                 )
@@ -470,41 +455,61 @@ private fun MapHero(refuge: RefugeResponse) {
     }
 }
 
-/** Nome del rifugio in grande e, sotto, i dati disponibili: quota, posti e stagione. */
+/** Nome del rifugio in grande e, sotto, posti letto e stagione. */
 @Composable
 private fun Title(refuge: RefugeResponse) {
-    // Si usa la quota del rifugio; se manca (succede per i rifugi importati) si ricava dai dati di elevazione nel
-    // punto del rifugio.
-    val elevation = koinInject<ElevationRepository>()
-    val altitude by produceState(refuge.altitudeM, refuge.id) {
-        if (value == null) value = elevation.metersAt(refuge.location.toGeoPoint())
-    }
-    Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp)) {
+    Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp)) {
         Text(refuge.name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-        // Senza prezzo una riga sotto il nome dice di chiederlo al rifugio; con il prezzo c'è il dato "Notte".
-        if (refuge.pricePerNightCents == null) {
-            Text(
-                stringResource(Res.string.refuge_price_ask),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        StatStrip(
-            listOfNotNull(
-                altitude?.let { Stat(stringResource(Res.string.stat_altitude), formatThousands(it), "m") },
-                Stat(stringResource(Res.string.stat_beds), refuge.capacity.toString()),
-                // Prezzo a persona per notte, con il numero in evidenza come gli altri dati.
-                refuge.pricePerNightCents?.let { Stat(stringResource(Res.string.stat_price_night), formatEuro(it)) },
-                refuge.season?.takeIf { it.isNotBlank() }?.let { Stat(stringResource(Res.string.stat_season), it) },
-            ),
-            modifier = Modifier.padding(top = 16.dp),
+        MetaLine(
+            listOf(pluralStringResource(Res.plurals.refuge_beds, refuge.capacity, refuge.capacity), refuge.season),
+            Modifier.padding(top = 4.dp),
         )
     }
 }
 
+/**
+ * La card della prenotazione, subito sotto il nome: prezzo a persona, posti liberi delle prossime notti (toccarne una apre
+ * "Prenota" da quel giorno), numero di persone e "Prenota".
+ */
+@Composable
+private fun BookingCard(
+    refuge: RefugeResponse,
+    nights: Section<List<NightAvailability>>,
+    guests: Int,
+    onGuests: (Int) -> Unit,
+    onRetry: () -> Unit,
+    onPick: (LocalDate) -> Unit,
+    onBook: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    GroupCard(Modifier.widthIn(max = PageMaxWidth).padding(horizontal = 20.dp).padding(top = 20.dp)) {
+        Column(Modifier.padding(vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text(stringResource(Res.string.refuge_nights_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                val cents = refuge.pricePerNightCents
+                if (cents != null) {
+                    PriceLabel(cents, stringResource(Res.string.refuge_per_night_short), Modifier.padding(top = 4.dp))
+                } else {
+                    Text(stringResource(Res.string.refuge_price_ask), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                }
+                Text(stringResource(Res.string.refuge_nights_tap), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+            }
+            Fading(nights, key = { it::class }) { shown ->
+                when (shown) {
+                    Section.Loading, Section.Hidden -> LoadingMore()
+                    is Section.Failed -> ErrorState(shown.message.resolve(), onRetry = onRetry, compact = true)
+                    is Section.Loaded -> NightStrip(shown.value, onPick)
+                }
+            }
+            Box(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                BookBar(guests = guests, maxGuests = minOf(refuge.capacity, MaxGuestsPerBooking), onGuests = onGuests, onBook = onBook)
+            }
+        }
+    }
+}
+
 /** Separa le migliaia con uno spazio, come sulle carte topografiche (per esempio 1 760). */
-private fun formatThousands(value: Int): String =
+internal fun formatThousands(value: Int): String =
     value.toString().reversed().chunked(3).joinToString(" ").reversed()
 
 /**
@@ -538,7 +543,7 @@ private fun Contacts(refuge: RefugeResponse) {
 private fun NightStrip(nights: List<NightAvailability>, onPick: (LocalDate) -> Unit) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         itemsIndexed(nights, key = { _, night -> night.date.toString() }) { index, night ->
@@ -555,7 +560,7 @@ private fun NightStrip(nights: List<NightAvailability>, onPick: (LocalDate) -> U
 @Composable
 private fun NightCell(night: NightAvailability, tonight: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val container = if (tonight) colors.tertiary else colors.surfaceContainerLowest
+    val container = if (tonight) colors.tertiary else colors.surfaceContainerHighest
     val content = if (tonight) colors.onTertiary else colors.onSurface
     val few = !night.isFull && night.freeBeds <= FEW_BEDS
     val dayLabel = if (tonight) stringResource(Res.string.refuge_tonight) else night.date.longLabel()
@@ -607,30 +612,12 @@ private fun NightCell(night: NightAvailability, tonight: Boolean, onClick: () ->
     }
 }
 
-/**
- * Barra fissa in basso: a sinistra il contatore delle persone, a destra "Prenota", che apre il foglio con quel numero
- * di persone già scelto. I posti di ogni notte sono nella striscia più in alto.
- */
+/** Il contatore delle persone e, accanto, "Prenota", che apre il foglio con quel numero di persone già scelto. */
 @Composable
 private fun BookBar(guests: Int, maxGuests: Int, onGuests: (Int) -> Unit, onBook: () -> Unit) {
     val guestsLabel = pluralStringResource(Res.plurals.booking_guests_count, guests, guests)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        GlassSurface(elevation = 6.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = false) { }) {
-                IconButton(onClick = { onGuests(guests - 1) }, enabled = guests > 1, modifier = Modifier.size(56.dp)) {
-                    Icon(AppIcons.Minus, contentDescription = stringResource(Res.string.booking_less))
-                }
-                Text(
-                    guests.toString(),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.widthIn(min = 24.dp).clearAndSetSemantics { contentDescription = guestsLabel; liveRegion = LiveRegionMode.Polite },
-                    textAlign = TextAlign.Center,
-                )
-                IconButton(onClick = { onGuests(guests + 1) }, enabled = guests < maxGuests, modifier = Modifier.size(56.dp)) {
-                    Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.booking_more))
-                }
-            }
-        }
+        Stepper(guests, canDecrease = guests > 1, canIncrease = guests < maxGuests, spoken = guestsLabel, onChange = onGuests)
         Spacer(Modifier.width(12.dp))
         PrimaryPillButton(stringResource(Res.string.booking_open), onClick = onBook, modifier = Modifier.weight(1f))
     }
@@ -666,40 +653,28 @@ private fun Description(text: String) {
     }
 }
 
-/** Servizi del rifugio in una card, su due colonne (una sola con il testo grande), ognuno con una spunta. */
+/** Servizi del rifugio, ognuno in un chip con la sua icona. */
 @Composable
-private fun Amenities(labels: List<StringResource>) {
-    val colors = MaterialTheme.colorScheme
-    val columns = if (LocalDensity.current.fontScale > LargeTextScale) 1 else 2
-    GroupCard(Modifier.widthIn(max = PageMaxWidth).padding(horizontal = 20.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            labels.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { label ->
-                        Row(Modifier.weight(1f).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // Icona decorativa: il nome del servizio è scritto accanto.
-                            Icon(AppIcons.Check, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    if (row.size < columns) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
+private fun Amenities(amenities: Collection<RefugeResponse.Amenities>) {
+    FlowRow(
+        Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        amenities.forEach { amenity -> amenity.label()?.let { (label, icon) -> InfoChip(stringResource(label), icon = icon) } }
     }
 }
 
-/** Etichetta di un servizio. Un valore che l'app non conosce ancora restituisce null e non si mostra. */
-private fun RefugeResponse.Amenities.label(): StringResource? = when (this) {
-    RefugeResponse.Amenities.DRINKING_WATER -> Res.string.refuge_amenity_drinking_water
-    RefugeResponse.Amenities.RESTAURANT -> Res.string.refuge_amenity_restaurant
-    RefugeResponse.Amenities.KITCHEN -> Res.string.refuge_amenity_kitchen
-    RefugeResponse.Amenities.HEATING -> Res.string.refuge_amenity_heating
-    RefugeResponse.Amenities.SHOWER -> Res.string.refuge_amenity_shower
-    RefugeResponse.Amenities.ELECTRICITY -> Res.string.refuge_amenity_electricity
-    RefugeResponse.Amenities.DOGS_ALLOWED -> Res.string.refuge_amenity_dogs_allowed
-    RefugeResponse.Amenities.SHEETS_PROVIDED -> Res.string.refuge_amenity_sheets_provided
+/** Etichetta e icona di un servizio. Un valore che l'app non conosce ancora restituisce null e non si mostra. */
+private fun RefugeResponse.Amenities.label(): Pair<StringResource, ImageVector>? = when (this) {
+    RefugeResponse.Amenities.DRINKING_WATER -> Res.string.refuge_amenity_drinking_water to AppIcons.Droplet
+    RefugeResponse.Amenities.RESTAURANT -> Res.string.refuge_amenity_restaurant to AppIcons.Utensils
+    RefugeResponse.Amenities.KITCHEN -> Res.string.refuge_amenity_kitchen to AppIcons.Pot
+    RefugeResponse.Amenities.HEATING -> Res.string.refuge_amenity_heating to AppIcons.Flame
+    RefugeResponse.Amenities.SHOWER -> Res.string.refuge_amenity_shower to AppIcons.Shower
+    RefugeResponse.Amenities.ELECTRICITY -> Res.string.refuge_amenity_electricity to AppIcons.Plug
+    RefugeResponse.Amenities.DOGS_ALLOWED -> Res.string.refuge_amenity_dogs_allowed to AppIcons.PawPrint
+    RefugeResponse.Amenities.SHEETS_PROVIDED -> Res.string.refuge_amenity_sheets_provided to AppIcons.Bed
     RefugeResponse.Amenities.unknown_default_open_api -> null
 }
 

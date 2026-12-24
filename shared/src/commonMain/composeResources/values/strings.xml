@@ -494,7 +494,7 @@
     <string name="rescue_age_hours">%1$d h fa</string>
     <string name="rescue_team_label">Squadra: %1$s</string>
     <string name="rescue_detail_title">Allerta SOS</string>
-    <string name="rescue_location_title">Posizione (lat, lon)</string>
+    <string name="rescue_location_title">Posizione</string>
     <string name="rescue_location_updated">aggiornata %1$s</string>
     <string name="rescue_medical_title">Note mediche</string>
     <string name="rescue_medical_none">Nessuna nota dall'escursionista.</string>
@@ -532,7 +532,7 @@
     <string name="staff_pending_title">Da verificare</string>
     <string name="staff_pending_intro">Le nuove di tutto il parco. Solo le verificate vanno sulla mappa.</string>
     <string name="staff_pending_empty_body">Non ci sono segnalazioni in attesa di verifica.</string>
-    <string name="staff_queue_off_trail">Lontano dai sentieri · %1$s, %2$s</string>
+    <string name="staff_queue_off_trail">Lontano dai sentieri · %1$s</string>
     <string name="staff_queue_already_handled">Questa segnalazione è già stata gestita: la lista è aggiornata.</string>
     <string name="staff_manage_title">Gestione</string>
     <string name="staff_trail_status">Stato del sentiero</string>
@@ -731,6 +731,15 @@
     <string name="map_search_trail">Sentiero</string>
     <string name="map_search_refuge">Rifugio</string>
     <string name="sky_sunset_short">Tramonto %1$s</string>
+    <string name="sky_light_left">%1$s di luce</string>
+    <plurals name="near_me_refuges_count">
+        <item quantity="one">%1$d rifugio</item>
+        <item quantity="other">%1$d rifugi</item>
+    </plurals>
+    <plurals name="near_me_trails_count">
+        <item quantity="one">%1$d sentiero</item>
+        <item quantity="other">%1$d sentieri</item>
+    </plurals>
     <string name="sky_sunrise_short">Alba %1$s</string>
     <string name="near_peek_open">Apri sentieri e pericoli vicini a te</string>
     <string name="near_peek_collapse">Chiudi Vicino a te</string>
@@ -758,7 +767,7 @@
     <string name="credits_ofm">OpenFreeMap · © OpenMapTiles</string>
     <string name="credits_ofm_license">Tessere vettoriali della mappa stradale</string>
     <string name="credits_terrain">Mapzen Terrain Tiles</string>
-    <string name="credits_terrain_license">Profilo altimetrico dei sentieri e quota dei rifugi</string>
+    <string name="credits_terrain_license">Rilievo della mappa, profilo dei sentieri e quota dei rifugi</string>
     <string name="credits_eox">Sentinel-2 cloudless, EOX IT Services</string>
     <string name="credits_eox_license">Mappa satellitare, CC BY 4.0 (dati Copernicus Sentinel 2016 modificati)</string>
     <string name="credits_wikimedia">Wikimedia Commons</string>
@@ -912,12 +921,13 @@
     <string name="mushroom_recognize_analysing">Analizzo la foto…</string>
     <string name="mushroom_recognize_photo_failed">Non è stato possibile analizzare la foto. Riprova con un'altra.</string>
     <string name="mushroom_recognize_photo_too_small">La foto è troppo piccola. Usane una più grande.</string>
-    <string name="mushroom_recognize_deadly_title">Attenzione: possibile specie mortale</string>
-    <string name="mushroom_recognize_deadly_body">Tra le specie simili o i loro sosia c'è: %1$s. Non mangiarlo e fallo controllare all'ASL.</string>
-    <string name="mushroom_recognize_toxic_title">Attenzione: possibile specie tossica</string>
-    <string name="mushroom_recognize_toxic_body">Tra le specie simili o i loro sosia c'è: %1$s. Non mangiarlo e fallo controllare all'ASL.</string>
+    <string name="mushroom_recognize_warning_body">Non mangiarlo e fallo controllare all'ASL.</string>
+    <string name="mushroom_recognize_warning_deadly">Può essere una specie mortale</string>
+    <string name="mushroom_recognize_warning_toxic">Può essere una specie tossica</string>
+    <string name="mushroom_recognize_warning_deadly_lookalike">Ha un sosia mortale</string>
+    <string name="mushroom_recognize_warning_toxic_lookalike">Ha un sosia tossico</string>
+    <string name="mushroom_recognize_others">Altre specie simili</string>
     <string name="mushroom_recognize_not_recognized">La somiglianza è troppo bassa per indicare una specie. Prova con un'altra foto, più vicina e con il gambo visibile.</string>
-    <string name="mushroom_recognize_result_title">Somiglia a</string>
     <string name="mushroom_recognize_not_recognized_title">Non riconosciuto</string>
     <string name="mushroom_recognize_photo_analysed">La foto analizzata</string>
     <string name="mushroom_recognize_another_photo">Scatta un'altra foto</string>

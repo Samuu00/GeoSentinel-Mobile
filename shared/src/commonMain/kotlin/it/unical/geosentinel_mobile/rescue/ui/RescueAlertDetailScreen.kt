@@ -2,8 +2,10 @@
 // squadre libere da scegliere, e in fondo le azioni per inviare una squadra o chiudere l'allerta.
 package it.unical.geosentinel_mobile.rescue.ui
 
+import it.unical.geosentinel_mobile.core.ui.panel
+import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.Fading
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +31,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,7 +78,7 @@ import geosentinel_mobile.shared.generated.resources.rescue_teams_title
 import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.api.model.RescueTeamResponse
 import it.unical.geosentinel_mobile.api.model.SosAlertResponse
-import it.unical.geosentinel_mobile.core.location.decimals5
+import it.unical.geosentinel_mobile.core.ui.coordinatesLabel
 import it.unical.geosentinel_mobile.core.ui.BackButton
 import it.unical.geosentinel_mobile.core.ui.FormErrorBanner
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
@@ -88,8 +89,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import kotlin.time.Instant
 
-/** Forma delle card informative della schermata. */
-private val CardShape = RoundedCornerShape(24.dp)
 
 /**
  * Dettaglio dell'allerta [alertId] per l'operatore, aperto dalla scheda Allerte, dalla mappa o da una notifica push.
@@ -131,7 +130,7 @@ fun RescueAlertDetailScreen(alertId: String, onBack: () -> Unit) {
     }
 
     val alert = state.alert
-    GlassHost(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
         Column(Modifier.fillMaxSize()) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -202,7 +201,7 @@ private fun AlertContent(
     FormErrorBanner(state.actionError?.resolve())
 
     InfoCard(stringResource(Res.string.rescue_location_title)) {
-        Text("${alert.location.lat.decimals5()}, ${alert.location.lon.decimals5()}", style = MaterialTheme.typography.titleMedium)
+        Text(coordinatesLabel(alert.location.lat, alert.location.lon), style = MaterialTheme.typography.titleMedium)
         Text(
             stringResource(Res.string.rescue_location_updated, ago(alert.locationUpdatedAt, now)),
             style = MaterialTheme.typography.bodyMedium,
@@ -238,8 +237,10 @@ private fun AlertContent(
             }
             state.teams.isEmpty() -> Text(stringResource(Res.string.rescue_teams_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Un numero uguale per tutte non aiuta a scegliere: compare nella squadra assegnata.
+                val contact = state.teams.distinctBy { it.contactNumber }.size > 1
                 state.teams.forEach { team ->
-                    TeamOption(team, selected = team.id == state.selectedTeamId, enabled = !state.busy) { onSelectTeam(team.id) }
+                    TeamOption(team, contact, selected = team.id == state.selectedTeamId, enabled = !state.busy) { onSelectTeam(team.id) }
                 }
             }
         }
@@ -249,43 +250,36 @@ private fun AlertContent(
 /** Card con un titolo piccolo e un contenuto libero. */
 @Composable
 private fun InfoCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CardShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
-            .padding(16.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        content()
+    GroupCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
+        }
     }
 }
 
-/** Nome, nominativo radio e numero di contatto di una squadra. */
+/** Nome della squadra e, se serve ([contact]), il numero di contatto. */
 @Composable
-private fun TeamText(team: RescueTeamResponse) {
-    Text("${team.name} (${team.callSign})", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-    Text(stringResource(Res.string.rescue_team_contact, team.contactNumber), style = MaterialTheme.typography.bodyMedium)
+private fun TeamText(team: RescueTeamResponse, contact: Boolean = true) {
+    Text(team.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+    if (contact) Text(stringResource(Res.string.rescue_team_contact, team.contactNumber), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Squadra libera selezionabile: tutta la riga funziona da pulsante radio e ha il bordo nel colore primario quando è scelta. */
 @Composable
-private fun TeamOption(team: RescueTeamResponse, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+private fun TeamOption(team: RescueTeamResponse, contact: Boolean, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CardShape)
-            .background(if (selected) colors.primaryContainer else colors.surfaceContainerLowest)
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.outlineVariant, CardShape)
+            .then(if (selected) Modifier.clip(shape).background(colors.primaryContainer).border(2.dp, colors.primary, shape) else Modifier.panel(shape))
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Column(Modifier.weight(1f)) { TeamText(team) }
+        Column(Modifier.weight(1f)) { TeamText(team, contact) }
         // Il RadioButton è solo visivo: il tocco lo gestisce la riga intera.
         RadioButton(selected = selected, onClick = null)
     }

@@ -179,15 +179,10 @@ data class Candidate(
  *
  * @property recognized `false` se la prima specie è sotto la soglia: la risposta è "non riconosciuto"
  * @property candidates le prime [TOP_CANDIDATES] specie, dalla più probabile
- * @property deadlyAmongTop le specie mortali tra le prime tre o tra i loro sosia, anche sotto la soglia: l'avviso va
- *  in cima qualunque sia la prima
- * @property toxicAmongTop lo stesso per le tossiche
  */
 data class Recognition(
     val recognized: Boolean,
     val candidates: List<Candidate>,
-    val deadlyAmongTop: List<ModelClassResponse>,
-    val toxicAmongTop: List<ModelClassResponse>,
 )
 
 /**
@@ -215,11 +210,8 @@ fun recognize(probabilities: FloatArray, classes: List<ModelClassResponse>, thre
                 .filter { it.dangerLevel() == DangerLevel.DEADLY || it.dangerLevel() == DangerLevel.TOXIC },
         )
     }
-    val involved = (top.map { it.species } + top.flatMap { it.lookalikes }).distinctBy { it.code }
     return Recognition(
         recognized = top.first().probability >= threshold,
         candidates = top,
-        deadlyAmongTop = involved.filter { it.dangerLevel() == DangerLevel.DEADLY },
-        toxicAmongTop = involved.filter { it.dangerLevel() == DangerLevel.TOXIC },
     )
 }

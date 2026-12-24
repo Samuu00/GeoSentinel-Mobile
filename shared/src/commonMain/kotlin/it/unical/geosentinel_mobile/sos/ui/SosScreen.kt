@@ -2,6 +2,7 @@
 // attuale, annullamento e pulsante "Chiama 112". Usa sempre il tema scuro d'emergenza.
 package it.unical.geosentinel_mobile.sos.ui
 
+import it.unical.geosentinel_mobile.core.ui.panel
 import it.unical.geosentinel_mobile.core.ui.Fading
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -102,13 +103,8 @@ import geosentinel_mobile.shared.generated.resources.sos_title
 import it.unical.geosentinel_mobile.api.model.SosAlertResponse
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.session.SessionState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.Row
@@ -117,9 +113,6 @@ import it.unical.geosentinel_mobile.core.ui.coordinatesLabel
 import geosentinel_mobile.shared.generated.resources.sos_position_title
 import geosentinel_mobile.shared.generated.resources.sos_position_waiting
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.rememberReduceMotion
-import it.unical.geosentinel_mobile.core.ui.theme.EmergencyTheme
-import it.unical.geosentinel_mobile.core.ui.theme.StatusBarOverDark
 import it.unical.geosentinel_mobile.core.ui.BackButton
 import it.unical.geosentinel_mobile.core.ui.FooterLink
 import it.unical.geosentinel_mobile.core.ui.FormErrorBanner
@@ -211,22 +204,10 @@ fun SosScreen(onBack: () -> Unit, onLogin: () -> Unit) {
 
     val callFirst = !loggedIn || late || noLocation || state is SosState.Failed
 
-    // La schermata d'emergenza è sempre scura, con un alone rosso dietro al pulsante.
-    StatusBarOverDark(true)
-    EmergencyTheme {
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .drawBehind {
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(EmergencyRed.copy(alpha = 0.30f), Color.Transparent),
-                        center = Offset(size.width / 2, size.height * 0.42f),
-                        radius = size.width * 0.9f,
-                    ),
-                )
-            },
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             Modifier
@@ -315,7 +296,6 @@ fun SosScreen(onBack: () -> Unit, onLogin: () -> Unit) {
         }
         BackButton(onBack, Modifier.align(Alignment.TopStart))
     }
-    }
 
     if (confirmCancel) {
         AlertDialog(
@@ -336,7 +316,7 @@ fun SosScreen(onBack: () -> Unit, onLogin: () -> Unit) {
 @Composable
 private fun PositionCard(coordinates: String?) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.medium, color = Color.Transparent, contentColor = colors.onSurface, modifier = Modifier.fillMaxWidth().panel()) {
         Row(Modifier.padding(16.dp).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.Locate, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
@@ -384,7 +364,7 @@ private fun RaisedStatus(alert: SosAlertResponse) {
     val team = alert.assignedTeam
     if (alert.status == SosAlertResponse.Status.DISPATCHED && team != null) {
         StatusTitle(stringResource(Res.string.sos_dispatched_title))
-        Body(stringResource(Res.string.sos_dispatched_team, "${team.name} (${team.callSign})"))
+        Body(stringResource(Res.string.sos_dispatched_team, team.name))
     } else {
         StatusTitle(stringResource(Res.string.sos_raised_title))
     }
@@ -437,21 +417,9 @@ private fun HoldToSendButton(enabled: Boolean, onTriggered: () -> Unit, modifier
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val description = stringResource(Res.string.sos_hold_description)
-    val still = rememberReduceMotion()
-    // Due aloni che si allargano e svaniscono finché il pulsante è in attesa, per far vedere dove toccare.
-    val wave = if (still || !enabled) {
-        0f
-    } else {
-        val breathing by rememberInfiniteTransition().animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
-        )
-        breathing
-    }
     Box(
         modifier
-            .size(260.dp)
+            .size(216.dp)
             .semantics {
                 contentDescription = description
                 role = Role.Button
@@ -479,13 +447,7 @@ private fun HoldToSendButton(enabled: Boolean, onTriggered: () -> Unit, modifier
             }
             .drawBehind {
                 val stroke = 6.dp.toPx()
-                val disc = size.minDimension / 2 - 22.dp.toPx()
-                // Aloni: due onde sfasate di mezzo ciclo, che vanno dal bordo del disco fino al bordo del pulsante.
-                if (progress.value == 0f) {
-                    listOf(wave, (wave + 0.5f) % 1f).forEach { t ->
-                        drawCircle(EmergencyRed.copy(alpha = 0.35f * (1f - t)), radius = disc + (size.minDimension / 2 - disc) * t)
-                    }
-                }
+                val disc = size.minDimension / 2
                 drawCircle(EmergencyRed, radius = disc)
                 // Anello bianco dentro il bordo del disco: appena accennato a riposo, si riempie man mano che si tiene
                 // premuto.
@@ -498,7 +460,7 @@ private fun HoldToSendButton(enabled: Boolean, onTriggered: () -> Unit, modifier
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(Res.string.sos_button), style = MaterialTheme.typography.displayMedium, letterSpacing = 4.sp, color = EmergencyOnRed)
+            Text(stringResource(Res.string.sos_button), style = MaterialTheme.typography.displayMedium, color = EmergencyOnRed)
             Text(stringResource(Res.string.sos_hold), style = MaterialTheme.typography.labelLarge, color = EmergencyOnRed)
         }
     }

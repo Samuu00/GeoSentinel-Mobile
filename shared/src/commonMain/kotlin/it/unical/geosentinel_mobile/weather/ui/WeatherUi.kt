@@ -14,8 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
+import it.unical.geosentinel_mobile.core.ui.GroupDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -113,7 +112,7 @@ internal fun WeatherChip(palette: SkyPalette, night: Boolean) {
     Surface(
         color = palette.chip,
         contentColor = palette.content,
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.extraSmall,
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
     ) {
         Row(
@@ -151,7 +150,7 @@ internal fun WeatherRiskCard(days: List<Pair<StringResource, WeatherRiskDayRespo
     Column {
         GroupCard {
             days.forEachIndexed { index, (label, day) ->
-                if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                if (index > 0) GroupDivider()
                 DayRow(stringResource(label), day)
             }
         }

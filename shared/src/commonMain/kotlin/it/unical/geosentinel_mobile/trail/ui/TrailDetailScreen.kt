@@ -3,6 +3,10 @@
 // descrizione dei sentieri importati da OpenStreetMap.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.theme.isDarkTheme
+import it.unical.geosentinel_mobile.core.ui.InfoChip
+import it.unical.geosentinel_mobile.core.ui.TonalPillButton
+import it.unical.geosentinel_mobile.core.ui.pageBottomInset
 import it.unical.geosentinel_mobile.core.ui.Fading
 import it.unical.geosentinel_mobile.core.ui.DetailHeroHeight
 import it.unical.geosentinel_mobile.core.ui.CappedTextScale
@@ -10,7 +14,7 @@ import it.unical.geosentinel_mobile.weather.ui.weatherToday
 import it.unical.geosentinel_mobile.weather.ui.shownDays
 import it.unical.geosentinel_mobile.weather.ui.WeatherRiskCard
 import geosentinel_mobile.shared.generated.resources.weather_trail_title
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import it.unical.geosentinel_mobile.core.ui.glassMapOptions
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
@@ -32,11 +36,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -90,13 +91,10 @@ import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.toBoundingBox
 import it.unical.geosentinel_mobile.core.location.toPositions
 import it.unical.geosentinel_mobile.core.ui.CompactBar
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalDensity
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
-import it.unical.geosentinel_mobile.core.ui.StickyActionBar
-import androidx.compose.foundation.shape.RoundedCornerShape
 import geosentinel_mobile.shared.generated.resources.trail_tile_length
 import it.unical.geosentinel_mobile.core.ui.UiMessage
 import it.unical.geosentinel_mobile.core.ui.resolve
@@ -122,7 +120,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.IconTile
-import it.unical.geosentinel_mobile.core.ui.GlassPillButton
 import it.unical.geosentinel_mobile.core.ui.LocalDirections
 import it.unical.geosentinel_mobile.trail.data.ElevationProfile
 import it.unical.geosentinel_mobile.mushroom.ui.MushroomSeasonCard
@@ -143,8 +140,6 @@ import it.unical.geosentinel_mobile.core.ui.AppIcons
 import it.unical.geosentinel_mobile.core.ui.Stat
 import it.unical.geosentinel_mobile.core.ui.StatStrip
 import it.unical.geosentinel_mobile.core.ui.StatusChip
-import it.unical.geosentinel_mobile.core.ui.theme.MapMutedDark
-import it.unical.geosentinel_mobile.core.ui.theme.MapMutedLight
 import it.unical.geosentinel_mobile.core.ui.theme.emergencySoftColor
 import it.unical.geosentinel_mobile.core.ui.theme.emergencyTextColor
 import it.unical.geosentinel_mobile.core.ui.theme.warningSoftColor
@@ -176,12 +171,11 @@ fun TrailDetailScreen(
     // pagine di iOS.
     val heroPx = with(LocalDensity.current) { (DetailHeroHeight - 96.dp).toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > heroPx } }
-    GlassHost(
+    OverlayPage(
         Modifier.fillMaxSize(),
         overlay = {
             val trail = ui.trail
             CompactBar(trail?.name.orEmpty(), collapsed && trail != null, onBack, actions = null)
-            if (trail != null) TrailActions(trail, canReport = ui.hazards != Section.Hidden, onReportHazard = onReportHazard, modifier = Modifier.align(Alignment.BottomCenter))
         },
     ) {
         Fading(ui, Modifier.fillMaxSize(), key = { if (it.trail != null) 0 else if (it.error != null) 1 else 2 }) { ui ->
@@ -193,6 +187,7 @@ fun TrailDetailScreen(
                 ui = ui,
                 scroll = scroll,
                 onLogin = onLogin,
+                onReportHazard = onReportHazard,
                 manage = manage,
                 onRetry = viewModel::retry,
                 onRetryHazards = viewModel::retryHazards,
@@ -219,6 +214,7 @@ private fun TrailContent(
     ui: TrailDetailUiState,
     scroll: ScrollState,
     onLogin: () -> Unit,
+    onReportHazard: (start: GeoPoint) -> Unit,
     manage: @Composable (TrailDetailResponse) -> Unit,
     onRetry: () -> Unit,
     onRetryHazards: () -> Unit,
@@ -232,19 +228,9 @@ private fun TrailContent(
         Modifier.fillMaxSize().verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Anteprima da bordo a bordo e, sopra il suo margine inferiore, l'inizio del pannello del contenuto con gli
-        // angoli arrotondati da 28 dp.
-        Box(Modifier.fillMaxWidth().height(DetailHeroHeight)) {
-            PathPreview(trail, state, Modifier.fillMaxSize())
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(28.dp)
-                    .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
-            )
-        }
-        Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp)) {
+        // Anteprima da bordo a bordo.
+        PathPreview(trail, state, Modifier.fillMaxWidth().height(DetailHeroHeight))
+        Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp)) {
             // Per un nome come "Sentiero 404: Camigliatello - Spezzano" il numero va nell'occhiello e il resto diventa
             // il titolo; in mancanza si usa il segnavia indicato nella descrizione.
             val (fromName, title) = remember(trail.name) { splitTrailName(trail.name) }
@@ -260,12 +246,7 @@ private fun TrailContent(
             Spacer(Modifier.size(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TrailStateBadge(state)
-                StatusChip(
-                    stringResource(TrailDifficulty.of(trail.difficulty.value).label),
-                    MaterialTheme.colorScheme.onSurface,
-                    icon = AppIcons.Mountain,
-                    container = MaterialTheme.colorScheme.surfaceContainerHighest,
-                )
+                InfoChip(stringResource(TrailDifficulty.of(trail.difficulty.value).label), icon = AppIcons.Mountain)
             }
             Spacer(Modifier.size(16.dp))
             // Quote dalle Terrain Tiles: dislivello, tempo stimato e profilo. Se non arrivano (per esempio offline) si
@@ -282,6 +263,7 @@ private fun TrailContent(
                     climb?.let { Stat(stringResource(Res.string.stat_time), durationLabel(hikingMinutes(trail.lengthM.toDouble(), it.ascentM, it.descentM))) },
                 ),
             )
+            TrailActions(trail, canReport = ui.hazards != Section.Hidden, onReportHazard = onReportHazard)
             ui.weather?.let { risk ->
                 val days = risk.shownDays(weatherToday())
                 if (days.isNotEmpty()) {
@@ -352,40 +334,36 @@ private fun TrailContent(
             }
             // Specie in stagione alla quota media del sentiero (solo il mese, finché il profilo non arriva).
             MushroomSeasonCard(altitudeM = climb?.meters?.takeIf { it.isNotEmpty() }?.average()?.roundToInt())
-            // Spazio finale perché l'ultimo contenuto non resti coperto dalla barra fissa in basso.
-            Spacer(Modifier.size(112.dp))
+            // Spazio finale perché l'ultimo contenuto non resti coperto dalla barra in basso.
+            Spacer(Modifier.size(24.dp + pageBottomInset()))
         }
     }
 }
 
 /**
- * Barra fissa in basso: "Segnala" (solo da loggati, [canReport], con la mappa del form che parte dall'inizio del
- * sentiero) e "Indicazioni" fino all'inizio del sentiero, calcolate dal motore di percorso dell'app e mostrate sulla mappa.
+ * Le azioni sul sentiero, sotto i suoi numeri: "Segnala" (solo da loggati, [canReport], con la mappa del form che parte
+ * dall'inizio del sentiero) e "Indicazioni" fino all'inizio del sentiero, calcolate dal motore di percorso dell'app.
  */
 @Composable
-private fun TrailActions(trail: TrailDetailResponse, canReport: Boolean, onReportHazard: (start: GeoPoint) -> Unit, modifier: Modifier) {
-    val start = remember(trail.path) { trail.path.toPositions().firstOrNull() }
+private fun TrailActions(trail: TrailDetailResponse, canReport: Boolean, onReportHazard: (start: GeoPoint) -> Unit) {
+    val start = remember(trail.path) { trail.path.toPositions().firstOrNull() } ?: return
     val directions = LocalDirections.current
-    if (start != null) {
-        StickyActionBar(modifier) {
-            CappedTextScale(1.3f) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (canReport) {
-                    GlassPillButton(
-                        stringResource(Res.string.report_short),
-                        onClick = { onReportHazard(start.toGeoPoint()) },
-                        icon = AppIcons.Alert,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                PrimaryPillButton(
-                    stringResource(Res.string.refuge_directions),
-                    onClick = { directions(trail.name, start.latitude, start.longitude) },
-                    icon = AppIcons.Navigation,
-                    modifier = Modifier.weight(1f),
+    CappedTextScale(1.3f) {
+        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (canReport) {
+                TonalPillButton(
+                    stringResource(Res.string.report_short),
+                    onClick = { onReportHazard(start.toGeoPoint()) },
+                    icon = AppIcons.Alert,
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                 )
             }
-            }
+            PrimaryPillButton(
+                stringResource(Res.string.refuge_directions),
+                onClick = { directions(trail.name, start.latitude, start.longitude) },
+                icon = AppIcons.Navigation,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -433,7 +411,7 @@ private fun PathPreview(trail: TrailDetailResponse, state: TrailState, modifier:
         baseStyle = style,
         initialCameraPosition = CameraPosition(target = positions.firstOrNull() ?: CameraPosition().target, zoom = 12.0),
     ) {
-        TrailPath(positions, state, casing = casing, unknownColor = if (mapIsDark) MapMutedDark else MapMutedLight)
+        TrailPath(positions, state, casing = casing, mapIsDark = mapIsDark)
     }
     LaunchedEffect(bounds) {
         // Margine superiore più ampio perché in alto c'è il pulsante Indietro.
@@ -451,16 +429,10 @@ private fun PathPreview(trail: TrailDetailResponse, state: TrailState, modifier:
     }
 }
 
-/** Stato del sentiero in una capsula con simbolo ed etichetta, leggibile anche da chi non distingue i colori. */
+/** Stato del sentiero in una capsula con pallino ed etichetta: è l'etichetta a dirlo a chi non distingue i colori. */
 @Composable
 internal fun TrailStateBadge(state: TrailState) {
     val colors = MaterialTheme.colorScheme
-    val icon: ImageVector = when (state) {
-        TrailState.OPEN -> AppIcons.CheckCircle
-        TrailState.WARNING -> AppIcons.Alert
-        TrailState.CLOSED -> AppIcons.Close
-        TrailState.UNKNOWN -> AppIcons.Info
-    }
     // Testo e fondo hanno un contrasto verificato di almeno 5:1; il rosso è usato solo per "Chiuso".
     val (content, container) = when (state) {
         TrailState.OPEN -> colors.primary to colors.primaryContainer
@@ -468,7 +440,7 @@ internal fun TrailStateBadge(state: TrailState) {
         TrailState.CLOSED -> emergencyTextColor() to emergencySoftColor()
         TrailState.UNKNOWN -> colors.onSurfaceVariant to colors.surfaceContainerHighest
     }
-    StatusChip(stringResource(state.label), content, icon = icon, container = container)
+    StatusChip(stringResource(state.label), content, container = container)
 }
 
 /** Riga di un POI nella lista del dettaglio: bollino del tipo, nome e tipo. */
@@ -479,9 +451,7 @@ private fun PoiRow(poi: PoiResponse) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Lo stesso bollino usato sulla mappa, decorativo perché il tipo è scritto accanto.
-        Box(Modifier.size(32.dp).background(poi.type.markerColor(), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(poi.type.icon(), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
+        IconTile(poi.type.icon(), tint = markerInk(poi.type.markerColor(), isDarkTheme()), size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column {
             Text(poi.name, style = MaterialTheme.typography.bodyLarge)

@@ -2,8 +2,8 @@
 
 Parte dallo stile "liberty" di OpenFreeMap (tessere vettoriali OpenMapTiles, stile con licenza BSD, dati ODbL) e
 lo ricolora con una palette in stile Apple Maps, in versione chiara e scura, aggiungendo le cime con la quota e
-togliendo i POI generici di OpenStreetMap. Gli stili non contengono il rilievo ombreggiato, perché durante lo zoom
-le tessere delle quote rendevano lenta la mappa sull'iPhone.
+togliendo i POI generici di OpenStreetMap. Il rilievo (ombre e curve di livello) viene dalle tessere vettoriali già pronte
+di build_relief.py, che stanno nell'app: il telefono non calcola niente dalle quote.
 Produce anche satellite.json: immagini Sentinel-2 cloudless di EOX (2016, CC BY 4.0, gratuite e senza chiave,
 risoluzione 10 m, nitide fino allo zoom 15) con sopra strade, sentieri ed etichette (vista "ibrida").
 
@@ -28,7 +28,7 @@ EOX_ATTRIBUTION = (
 )
 
 # Palette ispirata ad Apple Maps: terra calda e chiara, boschi verde salvia, acqua azzurra, strade bianche con un
-# filo di bordo e statali gialle. Di notte grafite con i boschi appena verdi. Le chiavi sono i gruppi di livelli
+# filo di bordo e statali gialle. Di notte quasi nera, con le strade grigie e i boschi appena verdi. Le chiavi sono i gruppi di livelli
 # restituiti da group() e text_group().
 LIGHT = {
     "land": "#f6f3ec", "park": "#d3e7c1", "wood": "#c8e0b2", "grass": "#dcecc9", "residential": "#efebe3",
@@ -44,18 +44,55 @@ LIGHT = {
     "peak": "#7a5a3a",
 }
 DARK = {
-    "land": "#1c1e1d", "park": "#1e2e22", "wood": "#1b2c1f", "grass": "#203124", "residential": "#232524",
-    "ice": "#2e3133", "sand": "#2c2a23", "pitch": "#1e2e22", "cemetery": "#212e24", "hospital": "#33282a",
-    "school": "#2a2824", "water": "#172a3d", "aeroway": "#262826", "runway": "#3a3c3b",
-    "motorway": "#8a7134", "motorway_casing": "#4d4022",
-    "major": "#46494a", "major_casing": "#2a2b2b",
-    "minor": "#393c3c", "minor_casing": "#282a29",
-    "path": "#80776a", "rail": "#44474a", "building": "#2a2c2b", "building_outline": "#323534",
+    "land": "#151a19", "park": "#16201a", "wood": "#15211a", "grass": "#18241d", "residential": "#1a1f1e",
+    "ice": "#2a3034", "sand": "#2e281d", "pitch": "#16201a", "cemetery": "#1a251e", "hospital": "#33282a",
+    "school": "#2a2824", "water": "#0d2742", "aeroway": "#1f2322", "runway": "#3a3c3b",
+    "motorway": "#74777a", "motorway_casing": "#2b2f2f",
+    "major": "#5b5f61", "major_casing": "#262a2a",
+    "minor": "#43484a", "minor_casing": "#1f2423",
+    "path": "#6f716c", "rail": "#3b4042", "building": "#222726", "building_outline": "#2c3130",
     "boundary": "#6f706d",
-    "text": "#a19e97", "text_place": "#c9c6bf", "text_city": "#ecebe7", "text_water": "#7fa9d1",
-    "text_transit": "#8cb0e0", "halo": "#1c1e1d",
-    "peak": "#cdb08c",
+    "text": "#a3a8a5", "text_place": "#bcc1be", "text_city": "#ecefed", "text_water": "#7fa9d1",
+    "text_transit": "#8cb0e0", "halo": "#121716",
+    "peak": "#cdb99c",
 }
+
+# Rilievo, dalle tessere locali di build_relief.py: colore delle fasce d'ombra e di luce (si sommano una sull'altra),
+# delle curve di livello e delle loro quote.
+RELIEF_LIGHT = {"dark": "rgba(62,74,58,0.085)", "light": "rgba(255,255,255,0.30)", "contour": "#9c8a6c", "label": "#7d6d52"}
+RELIEF_DARK = {"dark": "rgba(0,0,0,0.20)", "light": "rgba(190,215,200,0.065)", "contour": "#8b948c", "label": "#99a29b"}
+# Indirizzo segnaposto delle tessere del rilievo: l'app lo sostituisce con il percorso del file sul telefono.
+RELIEF_URL = "pmtiles://RELIEF"
+
+
+def relief(pal, colors):
+    """I livelli del rilievo: ombre, curve ogni 100 m (con la quota da vicino) e, da vicino, ogni 25 m."""
+    base = {"source": "relief", "source-layer": "contour"}
+    main_only = ["==", ["get", "i"], 1]
+    shade = {
+        "id": "relief_shade", "type": "fill", "source": "relief", "source-layer": "shade",
+        "paint": {"fill-color": ["match", ["get", "l"], 1, colors["light"], colors["dark"]], "fill-antialias": False},
+    }
+    minor = {
+        "id": "relief_contour", "type": "line", **base, "minzoom": 12.8, "filter": ["==", ["get", "i"], 0],
+        "paint": {"line-color": colors["contour"], "line-width": 0.6, "line-opacity": ["interpolate", ["linear"], ["zoom"], 12.8, 0, 13.6, 0.42]},
+    }
+    major = {
+        "id": "relief_contour_main", "type": "line", **base, "minzoom": 10, "filter": main_only,
+        "paint": {
+            "line-color": colors["contour"], "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.5, 14, 1],
+            "line-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0, 11, 0.4, 14, 0.65],
+        },
+    }
+    label = {
+        "id": "relief_contour_label", "type": "symbol", **base, "minzoom": 12.5, "filter": main_only,
+        "layout": {
+            "symbol-placement": "line", "symbol-spacing": 320, "text-field": ["to-string", ["get", "e"]],
+            "text-font": ["Noto Sans Regular"], "text-size": 10, "text-max-angle": 20,
+        },
+        "paint": {"text-color": colors["label"], "text-halo-color": pal["halo"], "text-halo-width": 1.2},
+    }
+    return [shade, minor, major], label
 
 
 def group(layer):
@@ -149,11 +186,17 @@ def bridges_as_roads(layer):
 
 def recolor(style, pal, dark):
     """Restituisce una copia dello stile liberty ricolorata con la palette indicata, ridotta ai livelli di KEEP,
-    senza rilievo ombreggiato e senza i POI generici, con in più le cime."""
+    senza i POI generici, con in più il rilievo e le cime."""
     s = copy.deepcopy(style)
     s["name"] = "GeoSentinel " + ("scura" if dark else "chiara")
-    # Niente rilievo ombreggiato: le tessere delle quote rendevano lenta la mappa sull'iPhone durante lo zoom.
     s["sources"].pop("ne2_shaded", None)
+    # Il rilievo sono poligoni e linee già pronti: niente hillshade né raster-dem, che il telefono dovrebbe calcolare e che
+    # rendevano lenta la mappa sull'iPhone durante lo zoom.
+    s["sources"]["relief"] = {
+        "type": "vector", "url": RELIEF_URL,
+        "attribution": '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles</a>',
+    }
+    relief_layers, relief_label = relief(pal, RELIEF_DARK if dark else RELIEF_LIGHT)
     layers = []
     for layer in s["layers"]:
         paint = layer.setdefault("paint", {})
@@ -166,9 +209,13 @@ def recolor(style, pal, dark):
         if layer["id"] not in KEEP:
             continue
         bridges_as_roads(layer)
+        # Il rilievo sta sopra boschi e prati e sotto acqua e strade.
+        if relief_layers and layer["id"].startswith("water"):
+            layers += relief_layers
+            relief_layers = []
         # Le cime si inseriscono prima delle località: a parità di posto, vince il nome del paese.
         if layer["id"] == "label_other":
-            layers.append(peaks(pal))
+            layers += [relief_label, peaks(pal)]
         if layer["type"] == "symbol":
             if "text-color" in paint or layer.get("layout", {}).get("text-field"):
                 paint["text-color"] = pal[text_group(layer)]
@@ -206,7 +253,7 @@ def satellite(style):
             line["paint"]["line-opacity"] = 0.55 if "path" not in line["id"] else 0.8
             layers.append(line)
         # Niente punti d'interesse né cartelli stradali: su sfondo fotografico il testo bianco sparirebbe nel cartello.
-        elif (layer["type"] == "symbol" and layer.get("layout", {}).get("text-field")
+        elif (layer["type"] == "symbol" and layer.get("source") != "relief" and layer.get("layout", {}).get("text-field")
               and not layer["id"].startswith("poi") and "shield" not in layer["id"]):
             label = copy.deepcopy(layer)
             label["paint"]["text-color"] = "#ffffff"

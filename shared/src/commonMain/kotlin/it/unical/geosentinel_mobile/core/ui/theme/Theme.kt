@@ -1,8 +1,9 @@
-// Tema Material 3 dell'app: schemi di colore chiaro e scuro, tipografia, forme, tema d'emergenza per l'SOS e
+// Tema Material 3 dell'app: schemi di colore chiaro e scuro, tipografia, forme e
 // coordinamento del colore delle icone nella barra di stato. `App` avvolge tutta l'interfaccia in GeoSentinelTheme,
 // così i componenti leggono i colori da `MaterialTheme.colorScheme` e non usano valori esadecimali.
 package it.unical.geosentinel_mobile.core.ui.theme
 
+import androidx.compose.ui.graphics.Color
 import kotlin.coroutines.cancellation.CancellationException
 import it.unical.geosentinel_mobile.core.ui.Decelerate
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -19,7 +20,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import geosentinel_mobile.shared.generated.resources.Res
-import geosentinel_mobile.shared.generated.resources.archivo_bold
 import geosentinel_mobile.shared.generated.resources.archivo_semibold
 import org.jetbrains.compose.resources.Font
 
@@ -46,7 +45,7 @@ import org.jetbrains.compose.resources.Font
 // background = fondo (salvia di giorno, bosco di notte); surfaceContainerLowest, Low e surfaceContainer = card;
 // surfaceContainerHigh = menu e superfici flottanti; surfaceContainerHighest = superfici in rilievo (binari,
 // tessere); primary = accento felce (selezione, link, interruttori); primaryContainer = felce tenue; tertiary =
-// azione principale piena (pino o menta, usata da PrimaryPillButton); onSurfaceVariant = testo secondario.
+// azione principale piena (pino o verde bosco, usata da PrimaryPillButton); onSurfaceVariant = testo secondario.
 
 /** Schema dei colori per il tema chiaro. */
 private val LightColorScheme = lightColorScheme(
@@ -87,10 +86,10 @@ private val LightColorScheme = lightColorScheme(
     surfaceContainerHighest = RaisedLight,
 )
 
-/** Schema dei colori per il tema scuro, usato anche dalla schermata SOS. */
+/** Schema dei colori per il tema scuro. */
 private val DarkColorScheme = darkColorScheme(
     primary = FernDark,
-    onPrimary = OnPineDark,
+    onPrimary = OnFernDark,
     primaryContainer = FernSoftDark,
     onPrimaryContainer = FernDark,
     inversePrimary = FernLight,
@@ -99,7 +98,7 @@ private val DarkColorScheme = darkColorScheme(
     secondaryContainer = RaisedDark,
     onSecondaryContainer = InkDark,
     tertiary = PineDark,
-    onTertiary = OnPineDark,
+    onTertiary = Color.White,
     tertiaryContainer = RaisedDark,
     onTertiaryContainer = InkDark,
     error = ErrorPlumDark,
@@ -138,17 +137,16 @@ private val DarkColorScheme = darkColorScheme(
 private fun appTypography(): Typography {
     val display = FontFamily(
         Font(Res.font.archivo_semibold, FontWeight.SemiBold),
-        Font(Res.font.archivo_bold, FontWeight.Bold),
     )
     val text = FontFamily.Default
     return Typography(
-        displayLarge = TextStyle(fontFamily = display, fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
-        displayMedium = TextStyle(fontFamily = display, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
-        displaySmall = TextStyle(fontFamily = display, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-        headlineLarge = TextStyle(fontFamily = display, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-        headlineMedium = TextStyle(fontFamily = display, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+        displayLarge = TextStyle(fontFamily = display, fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
+        displayMedium = TextStyle(fontFamily = display, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp),
+        displaySmall = TextStyle(fontFamily = display, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp),
+        headlineLarge = TextStyle(fontFamily = display, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
+        headlineMedium = TextStyle(fontFamily = display, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp),
         headlineSmall = TextStyle(fontFamily = display, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-        titleLarge = TextStyle(fontFamily = display, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        titleLarge = TextStyle(fontFamily = display, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
         titleMedium = TextStyle(fontFamily = text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
         titleSmall = TextStyle(fontFamily = text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
         bodyLarge = TextStyle(fontFamily = text, fontSize = 17.sp, lineHeight = 24.sp),
@@ -164,11 +162,11 @@ private fun appTypography(): Typography {
 val MaterialTheme.numberStyle: TextStyle
     @Composable get() = typography.headlineSmall
 
-// Raggi degli angoli: 16 dp per campi e tessere piccole, 24 dp per le card, 32 dp per i fogli che salgono dal basso.
+// Raggi degli angoli: 8 dp per le etichette, 16 dp per campi e tessere piccole, 20 dp per le card, 32 dp per i fogli che salgono dal basso.
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
+    extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(16.dp),
-    medium = RoundedCornerShape(24.dp),
+    medium = RoundedCornerShape(20.dp),
     large = RoundedCornerShape(32.dp),
     extraLarge = RoundedCornerShape(40.dp),
 )
@@ -277,19 +275,5 @@ fun GeoSentinelTheme(
                 propagateMinConstraints = true,
             ) { content() }
         }
-    }
-}
-
-/**
- * Applica il tema scuro anche quando l'app è in chiaro. Lo usa la schermata SOS, che resta sempre scura e
- * concentrata, come l'SOS di sistema dei telefoni. Tipografia e forme restano quelle dell'app; le icone chiare
- * nella barra di stato le deve chiedere chi usa questo tema.
- */
-@Composable
-fun EmergencyTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkColorScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        // Il colore del contenuto di solito lo impostano le superfici; qui, prima di qualunque superficie, sarebbe
-        // ancora quello del tema chiaro, quindi lo si imposta a mano.
-        CompositionLocalProvider(LocalContentColor provides DarkColorScheme.onBackground, content = content)
     }
 }

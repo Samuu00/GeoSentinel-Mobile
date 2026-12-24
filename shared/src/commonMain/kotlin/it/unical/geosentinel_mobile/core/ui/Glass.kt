@@ -1,13 +1,12 @@
-// Il materiale "vetro" dei comandi che galleggiano sopra il contenuto (barra in basso, Indietro, controlli della mappa).
-// Il contenuto della pagina viene registrato in un livello grafico (`glassSource`); ogni superficie di vetro ridisegna la
-// parte che le sta dietro, sfocata e con i bordi che piegano la luce. Card, righe, form e fogli modali restano pieni.
+// Il materiale "vetro", usato solo per i comandi sopra la mappa principale: ricerca, pulsanti della vista e barra in basso.
+// La mappa viene registrata in un livello grafico (`glassSource`); ogni superficie di vetro ridisegna la parte che le sta
+// dietro, sfocata e con i bordi che piegano la luce. Card, pannelli e tutte le altre pagine hanno superfici piene
+// (`panel` e `FloatingSurface` in PageLayout.kt).
 // Dove l'effetto non è disponibile (Android prima della 12, "Riduci trasparenza" su iOS) la superficie è piena.
 package it.unical.geosentinel_mobile.core.ui
 
 import org.maplibre.compose.map.MapUiOptions
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -20,19 +19,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RenderEffect
@@ -77,7 +73,7 @@ internal expect fun NativeGlass(radius: Dp, dark: Boolean, modifier: Modifier)
  */
 internal expect val glassMapOptions: MapUiOptions
 
-/** Forma delle card di vetro sopra la mappa (luogo toccato, percorso, "Vicino a te"). */
+/** Forma delle card sopra la mappa (luogo toccato, percorso, "Vicino a te"). */
 internal val MapCardShape = RoundedCornerShape(28.dp)
 
 /** Il contenuto registrato di una pagina, da cui le superfici di vetro prendono il proprio sfondo. */
@@ -110,21 +106,6 @@ internal fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier {
             backdrop.layer.record { this@drawWithContent.drawContent() }
             drawLayer(backdrop.layer)
         }
-}
-
-/**
- * Pagina con comandi di vetro: [content] è ciò che scorre, [overlay] i comandi che ci galleggiano sopra e che ne
- * mostrano la versione sfocata.
- */
-@Composable
-internal fun GlassHost(modifier: Modifier = Modifier, overlay: @Composable BoxScope.() -> Unit, content: @Composable BoxScope.() -> Unit) {
-    val backdrop = rememberGlassBackdrop()
-    val background = MaterialTheme.colorScheme.background
-    Box(modifier) {
-        // Il fondo sta dentro la registrazione, così lo sfondo del vetro non ha mai parti vuote.
-        Box(Modifier.matchParentSize().glassSource(backdrop).background(background), content = content)
-        CompositionLocalProvider(LocalGlassBackdrop provides backdrop) { overlay() }
-    }
 }
 
 /** Raggio della sfocatura: abbastanza da leggere il testo, abbastanza poco da riconoscere cosa passa sotto. */
@@ -166,27 +147,35 @@ private fun DrawScope.drawBackdrop(backdrop: GlassBackdrop, panel: GraphicsLayer
     drawLayer(panel)
 }
 
+/** Il filo di luce sul bordo del vetro, più chiaro in alto a sinistra. Di giorno è una linea appena più scura. */
+@Composable
+private fun rimBrush(): Brush = if (isDark()) {
+    Brush.linearGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.White.copy(alpha = 0.09f), 1f to Color.White.copy(alpha = 0.17f))
+} else {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Brush.linearGradient(0f to line.copy(alpha = 0.5f), 0.5f to line, 1f to line.copy(alpha = 0.7f))
+}
+
 /**
- * Una superficie di vetro di forma [shape], con ombra morbida e un filo di luce sul bordo. Il contenuto usa il colore di
- * testo principale: il secondario, sul vetro, non avrebbe sempre abbastanza contrasto.
- *
- * @param tint colore del vetro; quello predefinito è il tono delle superfici che galleggiano.
+ * Superficie di un comando di forma [shape]: di vetro sopra la mappa principale, piena ([FloatingSurface]) altrove. Il
+ * contenuto usa il colore di testo principale: il secondario, sul vetro, non avrebbe sempre abbastanza contrasto.
  */
 @Composable
 internal fun GlassSurface(
     modifier: Modifier = Modifier,
     shape: RoundedCornerShape = RoundedCornerShape(50),
     elevation: Dp = 12.dp,
-    tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentAlignment: Alignment = Alignment.TopStart,
-    content: @Composable BoxScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
+    if (!LocalGlassOverMap.current) return FloatingSurface(modifier, shape, elevation, content = content)
     val colors = MaterialTheme.colorScheme
+    val tint = colors.surfaceContainerHigh
     val dark = isDark()
     val available = rememberGlassAvailable()
-    val native = available && mapNeedsNativeGlass && LocalGlassOverMap.current
+    val native = available && mapNeedsNativeGlass
     val backdrop = LocalGlassBackdrop.current?.takeIf { available && !native }
     val panel = rememberGraphicsLayer()
+    val rim = rimBrush()
     var position by remember { mutableStateOf(Offset.Zero) }
     val effects = remember { EffectCache() }
     val fill = when {
@@ -194,7 +183,7 @@ internal fun GlassSurface(
         backdrop != null -> tint.copy(alpha = if (dark) FillDark else FillLight)
         else -> tint
     }
-    Box(modifier, contentAlignment = contentAlignment, propagateMinConstraints = true) {
+    Box(modifier, propagateMinConstraints = true) {
         // L'ombra si disegna solo fuori dalla forma, altrimenti si vedrebbe attraverso il vetro.
         Spacer(Modifier.matchParentSize().outsideOf(shape).islandShadow(shape, elevation))
         if (native) NativeGlass(radius = shape.radiusHint(), dark = dark, modifier = Modifier.matchParentSize())
@@ -210,63 +199,14 @@ internal fun GlassSurface(
                     }
                     drawRect(fill)
                     drawContent()
-                    if (backdrop != null || native) {
-                        // Il filo di luce: più forte in alto a sinistra, appena accennato in basso a destra.
-                        val rim = Path().apply { addOutline(outline) }
-                        val light = if (dark) 0.34f else 0.95f
-                        drawPath(
-                            rim,
-                            Brush.linearGradient(
-                                0f to Color.White.copy(alpha = light),
-                                0.45f to Color.White.copy(alpha = light * 0.18f),
-                                1f to Color.White.copy(alpha = light * 0.5f),
-                                start = Offset.Zero,
-                                end = Offset(size.width, size.height),
-                            ),
-                            style = Stroke(2.dp.toPx()),
-                        )
-                    }
+                    // Metà del tratto cade fuori dal ritaglio.
+                    drawPath(Path().apply { addOutline(outline) }, rim, style = Stroke(2.dp.toPx()))
                 },
-            contentAlignment = contentAlignment,
             propagateMinConstraints = true,
         ) {
             CompositionLocalProvider(LocalContentColor provides colors.onSurface) { content() }
         }
     }
-}
-
-/**
- * Bordo di scorrimento: la fascia in cui il contenuto si sfoca e svanisce prima di arrivare sotto una barra, al posto di
- * un fondo pieno con una linea. Si applica a uno Spacer grande quanto la fascia.
- *
- * @param top vero in cima alla pagina (svanisce verso il basso), falso in fondo.
- * @param tint il colore verso cui il contenuto svanisce.
- * @param strength opacità della fascia, da 0 a 1; letta solo durante il disegno.
- */
-@Composable
-internal fun Modifier.scrollEdge(top: Boolean, tint: Color = MaterialTheme.colorScheme.background, strength: () -> Float = { 1f }): Modifier {
-    val backdrop = LocalGlassBackdrop.current?.takeIf { rememberGlassAvailable() }
-    val panel = rememberGraphicsLayer()
-    var position by remember { mutableStateOf(Offset.Zero) }
-    val effects = remember { EffectCache() }
-    return onGloballyPositioned { position = it.positionInRoot() }
-        // Livello separato, perché la maschera finale deve ritagliare solo questa fascia.
-        .graphicsLayer {
-            alpha = strength()
-            compositingStrategy = CompositingStrategy.Offscreen
-        }
-        .drawWithContent {
-            if (strength() <= 0f || size.minDimension < 1f) return@drawWithContent
-            if (backdrop != null) drawBackdrop(backdrop, panel, position, effects.get(size, 0f, 10.dp.toPx(), 0f), VividLight)
-            drawRect(tint.copy(alpha = if (backdrop != null) 0.80f else 0.96f))
-            val solid = if (top) 0.62f else 0.38f
-            val mask = if (top) {
-                Brush.verticalGradient(0f to Color.Black, solid to Color.Black, 1f to Color.Transparent)
-            } else {
-                Brush.verticalGradient(0f to Color.Transparent, solid to Color.Black, 1f to Color.Black)
-            }
-            drawRect(mask, blendMode = BlendMode.DstIn)
-        }
 }
 
 /** L'ultimo effetto creato: si ricrea solo se cambiano le misure, non a ogni fotogramma. */

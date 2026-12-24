@@ -37,10 +37,10 @@ class TrailTextTest {
         assertNull(trailFacts(null).waymark)
     }
 
-    /** Le coordinate si mostrano con quattro decimali, la virgola italiana e i punti cardinali (O per ovest). */
+    /** Le coordinate si mostrano con cinque decimali, la virgola italiana e i punti cardinali (O per ovest). */
     @Test
-    fun `coordinate a quattro decimali con i punti cardinali`() {
-        assertEquals("39,3121 N · 16,4211 E", coordinatesLabel(39.31214, 16.42108))
-        assertEquals("0,5000 S · 3,0001 O", coordinatesLabel(-0.5, -3.00006))
+    fun `coordinate a cinque decimali con i punti cardinali`() {
+        assertEquals("39,31214 N · 16,42108 E", coordinatesLabel(39.31214, 16.42108))
+        assertEquals("0,50000 S · 3,00006 O", coordinatesLabel(-0.5, -3.00006))
     }
 }

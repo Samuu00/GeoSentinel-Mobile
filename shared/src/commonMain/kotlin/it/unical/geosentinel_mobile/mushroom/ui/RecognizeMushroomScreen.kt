@@ -3,6 +3,7 @@
 // risultato è solo un aiuto, mai un via libera al consumo. La parola "commestibile" qui non compare mai.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.panel
 import it.unical.geosentinel_mobile.core.ui.Fading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
@@ -20,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import geosentinel_mobile.shared.generated.resources.mushroom_warning
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_photo_analysed
-import geosentinel_mobile.shared.generated.resources.mushroom_recognize_result_title
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_not_recognized_title
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_another_photo
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_another_from_gallery
@@ -29,7 +29,9 @@ import it.unical.geosentinel_mobile.mushroom.data.toImageBitmap
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -60,8 +61,12 @@ import geosentinel_mobile.shared.generated.resources.mushroom_danger_not_assesse
 import geosentinel_mobile.shared.generated.resources.mushroom_danger_toxic
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_analysing
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_candidates
-import geosentinel_mobile.shared.generated.resources.mushroom_recognize_deadly_body
-import geosentinel_mobile.shared.generated.resources.mushroom_recognize_deadly_title
+import geosentinel_mobile.shared.generated.resources.mushroom_recognize_others
+import geosentinel_mobile.shared.generated.resources.mushroom_recognize_warning_body
+import geosentinel_mobile.shared.generated.resources.mushroom_recognize_warning_deadly
+import geosentinel_mobile.shared.generated.resources.mushroom_recognize_warning_toxic
+import geosentinel_mobile.shared.generated.resources.mushroom_recognize_warning_deadly_lookalike
+import geosentinel_mobile.shared.generated.resources.mushroom_recognize_warning_toxic_lookalike
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_disclaimer
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_disclaimer_title
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_intro
@@ -71,8 +76,6 @@ import geosentinel_mobile.shared.generated.resources.mushroom_recognize_not_reco
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_photo_section
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_source
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_title
-import geosentinel_mobile.shared.generated.resources.mushroom_recognize_toxic_body
-import geosentinel_mobile.shared.generated.resources.mushroom_recognize_toxic_title
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_unavailable
 import geosentinel_mobile.shared.generated.resources.mushroom_recognize_unsupported
 import geosentinel_mobile.shared.generated.resources.mushroom_take_photo
@@ -83,7 +86,9 @@ import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.GroupDivider
 import it.unical.geosentinel_mobile.core.ui.GroupHeader
 import it.unical.geosentinel_mobile.core.ui.GroupRow
+import it.unical.geosentinel_mobile.core.ui.InfoChip
 import it.unical.geosentinel_mobile.core.ui.LargeTitlePage
+import it.unical.geosentinel_mobile.core.ui.StatusChip
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.core.ui.resolve
@@ -96,6 +101,7 @@ import it.unical.geosentinel_mobile.mushroom.data.Candidate
 import it.unical.geosentinel_mobile.mushroom.data.Confidence
 import it.unical.geosentinel_mobile.mushroom.data.DangerLevel
 import it.unical.geosentinel_mobile.mushroom.data.Recognition
+import it.unical.geosentinel_mobile.mushroom.data.dangerLevel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -159,7 +165,7 @@ fun RecognizeMushroomScreen(onBack: () -> Unit) {
 private fun Disclaimer() {
     Column(
         Modifier.fillMaxWidth().padding(top = 16.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.medium)
+            .panel()
             .padding(16.dp),
     ) {
         Text(stringResource(Res.string.mushroom_recognize_disclaimer_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
@@ -168,7 +174,7 @@ private fun Disclaimer() {
 }
 
 /**
- * Foglio del risultato: la foto analizzata, gli avvisi sulle specie pericolose (prima di tutto il resto), le specie più
+ * Foglio del risultato: la foto analizzata, la specie più simile, il suo avviso di pericolo, le altre specie
  * simili e il richiamo all'ASL. Si chiude trascinando o con i pulsanti per un'altra foto.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -197,53 +203,40 @@ private fun ResultSheet(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
         ) {
             Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (bitmap != null) {
-                        Image(
-                            bitmap,
-                            contentDescription = stringResource(Res.string.mushroom_recognize_photo_analysed),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.medium),
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(if (result.recognized) Res.string.mushroom_recognize_result_title else Res.string.mushroom_recognize_not_recognized_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        if (result.recognized) {
-                            // Mai il verde del tema sul nome: sembrerebbe un via libera. Rosso se la specie è mortale.
-                            val first = result.candidates.first()
-                            Text(
-                                first.species.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (first.danger == DangerLevel.DEADLY) emergencyTextColor() else MaterialTheme.colorScheme.onSurface,
-                            )
+                if (bitmap != null) {
+                    Image(
+                        bitmap,
+                        contentDescription = stringResource(Res.string.mushroom_recognize_photo_analysed),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large),
+                    )
+                }
+                val first = result.candidates.first()
+                Text(
+                    if (result.recognized) first.species.displayName else stringResource(Res.string.mushroom_recognize_not_recognized_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+                )
+                if (result.recognized) {
+                    CandidateDetails(first, Modifier.padding(top = 4.dp), chips = true)
+                } else {
+                    Text(
+                        stringResource(Res.string.mushroom_recognize_not_recognized),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                DangerWarning(first)
+                // La specie riconosciuta è già in testa: qui restano le altre. Senza riconoscimento ci sono tutte.
+                val others = if (result.recognized) result.candidates.drop(1) else result.candidates
+                if (others.isNotEmpty()) {
+                    GroupHeader(stringResource(if (result.recognized) Res.string.mushroom_recognize_others else Res.string.mushroom_recognize_candidates))
+                    GroupCard {
+                        others.forEachIndexed { i, c ->
+                            if (i > 0) GroupDivider(16.dp)
+                            CandidateRow(c)
                         }
-                    }
-                }
-                // L'avviso sulle mortali precede tutto, anche se la prima specie è innocua o sotto la soglia.
-                if (result.deadlyAmongTop.isNotEmpty()) {
-                    Alert(
-                        stringResource(Res.string.mushroom_recognize_deadly_title),
-                        stringResource(Res.string.mushroom_recognize_deadly_body, names(result.deadlyAmongTop)),
-                        EmergencyRed, EmergencyOnRed,
-                    )
-                }
-                if (result.toxicAmongTop.isNotEmpty()) {
-                    Alert(
-                        stringResource(Res.string.mushroom_recognize_toxic_title),
-                        stringResource(Res.string.mushroom_recognize_toxic_body, names(result.toxicAmongTop)),
-                        MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
-                if (!result.recognized) Note(stringResource(Res.string.mushroom_recognize_not_recognized))
-                GroupHeader(stringResource(Res.string.mushroom_recognize_candidates))
-                GroupCard {
-                    result.candidates.forEachIndexed { i, c ->
-                        if (i > 0) GroupDivider(16.dp)
-                        CandidateRow(c)
                     }
                 }
                 Text(
@@ -269,32 +262,54 @@ private fun names(species: List<ModelClassResponse>) = species.joinToString(", "
 
 private val ModelClassResponse.displayName get() = commonNameIt ?: scientificName
 
+/** Una delle altre specie simili: nome a sinistra, somiglianza a destra, il resto sotto. */
 @Composable
 private fun CandidateRow(c: Candidate) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(c.species.displayName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).alignByBaseline())
+            Text(
+                stringResource(c.confidence.label()),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+        CandidateDetails(c)
+    }
+}
+
+/**
+ * Nome scientifico, pericolosità, sosia e fonte di una specie.
+ *
+ * Mai il verde del tema: sembrerebbe un via libera.
+ *
+ * @param chips `true` per la specie in testa, che mostra anche la somiglianza come etichetta
+ */
+@Composable
+private fun CandidateDetails(c: Candidate, modifier: Modifier = Modifier, chips: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(c.species.displayName, style = MaterialTheme.typography.titleMedium)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (c.species.commonNameIt != null) {
             Text(c.species.scientificName, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(
-                    when (c.confidence) {
-                        Confidence.HIGH -> Res.string.mushroom_confidence_high
-                        Confidence.MEDIUM -> Res.string.mushroom_confidence_medium
-                        Confidence.LOW -> Res.string.mushroom_confidence_low
-                    },
-                ),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            val (label, color) = when (c.danger) {
-                DangerLevel.DEADLY -> Res.string.mushroom_danger_deadly to EmergencyRed
-                DangerLevel.TOXIC -> Res.string.mushroom_danger_toxic to colors.error
-                DangerLevel.NOT_ASSESSED -> Res.string.mushroom_danger_not_assessed to colors.onSurfaceVariant
-                DangerLevel.NONE_REPORTED -> Res.string.mushroom_danger_none to colors.onSurfaceVariant
+        val dangerous = c.danger == DangerLevel.DEADLY || c.danger == DangerLevel.TOXIC
+        if (dangerous || chips) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 8.dp),
+            ) {
+                if (c.danger == DangerLevel.DEADLY) StatusChip(stringResource(Res.string.mushroom_danger_deadly), emergencyTextColor(), icon = AppIcons.Alert)
+                if (c.danger == DangerLevel.TOXIC) StatusChip(stringResource(Res.string.mushroom_danger_toxic), colors.error, icon = AppIcons.Alert)
+                if (chips) InfoChip(stringResource(c.confidence.label()))
             }
-            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = color)
+        }
+        if (!dangerous) {
+            Text(
+                stringResource(if (c.danger == DangerLevel.NONE_REPORTED) Res.string.mushroom_danger_none else Res.string.mushroom_danger_not_assessed),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         if (c.lookalikes.isNotEmpty()) {
             Text(stringResource(Res.string.mushroom_recognize_lookalikes, names(c.lookalikes)), style = MaterialTheme.typography.bodyMedium)
@@ -303,11 +318,37 @@ private fun CandidateRow(c: Candidate) {
     }
 }
 
+private fun Confidence.label() = when (this) {
+    Confidence.HIGH -> Res.string.mushroom_confidence_high
+    Confidence.MEDIUM -> Res.string.mushroom_confidence_medium
+    Confidence.LOW -> Res.string.mushroom_confidence_low
+}
+
+/**
+ * Avviso sulla sola specie più simile: rosso se è mortale o ha un sosia mortale, prugna se si parla di tossiche. Le
+ * altre specie hanno la loro etichetta nella riga.
+ */
 @Composable
-private fun Alert(title: String, body: String, background: Color, content: Color) {
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).background(background, MaterialTheme.shapes.medium).padding(16.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = content, modifier = Modifier.semantics { heading() })
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = content, modifier = Modifier.padding(top = 4.dp))
+private fun DangerWarning(first: Candidate) {
+    val deadlyLookalike = first.lookalikes.any { it.dangerLevel() == DangerLevel.DEADLY }
+    val title = when {
+        first.danger == DangerLevel.DEADLY -> Res.string.mushroom_recognize_warning_deadly
+        first.danger == DangerLevel.TOXIC -> Res.string.mushroom_recognize_warning_toxic
+        deadlyLookalike -> Res.string.mushroom_recognize_warning_deadly_lookalike
+        first.lookalikes.isNotEmpty() -> Res.string.mushroom_recognize_warning_toxic_lookalike
+        else -> return
+    }
+    val colors = MaterialTheme.colorScheme
+    val red = first.danger == DangerLevel.DEADLY || deadlyLookalike
+    val content = if (red) EmergencyOnRed else colors.onErrorContainer
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp)
+            .background(if (red) EmergencyRed else colors.errorContainer, MaterialTheme.shapes.medium)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = content, modifier = Modifier.semantics { heading() })
+        Text(stringResource(Res.string.mushroom_recognize_warning_body), style = MaterialTheme.typography.bodyMedium, color = content)
     }
 }
 

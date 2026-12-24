@@ -3,6 +3,9 @@
 // alla sessione: ripristino della sessione, invio delle azioni rimaste in coda, SOS, notifiche push.
 package it.unical.geosentinel_mobile
 
+import it.unical.geosentinel_mobile.core.ui.TabMillis
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.unical.geosentinel_mobile.weather.ui.WeatherUpdates
 import it.unical.geosentinel_mobile.weather.ui.LocalAreaWeather
@@ -24,7 +27,6 @@ import it.unical.geosentinel_mobile.payment.data.PayableKind
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -175,7 +177,6 @@ import it.unical.geosentinel_mobile.core.ui.pushExit
 import it.unical.geosentinel_mobile.core.ui.tabEnter
 import it.unical.geosentinel_mobile.core.ui.tabExit
 import it.unical.geosentinel_mobile.core.ui.tabHold
-import kotlin.math.abs
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -328,7 +329,8 @@ fun App() {
     val openTab: (Route) -> Unit = { route ->
         if (route == Route.Map) {
             navController.popBackStack<Route.Map>(inclusive = false, saveState = true)
-        } else {
+        } else if (!navController.popBackStack(route, inclusive = false)) {
+            // Se la scheda è già sotto la pagina aperta (dettaglio di un rifugio aperto dalla lista) basta tornarci.
             navController.navigate(route) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
@@ -363,15 +365,18 @@ fun App() {
 
     val mode = themeMode ?: return
     GeoSentinelTheme(mode) {
-        // Ciò che sta dietro alla barra in basso, che è di vetro e lo mostra sfocato.
+        // La mappa dietro alla barra in basso, che lì è di vetro e la mostra sfocata.
         val backdrop = rememberGlassBackdrop()
+        val overMap = destination?.hasRoute<Route.Map>() == true
         val still = rememberReduceMotion()
-        // La barra sta solo sulle schede. Quando si apre una pagina scende sotto il bordo insieme alla scheda che esce;
-        // resta quindi composta, con l'ultima scheda scelta, finché l'animazione non è finita.
-        val barShown = destination.isTab()
+        // La barra sta sulle schede e sulle pagine di un luogo (sentiero, rifugio, impianto), con l'SOS sempre a portata. Per i
+        // form e le altre pagine scende sotto il bordo insieme alla schermata che esce; resta quindi composta finché
+        // l'animazione non è finita.
+        val barShown = destination.isTab() || destination.isPlace()
         val bar = remember { MutableTransitionState(true) }.apply { targetState = barShown }
-        var tab by remember { mutableStateOf(destination) }
-        if (barShown && tab != destination) tab = destination
+        // Indice in BottomNavItems dell'ultima scheda aperta: su una pagina resta evidenziata quella da cui si è partiti.
+        var tab by rememberSaveable { mutableIntStateOf(0) }
+        BottomNavItems.indexOfFirst { item -> destination?.hasRoute(item.route::class) == true }.let { if (it >= 0 && it != tab) tab = it }
         // Altezza della barra. Non torna a 0 quando la barra scende: la scheda che esce si sposterebbe a metà animazione.
         var barHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
@@ -400,15 +405,15 @@ fun App() {
                 startDestination = Route.Map,
                 // Nessun margine in alto: le testate arrivano sotto la barra di stato e ogni schermata sposta il proprio
                 // contenuto con WindowInsets.safeDrawing.only(Top).
-                // Si registra per il vetro solo finché c'è la barra: altrove sarebbe lavoro inutile.
-                modifier = (if (bar.currentState || bar.targetState) Modifier.glassSource(backdrop) else Modifier).padding(
+                // Si registra per il vetro solo sulla mappa: altrove la barra è piena.
+                modifier = (if (overMap) Modifier.glassSource(backdrop) else Modifier).padding(
                     start = innerPadding.calculateStartPadding(LocalLayoutDirection.current),
                     end = innerPadding.calculateEndPadding(LocalLayoutDirection.current),
                 ),
                 // Una sola regola per tutta l'app: tra due schede una dissolvenza, da una scheda a una pagina uno
                 // scorrimento. Vedi core/ui/Motion.kt.
-                enterTransition = { if (betweenTabs()) tabEnter() else pushEnter(still) },
-                exitTransition = { if (betweenTabs()) tabHold() else pushExit(still) },
+                enterTransition = { if (targetState.destination.isTab()) tabEnter() else pushEnter(still) },
+                exitTransition = { if (targetState.destination.isTab()) tabHold() else pushExit(still) },
                 popEnterTransition = { if (betweenTabs()) EnterTransition.None else popEnter(still) },
                 popExitTransition = { if (betweenTabs()) tabExit() else popExit(still) },
             ) {
@@ -457,7 +462,7 @@ fun App() {
                         onOpenMushroomSpot = { id -> navController.navigate(Route.MushroomSpot(id)) { launchSingleTop = true } },
                     )
                 }
-                pushed<Route.TrailDetail>(bottomInset) { entry ->
+                place<Route.TrailDetail> { entry ->
                     val trailId = entry.toRoute<Route.TrailDetail>().id
                     TrailDetailScreen(
                         trailId,
@@ -546,7 +551,7 @@ fun App() {
                         },
                     )
                 }
-                pushed<Route.SkiResort>(bottomInset) { entry ->
+                place<Route.SkiResort> { entry ->
                     val userId = (sessionState as? SessionState.LoggedIn)?.profile?.id
                     SkiResortScreen(
                         entry.toRoute<Route.SkiResort>().resortId,
@@ -584,7 +589,7 @@ fun App() {
                         onOpenBookings = openMyBookings,
                     )
                 }
-                pushed<Route.RefugeDetail>(bottomInset) { entry ->
+                place<Route.RefugeDetail> { entry ->
                     val userId = (sessionState as? SessionState.LoggedIn)?.profile?.id
                     RefugeDetailScreen(
                         entry.toRoute<Route.RefugeDetail>().refugeId,
@@ -736,9 +741,9 @@ fun App() {
                     exit = if (still) fadeOut() else slideOutVertically(tween(PopMillis, easing = Decelerate)) { it },
                     modifier = Modifier.onSizeChanged { if (it.height > 0) barHeight = with(density) { it.height.toDp() } },
                 ) {
-                    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides (tab?.hasRoute<Route.Map>() == true)) {
+                    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalGlassOverMap provides overMap) {
                         // Il tocco sull'SOS apre la schermata, dove l'allerta parte solo tenendo premuto per 3 secondi.
-                        TabBar(role, tab, onNavigate = openTab, onSos = { navController.navigate(Route.SosEmergency) { launchSingleTop = true } })
+                        TabBar(role, BottomNavItems[tab], onNavigate = openTab, onSos = { navController.navigate(Route.SosEmergency) { launchSingleTop = true } })
                     }
                 }
             }
@@ -748,6 +753,10 @@ fun App() {
 
 /** Vero se la destinazione è una scheda della barra in basso (o se il grafo non è ancora pronto: l'app parte dalla mappa). */
 private fun NavDestination?.isTab(): Boolean = this == null || BottomNavItems.any { hasRoute(it.route::class) }
+
+/** Vero per le pagine di un luogo, che tengono la barra in basso (vedi [place]). */
+private fun NavDestination?.isPlace(): Boolean =
+    this != null && (hasRoute<Route.TrailDetail>() || hasRoute<Route.RefugeDetail>() || hasRoute<Route.SkiResort>())
 
 /** Vero se si passa da una scheda a un'altra. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs(): Boolean =
@@ -762,24 +771,27 @@ private inline fun <reified T : Route> NavGraphBuilder.pushed(bottom: Dp, crossi
     }
 }
 
+/** La pagina di un luogo: come una scheda arriva fino al bordo e passa sotto la barra, con LocalBottomBarInset in fondo. */
+private inline fun <reified T : Route> NavGraphBuilder.place(crossinline content: @Composable (NavBackStackEntry) -> Unit) {
+    composable<T> { entry ->
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content(entry) }
+    }
+}
+
 /**
  * Barra di navigazione in basso: un'isola a capsula con le schede visibili per [role], con un indicatore color felce che
- * scorre come una goccia sotto la voce attiva, e accanto, separato, il pulsante rosso dell'SOS da 72 dp.
+ * scorre sotto la voce attiva, e accanto, separato, il pulsante rosso dell'SOS da 72 dp.
  * Così l'emergenza è a un tocco da ogni scheda, non solo dalla mappa. Il tocco sull'SOS ([onSos]) apre la schermata
  * SOS, dove l'invio richiede 3 secondi di pressione.
  */
 @Composable
-private fun TabBar(role: UserRole, destination: NavDestination?, onNavigate: (Route) -> Unit, onSos: () -> Unit) {
+private fun TabBar(role: UserRole, current: BottomNavItem, onNavigate: (Route) -> Unit, onSos: () -> Unit) {
     val items = BottomNavItems.filter { it.isVisible(role) }
-    val selected = items.indexOfFirst { item -> destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true }
+    val selected = items.indexOf(current)
     val colors = MaterialTheme.colorScheme
-    val pill = colors.primaryContainer.copy(alpha = 0.9f)
+    val pill = colors.primaryContainer
     val overMap = LocalGlassOverMap.current
-    // Due molle verso lo stesso punto, una rapida e una lenta: il bordo davanti parte prima e quello dietro lo raggiunge,
-    // così l'indicatore si allunga nella direzione del movimento, in entrambi i versi e senza rimbalzo.
-    val target = selected.coerceAtLeast(0).toFloat()
-    val fast by animateFloatAsState(target, spring(stiffness = 700f))
-    val slow by animateFloatAsState(target, spring(stiffness = 280f))
+    val position by animateFloatAsState(selected.coerceAtLeast(0).toFloat(), tween(TabMillis, easing = Decelerate))
     CappedTextScale(1.15f) {
     Box {
     // Sopra una pagina il contenuto sfuma prima di arrivare sotto la barra; sopra la mappa no, perché la mappa deve
@@ -802,14 +814,14 @@ private fun TabBar(role: UserRole, destination: NavDestination?, onNavigate: (Ro
                 Modifier
                     .fillMaxWidth()
                     .height(68.dp)
-                    .padding(6.dp)
+                    .padding(4.dp)
                     .drawBehind {
                         if (selected >= 0) {
                             val width = size.width / items.size
                             drawRoundRect(
                                 pill,
-                                topLeft = Offset(width * minOf(fast, slow) + 2.dp.toPx(), 0f),
-                                size = Size(width * (1f + abs(fast - slow)) - 4.dp.toPx(), size.height),
+                                topLeft = Offset(width * position, 0f),
+                                size = Size(width, size.height),
                                 cornerRadius = CornerRadius(size.height / 2),
                             )
                         }
@@ -855,7 +867,10 @@ private fun TabBarItem(item: BottomNavItem, selected: Boolean, onClick: () -> Un
             style = MaterialTheme.typography.labelSmall,
             color = content,
             maxLines = 1,
-            modifier = Modifier.padding(top = 3.dp),
+            softWrap = false,
+            // Un amministratore ha cinque schede: l'etichetta più lunga si riduce invece di essere tagliata.
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = 0.25.sp),
+            modifier = Modifier.padding(start = 6.dp, top = 3.dp, end = 6.dp),
         )
     }
 }
@@ -878,13 +893,12 @@ private fun SosButton(onClick: () -> Unit) {
         modifier = Modifier.size(72.dp).semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Lettere spaziate come su un cartello, leggibili da lontano. La dimensione è fissata a 22 sp (e non cresce con il testo) invece di
+            // La dimensione è fissata a 22 sp (e non cresce con il testo) invece di
             // seguire lo stile del tema, così come è fissa la dimensione del pulsante.
             Text(
                 text = stringResource(Res.string.sos_button),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }

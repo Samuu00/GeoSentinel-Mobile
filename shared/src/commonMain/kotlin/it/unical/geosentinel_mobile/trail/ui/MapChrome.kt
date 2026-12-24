@@ -2,8 +2,15 @@
 // il foglio di ricerca e, in basso, il foglio "Vicino a te" con le card dei sentieri dell'area visibile.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.panel
+import it.unical.geosentinel_mobile.core.ui.theme.isDarkTheme
+import androidx.compose.ui.unit.Dp
+import it.unical.geosentinel_mobile.core.ui.daylightLeftLabel
+import org.jetbrains.compose.resources.pluralStringResource
+import geosentinel_mobile.shared.generated.resources.near_me_refuges_count
+import geosentinel_mobile.shared.generated.resources.near_me_trails_count
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
-import it.unical.geosentinel_mobile.core.ui.MapCardShape
+import it.unical.geosentinel_mobile.core.ui.FloatingSurface
 import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -232,9 +239,9 @@ internal fun MapSearchSheet(
 private fun SearchRow(hit: MapSearchHit, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val (icon, tint, kind) = when (hit) {
-        is MapSearchHit.Trail -> Triple(AppIcons.Route, TrailState.of(hit.trail.status.value).color(), stringResource(Res.string.map_search_trail))
-        is MapSearchHit.Refuge -> Triple(AppIcons.House, MarkerRefuge, stringResource(Res.string.map_search_refuge))
-        is MapSearchHit.Poi -> Triple(hit.poi.type.icon(), hit.poi.type.markerColor(), stringResource(hit.poi.type.label()))
+        is MapSearchHit.Trail -> Triple(AppIcons.Route, markerInk(TrailState.of(hit.trail.status.value).color(), isDarkTheme()), stringResource(Res.string.map_search_trail))
+        is MapSearchHit.Refuge -> Triple(AppIcons.House, markerInk(MarkerRefuge, isDarkTheme()), stringResource(Res.string.map_search_refuge))
+        is MapSearchHit.Poi -> Triple(hit.poi.type.icon(), markerInk(hit.poi.type.markerColor(), isDarkTheme()), stringResource(hit.poi.type.label()))
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
@@ -250,16 +257,22 @@ private fun SearchRow(hit: MapSearchHit, onClick: () -> Unit) {
     }
 }
 
+/** Il pannello è attaccato al bordo inferiore: sono tondi solo gli angoli in alto. */
+private val PeekShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
 /**
  * Foglio "Vicino a te": un pannello basso sopra la barra di navigazione con il titolo, l'ora del tramonto e i sentieri
  * dell'area visibile in card che scorrono in orizzontale, ordinati per distanza del loro punto di partenza da [center]
  * (al massimo 12). Si chiude con la maniglia o con la freccia ([expanded], ricordato tra un avvio e l'altro) e resta
  * una sola capsula, per lasciare libera la mappa. Il titolo apre con [onOpenNearMe] il foglio completo, con le schede
- * Sentieri e Pericoli intorno alla posizione. [zoomTooLow] segnala che a questo zoom i sentieri non si caricano.
+ * Sentieri e Pericoli intorno alla posizione. Il pannello arriva fino al bordo dello schermo e passa sotto la barra, alta
+ * [bottomInset]; sotto il titolo dice quanti rifugi ([refuges]) e sentieri ci sono sulla mappa. [zoomTooLow] segnala che a questo zoom i sentieri non si caricano.
  */
 @Composable
 internal fun NearMePeek(
     trails: List<TrailSummaryResponse>,
+    refuges: Int,
+    bottomInset: Dp,
     center: GeoPoint,
     zoomTooLow: Boolean,
     expanded: Boolean,
@@ -272,9 +285,9 @@ internal fun NearMePeek(
     val sorted = remember(trails) { trails.closestTo(center, 12) }
     val openLabel = stringResource(Res.string.near_peek_open)
     val toggleLabel = stringResource(if (expanded) Res.string.near_peek_collapse else Res.string.near_peek_expand)
-    GlassSurface(modifier.fillMaxWidth(), shape = MapCardShape, elevation = MapControlElevation) {
+    FloatingSurface(modifier.fillMaxWidth(), shape = PeekShape, elevation = MapControlElevation, border = null) {
         // L'animazione sta dentro, altrimenti taglierebbe l'ombra del foglio.
-        Column(Modifier.animateContentSize().padding(bottom = if (expanded) 12.dp else 0.dp)) {
+        Column(Modifier.animateContentSize().padding(bottom = bottomInset + if (expanded) 12.dp else 8.dp)) {
             if (expanded) {
                 // Maniglia del foglio: un tocco lo chiude.
                 Box(
@@ -300,18 +313,31 @@ internal fun NearMePeek(
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        stringResource(Res.string.near_me_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Icon(AppIcons.ChevronRight, contentDescription = null, tint = colors.onSurface, modifier = Modifier.padding(start = 2.dp).size(20.dp))
-                    Spacer(Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(Res.string.near_me_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            Icon(AppIcons.ChevronRight, contentDescription = null, tint = colors.onSurface, modifier = Modifier.padding(start = 2.dp).size(20.dp))
+                        }
+                        val counts = listOfNotNull(
+                            refuges.takeIf { it > 0 && !zoomTooLow }?.let { pluralStringResource(Res.plurals.near_me_refuges_count, it, it) },
+                            trails.size.takeIf { it > 0 && !zoomTooLow }?.let { pluralStringResource(Res.plurals.near_me_trails_count, it, it) },
+                        )
+                        if (counts.isNotEmpty()) {
+                            Text(counts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                     val daylight = rememberDaylight()
-                    daylightShortLabel(daylight)?.let {
-                        Icon(if (daylight.remaining != null) AppIcons.Sunset else AppIcons.Sunrise, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(it, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp))
+                    daylightShortLabel(daylight)?.let { label ->
+                        Icon(if (daylight.remaining != null) AppIcons.Sunset else AppIcons.Sunrise, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            daylightLeftLabel(daylight)?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+                        }
                     }
                 }
                 // Pulsante apri/chiudi: la direzione della freccia indica dove si sposterà il foglio.
@@ -370,8 +396,7 @@ private fun PeekTrailCard(trail: TrailSummaryResponse, onClick: () -> Unit) {
         Modifier
             .width(184.dp)
             .heightIn(min = 132.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.background)
+            .panel(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(16.dp),
     ) {

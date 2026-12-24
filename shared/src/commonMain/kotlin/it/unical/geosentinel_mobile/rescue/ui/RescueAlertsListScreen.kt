@@ -2,6 +2,8 @@
 // periodicamente e a ogni notifica. Contiene anche alcune funzioni condivise con il dettaglio (ora corrente, "da quanto").
 package it.unical.geosentinel_mobile.rescue.ui
 
+import it.unical.geosentinel_mobile.core.ui.GroupRow
+import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.EmptyState
 import it.unical.geosentinel_mobile.core.ui.ErrorState
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
@@ -9,7 +11,7 @@ import androidx.compose.runtime.remember
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,7 +72,6 @@ import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.api.model.SosAlertResponse
 import it.unical.geosentinel_mobile.core.push.PushEvent
 import it.unical.geosentinel_mobile.core.push.PushManager
-import it.unical.geosentinel_mobile.core.ui.HeaderLink
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.core.ui.pageBottomInset
 import it.unical.geosentinel_mobile.core.ui.resolve
@@ -138,7 +139,7 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
     }
 
     val skyState = remember { SkyBarState() }
-    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.rescue_alerts_title), skyState, listState::headerScroll, null) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.rescue_alerts_title), skyState, listState::headerScroll, null) }) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
             FadingColumn(
                 state = listState,
@@ -150,8 +151,9 @@ fun RescueAlertsListScreen(onOpenAlert: (String) -> Unit, onCreateTeam: (() -> U
                     PageHeader(
                         title = stringResource(Res.string.rescue_alerts_title),
                         intro = stringResource(Res.string.rescue_alerts_intro),
-                        // Link "Nuova squadra di soccorso", solo per gli amministratori.
-                        below = onCreateTeam?.let { { HeaderLink(stringResource(Res.string.staff_team_open), it) } },
+                        // Riga "Nuova squadra di soccorso", solo per gli amministratori.
+                        below = onCreateTeam?.let { { GroupCard { GroupRow(stringResource(Res.string.staff_team_open), onClick = it, icon = AppIcons.Users) } } },
+                        outdoor = true,
                         skyState = skyState,
                     )
                 }
@@ -191,7 +193,7 @@ private fun AlertCard(alert: SosAlertResponse, now: Instant, onOpen: () -> Unit)
     TapCard(
         onClick = onOpen,
         onClickLabel = stringResource(Res.string.rescue_alert_open),
-        modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+        modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp),
     ) {
         Column(Modifier.semantics(mergeDescendants = true) { }) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -214,7 +216,7 @@ private fun AlertCard(alert: SosAlertResponse, now: Instant, onOpen: () -> Unit)
                 Icon(if (team != null) AppIcons.Users else AppIcons.Navigation, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    if (team != null) stringResource(Res.string.rescue_team_label, "${team.name} (${team.callSign})") else coordinatesLabel(alert.location.lat, alert.location.lon),
+                    if (team != null) stringResource(Res.string.rescue_team_label, team.name) else coordinatesLabel(alert.location.lat, alert.location.lon),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

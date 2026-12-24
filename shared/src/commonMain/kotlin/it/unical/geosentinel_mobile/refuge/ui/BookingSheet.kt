@@ -3,6 +3,8 @@
 // riusati in "Le mie prenotazioni", e alcune funzioni per scrivere le date in italiano.
 package it.unical.geosentinel_mobile.refuge.ui
 
+import androidx.compose.material3.Surface
+import it.unical.geosentinel_mobile.core.ui.panel
 import geosentinel_mobile.shared.generated.resources.booking_pay_online
 import geosentinel_mobile.shared.generated.resources.booking_confirm_and_pay
 import geosentinel_mobile.shared.generated.resources.booking_pay_at_refuge
@@ -38,7 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -145,7 +146,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.cardShadow
 
 /** Soglia dei posti liberi sotto la quale (compresa) una notte è "agli ultimi posti" e si evidenzia in ambra. */
 internal const val FEW_BEDS = 3
@@ -545,14 +545,14 @@ internal fun CalendarDay(
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(if (endpoint) colors.primary else Color.Transparent),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(if (endpoint) colors.tertiary else Color.Transparent),
             ) {
                 Text(
                     date.day.toString(),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (endpoint || date == today) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {
-                        endpoint -> colors.onPrimary
+                        endpoint -> colors.onTertiary
                         inside -> colors.onPrimaryContainer
                         !enabled -> colors.onSurfaceVariant.copy(alpha = 0.45f)
                         else -> colors.onSurface
@@ -567,30 +567,26 @@ internal fun CalendarDay(
 }
 
 /**
- * Contatore con i pulsanti meno e più da 48 dp (il bersaglio minimo) e il valore al centro, che lo screen reader
- * annuncia quando cambia.
+ * Contatore con i pulsanti meno e più da 48 dp (il bersaglio minimo) in una sola capsula. Lo screen reader annuncia il
+ * valore quando cambia, con [spoken] se il numero da solo non basta.
  */
 @Composable
-internal fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
-    val less = stringResource(Res.string.booking_less)
-    val more = stringResource(Res.string.booking_more)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton(
-            onClick = { onChange(value - 1) },
-            enabled = canDecrease,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = less },
-        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
-        Text(
-            value.toString(),
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(min = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        FilledTonalIconButton(
-            onClick = { onChange(value + 1) },
-            enabled = canIncrease,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = more },
-        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+internal fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, spoken: String = value.toString(), onChange: (Int) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface, shape = CircleShape) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onChange(value - 1) }, enabled = canDecrease, modifier = Modifier.size(48.dp)) {
+                Icon(AppIcons.Minus, contentDescription = stringResource(Res.string.booking_less))
+            }
+            Text(
+                value.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 24.dp).semantics { contentDescription = spoken; liveRegion = LiveRegionMode.Polite },
+            )
+            IconButton(onClick = { onChange(value + 1) }, enabled = canIncrease, modifier = Modifier.size(48.dp)) {
+                Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.booking_more))
+            }
+        }
     }
 }
 
@@ -708,7 +704,7 @@ internal fun Ticket(
     val card = colors.surfaceContainerLowest
     val page = colors.background
     val shape = MaterialTheme.shapes.medium
-    Column(modifier.fillMaxWidth().cardShadow(shape).clip(shape).background(card)) {
+    Column(modifier.fillMaxWidth().panel(shape)) {
         Column(
             Modifier
                 .fillMaxWidth()

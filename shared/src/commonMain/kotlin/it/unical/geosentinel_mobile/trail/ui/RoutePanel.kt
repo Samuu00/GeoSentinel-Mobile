@@ -1,12 +1,10 @@
 // Pannello che compare sulla mappa durante il calcolo di un percorso da A a B a piedi.
 package it.unical.geosentinel_mobile.trail.ui
 
-import it.unical.geosentinel_mobile.core.ui.GlassSurface
+import it.unical.geosentinel_mobile.core.ui.CloseButton
+import it.unical.geosentinel_mobile.core.ui.FloatingSurface
 import it.unical.geosentinel_mobile.core.ui.MapCardShape
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,10 +20,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun RoutePanel(plan: RoutePlan, onRetry: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    GlassSurface(
+    FloatingSurface(
         // Il pannello consuma i tocchi (anche negli spazi tra le righe), così non arrivano alla mappa sottostante, dove
         // aprirebbero il sentiero che si trova sotto il dito.
         modifier = modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures() },
@@ -67,16 +62,7 @@ internal fun RoutePanel(plan: RoutePlan, onRetry: () -> Unit, onClose: () -> Uni
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(Res.string.route_to)
                 Text(plan.destination.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                // Pulsante di chiusura nello stile di iOS, come nella card dei POI: un cerchio grigio da 30 dp dentro
-                // un'area toccabile da 48 dp.
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(30.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Close, contentDescription = stringResource(Res.string.route_close), tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                }
+                CloseButton(stringResource(Res.string.route_close), onClose)
             }
             Spacer(Modifier.size(8.dp))
             // La riga dell'esito è una live region: i lettori di schermo annunciano da soli ricerca, risultato o errore.

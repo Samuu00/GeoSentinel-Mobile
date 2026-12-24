@@ -3,10 +3,11 @@
 // accedere o registrarsi. Contiene anche le schermate per cambiare nome e password e il selettore del tema.
 package it.unical.geosentinel_mobile.profile.ui
 
+import it.unical.geosentinel_mobile.core.ui.ridgeOverlap
 import androidx.compose.animation.animateColorAsState
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -217,7 +218,7 @@ fun ProfileScreen(
 
     val scroll = rememberScrollState()
     val skyState = remember { SkyBarState() }
-    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.nav_profile), skyState, scroll::value, null) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.nav_profile), skyState, scroll::value, null) }) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -226,9 +227,9 @@ fun ProfileScreen(
     ) {
         // In alto la testata con il cielo dell'ora e il titolo; sotto, sul foglio, la card dell'utente (foto, nome,
         // email, ruolo). Da ospite al suo posto c'è il blocco per accedere.
-        PageHeader(title = stringResource(Res.string.nav_profile), skyState = skyState)
-        // Tutto il contenuto sale di 36 dp, così la prima card si appoggia sulle creste della testata.
-        Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).offset(y = (-36).dp)) {
+        PageHeader(title = stringResource(Res.string.nav_profile), overlap = true, skyState = skyState)
+        // La prima card si appoggia sulle creste della testata.
+        Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).ridgeOverlap()) {
             if (session is SessionState.LoggedIn) {
                 val encoder = koinInject<ImageEncoder>()
                 // La foto scelta si ritaglia quadrata e si riduce a 512 px di lato: basta per il cerchio da 80 dp

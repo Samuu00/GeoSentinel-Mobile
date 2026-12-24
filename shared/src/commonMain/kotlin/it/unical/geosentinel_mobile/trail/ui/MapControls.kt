@@ -2,6 +2,7 @@
 // icone e il foglio per scegliere il tipo di mappa. Sono usati da MapScreen e dalle altre schermate con una mappa.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.panel
 import it.unical.geosentinel_mobile.core.ui.GlassSurface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -115,8 +116,7 @@ internal fun AttributionButton(mapState: MapState, modifier: Modifier, alignEnd:
             Box(
                 Modifier
                     .size(28.dp)
-                    .background(colors.surfaceContainerLowest.copy(alpha = 0.94f), CircleShape)
-                    .border(1.dp, colors.outlineVariant, CircleShape),
+                    .panel(CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -132,10 +132,10 @@ internal fun AttributionButton(mapState: MapState, modifier: Modifier, alignEnd:
         AnimatedVisibility(visible = expanded) {
             Surface(
                 shape = CircleShape,
-                color = colors.surfaceContainerLowest.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, colors.outlineVariant),
+                color = Color.Transparent,
+                contentColor = colors.onSurface,
                 // Il pannello intercetta i gesti, così un trascinamento sopra di esso non sposta la mappa.
-                modifier = Modifier.pointerInput(Unit) {},
+                modifier = Modifier.panel(CircleShape).pointerInput(Unit) {},
             ) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     AttributionDefaults.content(attributions, MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant))
@@ -310,7 +310,7 @@ internal fun MapTypeSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
             Text(

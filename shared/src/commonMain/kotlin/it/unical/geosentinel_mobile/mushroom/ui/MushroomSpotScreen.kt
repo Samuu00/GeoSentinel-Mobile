@@ -3,8 +3,9 @@
 // raccolte del proprietario (data e foto); uno pubblico è un feed in cui pubblica chiunque lo veda (nome, data, foto).
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.panel
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -56,7 +56,6 @@ import coil3.request.ImageRequest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -142,7 +141,7 @@ fun MushroomSpotScreen(spotId: String, onBack: () -> Unit) {
     val pickPhoto = rememberPhotoPicker { picked -> viewModel.addPhoto { encoder.toJpeg(picked) } }
     val takePhoto = rememberCameraCapture { captured -> viewModel.addPhoto { encoder.toJpeg(captured) } }
 
-    GlassHost(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
         val spot = state.spot
         FadingColumn(
             state = listState,
@@ -279,10 +278,10 @@ private fun PostCard(post: SpotPostResponse, diary: Boolean, deleting: Boolean, 
     val day = formatInstantDay(post.createdAt)
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = colors.surfaceContainerLow,
-        shadowElevation = 2.dp,
-        modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 12.dp).padding(top = 20.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = Color.Transparent,
+        contentColor = colors.onSurface,
+        modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(top = 16.dp).panel(),
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)) {
@@ -329,18 +328,16 @@ private fun PostCard(post: SpotPostResponse, diary: Boolean, deleting: Boolean, 
 }
 
 /**
- * Foto profilo dell'autore (o la sua iniziale, finché la foto non arriva o se non ne ha una) in un cerchio, dentro un
- * anello sfumato con i colori dell'app (come le storie di un social). La foto di una persona resta solo in memoria;
+ * Foto profilo dell'autore (o la sua iniziale, finché la foto non arriva o se non ne ha una) in un cerchio.
+ * La foto di una persona resta solo in memoria;
  * se l'URL firmato scade si vede l'iniziale fino al prossimo caricamento del feed.
  */
 @Composable
 private fun AuthorAvatar(name: String, avatarId: String?, avatarUrl: String?) {
     val colors = MaterialTheme.colorScheme
-    // Colori caldi e saturi (ambra, arancio fungo, verde dell'app): sul tema scuro l'anello deve risaltare
-    val ring = Brush.sweepGradient(listOf(Color(0xFFF5B83D), Color(0xFFE2683A), colors.primary, Color(0xFFF5B83D)))
-    Box(Modifier.size(44.dp).clip(CircleShape).background(ring).padding(2.5.dp).clip(CircleShape).background(colors.surfaceContainerLow).padding(2.dp)) {
+    Box(Modifier.size(40.dp)) {
         Box(Modifier.fillMaxSize().clip(CircleShape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
-            Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
+            Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onPrimaryContainer)
             if (avatarId != null && avatarUrl != null) {
                 val context = LocalPlatformContext.current
                 val request = remember(avatarId, avatarUrl) {

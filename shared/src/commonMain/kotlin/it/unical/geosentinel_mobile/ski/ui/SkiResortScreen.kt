@@ -1,15 +1,25 @@
-// Pagina di un impianto sciistico: mappa, stato indicativo con il motivo, dati, prossimi giorni, prenotazione dello
-// skipass e, per chi lo gestisce, impostazioni e apertura manuale.
+// Pagina di un impianto sciistico: stato indicativo con il motivo, prossimi giorni e prenotazione dello skipass, dati, mappa
+// e, per chi lo gestisce, impostazioni e apertura manuale.
 package it.unical.geosentinel_mobile.ski.ui
 
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedVisibility
+import it.unical.geosentinel_mobile.core.ui.hairline
+import it.unical.geosentinel_mobile.trail.data.MapType
+import it.unical.geosentinel_mobile.core.ui.theme.isDarkTheme
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import it.unical.geosentinel_mobile.refuge.ui.PriceLabel
+import it.unical.geosentinel_mobile.core.ui.SkyBarState
+import it.unical.geosentinel_mobile.core.ui.SkyTopBar
+import it.unical.geosentinel_mobile.core.ui.PageHeader
+import it.unical.geosentinel_mobile.core.ui.headerScroll
+import it.unical.geosentinel_mobile.core.ui.pageBottomInset
+import it.unical.geosentinel_mobile.core.ui.ridgeOverlap
 import it.unical.geosentinel_mobile.core.ui.Fading
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.DetailHeroHeight
 import it.unical.geosentinel_mobile.core.ui.glassMapOptions
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,12 +36,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +86,6 @@ import it.unical.geosentinel_mobile.api.model.SkiResortResponse
 import it.unical.geosentinel_mobile.core.location.toGeoPoint
 import it.unical.geosentinel_mobile.core.location.toPosition
 import it.unical.geosentinel_mobile.core.ui.AppIcons
-import it.unical.geosentinel_mobile.core.ui.CompactBar
 import it.unical.geosentinel_mobile.core.ui.ErrorState
 import it.unical.geosentinel_mobile.core.ui.GroupCard
 import it.unical.geosentinel_mobile.core.ui.GroupDivider
@@ -90,12 +96,7 @@ import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import it.unical.geosentinel_mobile.core.ui.SectionHeader
 import it.unical.geosentinel_mobile.core.ui.SkeletonRows
-import it.unical.geosentinel_mobile.core.ui.Stat
-import it.unical.geosentinel_mobile.core.ui.StatStrip
-import it.unical.geosentinel_mobile.core.ui.StatusChip
-import it.unical.geosentinel_mobile.core.ui.StickyActionBar
 import it.unical.geosentinel_mobile.core.ui.TonalPillButton
-import it.unical.geosentinel_mobile.core.ui.formatEuro
 import it.unical.geosentinel_mobile.core.ui.resolve
 import it.unical.geosentinel_mobile.core.ui.theme.warningTextColor
 import it.unical.geosentinel_mobile.refuge.ui.longLabel
@@ -117,8 +118,7 @@ import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 
-private val PanelLip = 28.dp
-private const val HeroZoom = 12.8
+private const val AreaZoom = 12.8
 
 /** Giorno dell'anno "12-01" scritto come "1 dicembre"; null se il formato è un altro. */
 @Composable
@@ -158,26 +158,18 @@ fun SkiResortScreen(
     val resort = state.resort
     val error = state.error
     val listState = rememberLazyListState()
-    val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val skyState = remember { SkyBarState() }
 
-    GlassHost(
+    OverlayPage(
         Modifier.fillMaxSize(),
         overlay = {
-            CompactBar(resort?.name.orEmpty(), collapsed && resort != null, onBack, actions = null)
-            AnimatedVisibility(resort != null && error == null && state.canBook, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-                StickyActionBar {
-                    PrimaryPillButton(
-                        stringResource(if (loggedIn) Res.string.ski_book else Res.string.ski_book_login),
-                        onClick = { if (loggedIn) sheetDay = "" else onLogin() },
-                    )
-                }
-            }
+            SkyTopBar(resort?.name.orEmpty(), skyState, listState::headerScroll, onBack)
         },
     ) {
         FadingColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = PaddingValues(bottom = if (state.canBook) 112.dp else 24.dp),
+            contentPadding = PaddingValues(bottom = 24.dp + pageBottomInset()),
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
@@ -190,31 +182,22 @@ fun SkiResortScreen(
                     SkeletonRows(count = 3)
                 }
                 else -> {
-                    item(key = "hero") { Hero(resort) }
-                    item(key = "title") { Title(resort, state.status) }
+                    item(key = "header") {
+                        PageHeader(title = resort.name, hasBack = true, overlap = true, outdoor = true, skyState = skyState)
+                    }
+                    item(key = "status") { StatusCard(resort, state.status) }
+                    item(key = "passes") {
+                        PassCard(
+                            resort,
+                            days = state.days,
+                            canBook = state.canBook,
+                            loggedIn = loggedIn,
+                            onRetry = viewModel::refresh,
+                            onPick = { date -> if (loggedIn) sheetDay = date?.toString().orEmpty() else onLogin() },
+                        )
+                    }
                     item(key = "facts") { Facts(resort) }
-                    item(key = "days-title") {
-                        Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth()) {
-                            SectionHeader(stringResource(Res.string.ski_days_title), Modifier.padding(bottom = 0.dp))
-                            Text(
-                                stringResource(if (resort.dailyCapacity == null) Res.string.ski_not_on_sale else Res.string.ski_days_tap),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                            )
-                        }
-                    }
-                    item(key = "days") {
-                        Fading(state.days, key = { it::class }) { days ->
-                            when (days) {
-                                Section.Loading, Section.Hidden -> LoadingMore()
-                                is Section.Failed -> ErrorState(days.message.resolve(), onRetry = viewModel::refresh, compact = true)
-                                is Section.Loaded -> DayStrip(days.value, onSale = resort.dailyCapacity != null) { date ->
-                                    if (loggedIn) sheetDay = date.toString() else onLogin()
-                                }
-                            }
-                        }
-                    }
+                    item(key = "where") { Where(resort) }
                     if (canManage(resort)) {
                         item(key = "manage-title") { SectionHeader(stringResource(Res.string.ski_manage_title)) }
                         item(key = "manage") {
@@ -261,89 +244,120 @@ fun SkiResortScreen(
     }
 }
 
-/** Testata: la mappa ferma con l'area dell'impianto. È nascosta allo screen reader, il nome è scritto sotto. */
+/**
+ * La card appoggiata alle creste: stato con il motivo, impianti e piste, e l'avviso che è indicativo. Il rosso resta
+ * all'emergenza: "Chiuso" è in ambra.
+ */
 @Composable
-private fun Hero(resort: SkiResortResponse) {
-    val background = MaterialTheme.colorScheme.background
-    val style = rememberMapStyle(rememberSavedMapType())
-    val mapState = rememberMapState(
-        baseStyle = style,
-        initialCameraPosition = CameraPosition(target = resort.location.toGeoPoint().toPosition(), zoom = HeroZoom),
-    ) {
-        val resorts = remember(resort) { listOf(resort) }
-        SkiResortAreas(resorts)
-        SkiResortMarkers(resorts, label = Color.Transparent, halo = Color.Transparent, onResortClick = {})
-    }
-    Box(Modifier.fillMaxWidth().height(DetailHeroHeight).clearAndSetSemantics { }) {
-        MaplibreMap(
-            state = mapState,
-            interactions = MapInteractions.None,
-            uiOptions = glassMapOptions,
-            overlay = {
-                AttributionButton(
-                    mapState,
-                    Modifier.align(Alignment.BottomEnd).padding(bottom = PanelLip + 4.dp, end = 8.dp),
-                    alignEnd = true,
-                    startExpanded = false,
-                )
-            },
-        )
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PanelLip)
-                .background(background, RoundedCornerShape(topStart = PanelLip, topEnd = PanelLip)),
-        )
-    }
-}
-
-/** Nome, stato con il motivo, avviso e dati principali. Il rosso resta all'emergenza: "Chiuso" è in ambra. */
-@Composable
-private fun Title(resort: SkiResortResponse, status: ResortStatus) {
+private fun StatusCard(resort: SkiResortResponse, status: ResortStatus) {
     val colors = MaterialTheme.colorScheme
-    val directions = LocalDirections.current
-    Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp)) {
-        Text(resort.name, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(12.dp))
-        val (label, color, icon) = when (status.status) {
-            ShownStatus.OPEN -> Triple(Res.string.ski_status_open, colors.primary, AppIcons.CheckCircle)
-            ShownStatus.CLOSED -> Triple(Res.string.ski_status_closed, warningTextColor(), AppIcons.Lock)
-            ShownStatus.UNKNOWN -> Triple(Res.string.ski_status_unknown, colors.onSurfaceVariant, AppIcons.Info)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusChip(stringResource(label), color, icon = icon)
+    val (label, color) = when (status.status) {
+        ShownStatus.OPEN -> Res.string.ski_status_open to colors.primary
+        ShownStatus.CLOSED -> Res.string.ski_status_closed to warningTextColor()
+        ShownStatus.UNKNOWN -> Res.string.ski_status_unknown to colors.onSurfaceVariant
+    }
+    GroupCard(Modifier.ridgeOverlap().widthIn(max = PageMaxWidth).padding(horizontal = 20.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { }) {
+                Box(Modifier.size(10.dp).background(color, CircleShape))
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(label), style = MaterialTheme.typography.titleLarge)
+            }
             status.reason?.let { reason ->
-                Spacer(Modifier.width(12.dp))
                 val until = status.until
                 Text(
                     if (until != null) stringResource(reason, until.shortLabel()) else stringResource(reason),
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Text(
+                stringResource(Res.string.ski_disclaimer),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/** La card dello skipass: prezzo al giorno, giorni in vendita (toccarne uno apre la prenotazione) e il pulsante. */
+@Composable
+private fun PassCard(
+    resort: SkiResortResponse,
+    days: Section<List<SkiDay>>,
+    canBook: Boolean,
+    loggedIn: Boolean,
+    onRetry: () -> Unit,
+    onPick: (LocalDate?) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val onSale = resort.dailyCapacity != null
+    GroupCard(Modifier.widthIn(max = PageMaxWidth).padding(horizontal = 20.dp).padding(top = 16.dp)) {
+        Column(Modifier.padding(vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text(stringResource(Res.string.ski_days_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                resort.pricePerDayCents?.let { PriceLabel(it, stringResource(Res.string.ski_stat_price).lowercase(), Modifier.padding(top = 4.dp)) }
+                Text(
+                    stringResource(if (onSale) Res.string.ski_days_tap else Res.string.ski_not_on_sale),
+                    style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                )
+            }
+            Fading(days, key = { it::class }) { shown ->
+                when (shown) {
+                    Section.Loading, Section.Hidden -> LoadingMore()
+                    is Section.Failed -> ErrorState(shown.message.resolve(), onRetry = onRetry, compact = true)
+                    is Section.Loaded -> DayStrip(shown.value, onSale = onSale, onPick = onPick)
+                }
+            }
+            if (canBook) {
+                PrimaryPillButton(
+                    stringResource(if (loggedIn) Res.string.ski_book else Res.string.ski_book_login),
+                    onClick = { onPick(null) },
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp),
                 )
             }
         }
-        Text(
-            stringResource(Res.string.ski_disclaimer),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        StatStrip(
-            listOfNotNull(
-                resort.liftsCount?.let { Stat(stringResource(Res.string.ski_stat_lifts), it.toString()) },
-                resort.pistesCount?.let { Stat(stringResource(Res.string.ski_stat_pistes), it.toString()) },
-                resort.pricePerDayCents?.let { Stat(stringResource(Res.string.ski_stat_price), formatEuro(it)) },
-            ),
-            modifier = Modifier.padding(top = 16.dp),
-        )
+    }
+}
+
+/** Dove si trova: la mappa ferma con l'area dell'impianto, nascosta allo screen reader, e "Indicazioni". */
+@Composable
+private fun Where(resort: SkiResortResponse) {
+    val directions = LocalDirections.current
+    val mapType = rememberSavedMapType()
+    val style = rememberMapStyle(mapType)
+    val mapIsDark = mapType == MapType.SATELLITE || isDarkTheme()
+    val mapState = rememberMapState(
+        baseStyle = style,
+        initialCameraPosition = CameraPosition(target = resort.location.toGeoPoint().toPosition(), zoom = AreaZoom),
+    ) {
+        val resorts = remember(resort) { listOf(resort) }
+        SkiResortAreas(resorts)
+        SkiResortMarkers(resorts, mapIsDark, onResortClick = {})
+    }
+    Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp).padding(top = 16.dp)) {
+        val shape = MaterialTheme.shapes.medium
+        Box(Modifier.fillMaxWidth().height(200.dp).clip(shape).border(hairline(), shape).clearAndSetSemantics { }) {
+            MaplibreMap(
+                state = mapState,
+                interactions = MapInteractions.None,
+                uiOptions = glassMapOptions,
+                overlay = { AttributionButton(mapState, Modifier.align(Alignment.BottomEnd).padding(4.dp), alignEnd = true, startExpanded = false) },
+            )
+        }
         TonalPillButton(
             stringResource(Res.string.refuge_directions),
             onClick = { directions(resort.name, resort.location.lat, resort.location.lon) },
             icon = AppIcons.Navigation,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
     }
 }
 
-/** Stagione e quote, se si conoscono. */
+/** Impianti, piste, stagione e quote, se si conoscono. */
 @Composable
 private fun Facts(resort: SkiResortResponse) {
     val start = monthDayLabel(resort.seasonStart)
@@ -351,6 +365,8 @@ private fun Facts(resort: SkiResortResponse) {
     val min = resort.altitudeMinM
     val max = resort.altitudeMaxM
     val facts = listOfNotNull(
+        resort.liftsCount?.let { stringResource(Res.string.ski_stat_lifts) to it.toString() },
+        resort.pistesCount?.let { stringResource(Res.string.ski_stat_pistes) to it.toString() },
         if (start != null && end != null) stringResource(Res.string.ski_season) to stringResource(Res.string.ski_season_range, start, end) else null,
         if (min != null && max != null) stringResource(Res.string.ski_altitude) to stringResource(Res.string.ski_altitude_range, min, max) else null,
     )
@@ -372,7 +388,7 @@ private fun DayStrip(days: List<SkiDay>, onSale: Boolean, onPick: (LocalDate) ->
     val colors = MaterialTheme.colorScheme
     LazyRow(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(days, key = { it.date.toString() }) { day ->
@@ -390,7 +406,7 @@ private fun DayStrip(days: List<SkiDay>, onSale: Boolean, onPick: (LocalDate) ->
                 modifier = Modifier
                     .widthIn(min = 64.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(colors.surfaceContainerLowest)
+                    .background(colors.surfaceContainerHighest)
                     .clickable(enabled = enabled) { onPick(day.date) }
                     .clearAndSetSemantics {
                         contentDescription = spoken

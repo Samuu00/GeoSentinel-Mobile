@@ -101,13 +101,13 @@ class MushroomRecognitionTest {
     }
 
     @Test
-    fun belowThresholdIsNotRecognisedButDeadlyIsStillReported() {
+    fun belowThresholdIsNotRecognisedButDangerStaysOnTheCandidate() {
         val classes = listOf(species("a"), species("b", ModelClassResponse.Danger.DEADLY), species("c"), species("d"))
         val r = recognize(floatArrayOf(0.30f, 0.25f, 0.25f, 0.20f), classes, threshold = 0.33f)
         assertFalse(r.recognized)
         assertEquals(listOf("a", "b", "c"), r.candidates.map { it.species.code })
         assertEquals(Confidence.LOW, r.candidates.first().confidence)
-        assertEquals(listOf("b"), r.deadlyAmongTop.map { it.code })
+        assertEquals(DangerLevel.DEADLY, r.candidates[1].danger)
     }
 
     @Test
@@ -122,8 +122,6 @@ class MushroomRecognitionTest {
         assertTrue(r.recognized)
         assertEquals(Confidence.HIGH, r.candidates.first().confidence)
         assertEquals(listOf("phalloides"), r.candidates.first().lookalikes.map { it.code })
-        assertEquals(listOf("phalloides"), r.deadlyAmongTop.map { it.code })
-        assertTrue(r.toxicAmongTop.isEmpty())
     }
 
     @Test

@@ -3,8 +3,10 @@
 // e che non carichino livelli troppo pesanti per il telefono.
 package it.unical.geosentinel_mobile.trail
 
+import it.unical.geosentinel_mobile.trail.data.RELIEF_PLACEHOLDER
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -41,14 +43,22 @@ class MapStylesTest {
     }
 
     /**
-     * Nessuno stile contiene il rilievo ombreggiato o un modello del terreno: sull'iPhone questi livelli rendevano
-     * lenta la mappa durante lo zoom.
+     * Il rilievo sono tessere vettoriali già pronte: nessuno stile fa calcolare le ombre al telefono da un modello del
+     * terreno, perché sull'iPhone rendeva lenta la mappa durante lo zoom.
      */
     @Test
-    fun `nessuno stile carica il rilievo - zoomando faceva laggare l'iPhone`() {
+    fun `nessuno stile calcola il rilievo sul telefono - zoomando faceva laggare l'iPhone`() {
         for (name in listOf("streets_light", "streets_dark", "satellite")) {
             val json = style(name)
             assertFalse("hillshade" in json || "raster-dem" in json || "elevation-tiles" in json, name)
         }
+    }
+
+    /** Le due stradali usano il segnaposto che l'app sostituisce con il file locale, e il file è un PMTiles versione 3. */
+    @Test
+    fun `le stradali usano le tessere locali del rilievo`() {
+        for (name in listOf("streets_light", "streets_dark")) assertTrue("\"$RELIEF_PLACEHOLDER\"" in style(name), name)
+        val header = File("src/commonMain/composeResources/files/map/relief.pmtiles").inputStream().use { it.readNBytes(8) }
+        assertEquals("PMTiles\u0003", header.decodeToString())
     }
 }

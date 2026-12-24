@@ -43,6 +43,10 @@ object AppIcons {
     val CloudFog by lazy { icon("cloud-fog", CloudTop, "M16 17H7", "M17 21H9") }
     val CloudLightning by lazy { icon("cloud-lightning", "M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973", "m13 12-3 5h4l-3 5") }
     val CloudRain by lazy { icon("cloud-rain", CloudTop, "M16 14v6", "M8 14v6", "M12 16v6") }
+    val Droplet by lazy { icon("droplet", "M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z") }
+    val Flame by lazy {
+        icon("flame", "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z")
+    }
     val Flag by lazy { icon("flag", "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", "M4 22v-7") }
     val House by lazy {
         icon(
@@ -83,6 +87,9 @@ object AppIcons {
     }
     val Mountain by lazy { icon("mountain", "m8 3 4 8 5-5 5 15H2L8 3z") }
     val Navigation by lazy { icon("navigation", "M3 11 22 2 13 21 11 13z") }
+    val PawPrint by lazy {
+        icon("paw-print", circle(11f, 4f, 2f), circle(18f, 8f, 2f), circle(20f, 16f, 2f), "M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z")
+    }
     val Pencil by lazy {
         icon(
             "pencil",
@@ -96,7 +103,11 @@ object AppIcons {
             "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z",
         )
     }
+    val Plug by lazy { icon("plug", "M12 22v-5", "M9 8V2", "M15 8V2", "M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z") }
     val Plus by lazy { icon("plus", "M5 12h14", "M12 5v14") }
+    val Pot by lazy {
+        icon("cooking-pot", "M2 12h20", "M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8", "m4 8 16-4", "m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8")
+    }
     val Refresh by lazy {
         icon(
             "refresh",
@@ -114,6 +125,9 @@ object AppIcons {
             "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
             "m9 12 2 2 4-4",
         )
+    }
+    val Shower by lazy {
+        icon("shower-head", "m4 4 2.5 2.5", "M13.5 6.5a4.95 4.95 0 0 0-7 7", "M15 5 5 15", "M14 17v.01", "M10 16v.01", "M13 13v.01", "M16 10v.01", "M11 20v.01", "M17 14v.01", "M20 11v.01")
     }
     val Snowflake by lazy {
         icon(
@@ -134,6 +148,7 @@ object AppIcons {
     val Users by lazy {
         icon("users", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", circle(9f, 7f, 4f), "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75")
     }
+    val Utensils by lazy { icon("utensils", "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7") }
     val User by lazy { icon("user", "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", circle(12f, 7f, 4f)) }
     val Wallet by lazy {
         icon("wallet", "M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1", "M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4")

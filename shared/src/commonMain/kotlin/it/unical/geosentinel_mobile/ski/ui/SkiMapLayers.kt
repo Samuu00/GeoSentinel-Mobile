@@ -1,9 +1,10 @@
 // Livelli della mappa per gli impianti sciistici: l'area con un contorno leggero da vicino e un bollino toccabile.
 package it.unical.geosentinel_mobile.ski.ui
 
+import it.unical.geosentinel_mobile.trail.ui.mapLabelInk
+import it.unical.geosentinel_mobile.trail.ui.mapLabelHalo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -78,10 +79,10 @@ fun SkiResortAreas(resorts: List<SkiResortResponse>) {
     )
 }
 
-/** Bollini degli impianti, nello stile dei rifugi. [label] e [halo] sono i colori del nome e del suo alone. */
+/** Segnaposti degli impianti, nello stile dei rifugi, con il nome sotto da vicino. */
 @Composable
 @MaplibreComposable
-fun SkiResortMarkers(resorts: List<SkiResortResponse>, label: Color, halo: Color, onResortClick: (String) -> Unit) {
+fun SkiResortMarkers(resorts: List<SkiResortResponse>, mapIsDark: Boolean, onResortClick: (String) -> Unit) {
     val features = remember(resorts) {
         resorts.map { resort ->
             Feature(
@@ -95,7 +96,7 @@ fun SkiResortMarkers(resorts: List<SkiResortResponse>, label: Color, halo: Color
     }
     val source = rememberGeoJsonSource(GeoJsonData.Features(FeatureCollection(features)))
     val onClick = remember(onResortClick) { idClickHandler(onResortClick) }
-    val badge = rememberBadge(AppIcons.Snowflake, MarkerSki, glyphFraction = 0.56f)
+    val badge = rememberBadge(AppIcons.Snowflake, MarkerSki)
     val from = SkiMapViewModel.MinZoom
     SymbolLayer(
         id = "impianti",
@@ -112,8 +113,8 @@ fun SkiResortMarkers(resorts: List<SkiResortResponse>, label: Color, halo: Color
         textField = format(span(feature["name"].asString())),
         textFont = const(listOf("Noto Sans Bold")),
         textSize = const(12.sp),
-        textColor = const(label),
-        textHaloColor = const(halo),
+        textColor = const(mapLabelInk(mapIsDark)),
+        textHaloColor = const(mapLabelHalo(mapIsDark)),
         textHaloWidth = const(1.5.dp),
         textAnchor = const(SymbolAnchor.Top),
         textOffset = textOffset(0.em, 1.6.em),

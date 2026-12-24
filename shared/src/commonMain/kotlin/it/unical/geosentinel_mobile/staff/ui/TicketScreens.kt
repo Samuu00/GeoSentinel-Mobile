@@ -2,18 +2,23 @@
 // modifica, form del nuovo ticket, più le etichette di stato e priorità.
 package it.unical.geosentinel_mobile.staff.ui
 
+import it.unical.geosentinel_mobile.core.ui.AppIcons
+import it.unical.geosentinel_mobile.core.ui.GroupRow
+import it.unical.geosentinel_mobile.core.ui.GroupCard
+import it.unical.geosentinel_mobile.core.ui.InfoChip
+import it.unical.geosentinel_mobile.core.ui.TonalPillButton
+import it.unical.geosentinel_mobile.core.ui.ChoicePill
 import it.unical.geosentinel_mobile.core.ui.Fading
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import geosentinel_mobile.shared.generated.resources.ticket_unknown_note
 import geosentinel_mobile.shared.generated.resources.ticket_priority_unknown
 import geosentinel_mobile.shared.generated.resources.ticket_status_unknown
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -35,13 +40,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,7 +55,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -138,7 +139,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 /**
  * Scheda Gestione: le segnalazioni da verificare e i ticket di manutenzione, scelti con un selettore a due voci sotto
  * la testata. La voce scelta resta anche tornando da un dettaglio. [onResetMfa] non è null solo per gli
- * amministratori e mostra il link per azzerare la verifica in due passaggi di un utente.
+ * amministratori e mostra la riga per azzerare la verifica in due passaggi di un utente.
  */
 @Composable
 fun ManagementScreen(onOpenTrail: (String) -> Unit, onOpenTicket: (String) -> Unit, onResetMfa: (() -> Unit)? = null) {
@@ -147,7 +148,11 @@ fun ManagementScreen(onOpenTrail: (String) -> Unit, onOpenTicket: (String) -> Un
         Column {
             ManagementTabs(tickets) { tickets = it }
             // Solo per gli amministratori: aiuto a chi ha perso telefono e codici di recupero.
-            onResetMfa?.let { ManageLink(stringResource(Res.string.staff_mfa_reset_title), onClick = it) }
+            onResetMfa?.let {
+                GroupCard(Modifier.padding(top = 12.dp)) {
+                    GroupRow(stringResource(Res.string.staff_mfa_reset_title), onClick = it, icon = AppIcons.Shield)
+                }
+            }
         }
     }
     Fading(tickets, Modifier.fillMaxSize()) { onTickets ->
@@ -186,7 +191,7 @@ private fun TicketListScreen(onOpenTicket: (String) -> Unit, tabs: @Composable (
 
     val listState = rememberLazyListState()
     val skyState = remember { SkyBarState() }
-    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.ticket_list_title), skyState, listState::headerScroll, null) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { SkyTopBar(stringResource(Res.string.ticket_list_title), skyState, listState::headerScroll, null) }) {
     FadingColumn(
         state = listState,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -240,27 +245,19 @@ private fun Filters(state: TicketListUiState, viewModel: TicketListViewModel) {
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(state.mineOnly, onClick = { viewModel.onMineChange(!state.mineOnly) }, label = { Text(stringResource(Res.string.ticket_filter_mine)) })
-            FilterChip(state.status == null, onClick = { viewModel.onStatusChange(null) }, label = { Text(stringResource(Res.string.ticket_filter_all)) })
+            ChoicePill(stringResource(Res.string.ticket_filter_mine), state.mineOnly, onClick = { viewModel.onMineChange(!state.mineOnly) })
+            ChoicePill(stringResource(Res.string.ticket_filter_all), state.status == null, onClick = { viewModel.onStatusChange(null) })
             SearchStatuses.forEach { status ->
-                FilterChip(
-                    state.status == status,
-                    onClick = { viewModel.onStatusChange(status) },
-                    label = { Text(stringResource(statusLabel(status.value))) },
-                )
+                ChoicePill(stringResource(statusLabel(status.value)), state.status == status, onClick = { viewModel.onStatusChange(status) })
             }
         }
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(state.priority == null, onClick = { viewModel.onPriorityChange(null) }, label = { Text(stringResource(Res.string.ticket_filter_any_priority)) })
+            ChoicePill(stringResource(Res.string.ticket_filter_any_priority), state.priority == null, onClick = { viewModel.onPriorityChange(null) })
             SearchPriorities.forEach { priority ->
-                FilterChip(
-                    state.priority == priority,
-                    onClick = { viewModel.onPriorityChange(priority) },
-                    label = { Text(stringResource(priorityLabel(priority.value))) },
-                )
+                ChoicePill(stringResource(priorityLabel(priority.value)), state.priority == priority, onClick = { viewModel.onPriorityChange(priority) })
             }
         }
     }
@@ -296,7 +293,7 @@ private fun TicketRowContent(ticket: TicketResponse, onClick: () -> Unit) {
             Chip(stringResource(statusLabel(ticket.status.value)))
         }
         Text(
-            stringResource(Res.string.ticket_priority_label, stringResource(priorityLabel(ticket.priority.value))) +
+            stringResource(Res.string.ticket_priority_label, stringResource(priorityLabel(ticket.priority.value)).lowercase()) +
                 " · " + ticket.place() + " · " + remember(ticket.createdAt) { formatDate(ticket.createdAt) },
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
@@ -320,7 +317,7 @@ fun TicketDetailScreen(ticketId: String, onBack: () -> Unit, onOpenTrail: (Strin
     val loadError = state.loadError
     var confirmCancel by remember { mutableStateOf(false) }
 
-    GlassHost(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { BackButton(onBack) }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -380,7 +377,7 @@ private fun TicketInfo(ticket: TicketResponse, me: String?, onOpenTrail: (String
         Text(ticket.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(stringResource(statusLabel(ticket.status.value)))
-            Chip(stringResource(Res.string.ticket_priority_label, stringResource(priorityLabel(ticket.priority.value))))
+            Chip(stringResource(Res.string.ticket_priority_label, stringResource(priorityLabel(ticket.priority.value)).lowercase()))
         }
         val assignee = when (ticket.assignedTo) {
             null -> Res.string.ticket_unassigned
@@ -389,19 +386,24 @@ private fun TicketInfo(ticket: TicketResponse, me: String?, onOpenTrail: (String
         }
         val opened = stringResource(Res.string.ticket_opened_at, remember(ticket.createdAt) { formatDate(ticket.createdAt) })
         val resolved = ticket.resolvedAt?.let { stringResource(Res.string.ticket_resolved_at, remember(it) { formatDate(it) }) }
-        Text(
-            listOfNotNull(ticket.place(), stringResource(assignee), opened, resolved).joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        ticket.description?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
-        }
-        ticket.trailId?.let { trailId ->
-            TextButton(onClick = { onOpenTrail(trailId) }, contentPadding = PaddingValues(horizontal = 0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(Res.string.poi_open_trail), fontWeight = FontWeight.SemiBold)
+        GroupCard(Modifier.padding(top = 16.dp)) {
+            ticket.description?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
+                GroupDivider()
             }
+            val trailId = ticket.trailId
+            if (trailId != null) {
+                GroupRow(ticket.place(), onClick = { onOpenTrail(trailId) }, onClickLabel = stringResource(Res.string.poi_open_trail))
+            } else {
+                Text(ticket.place(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
+            }
+            GroupDivider()
+            Text(
+                listOfNotNull(stringResource(assignee), opened, resolved).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
         }
     }
 }
@@ -438,9 +440,7 @@ private fun Actions(ticket: TicketResponse, state: TicketDetailUiState, viewMode
             if (index == 0) {
                 PrimaryPillButton(stringResource(label), onClick = onClick, loading = state.busy)
             } else {
-                OutlinedButton(onClick = onClick, enabled = !state.busy, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text(stringResource(label))
-                }
+                TonalPillButton(stringResource(label), onClick = onClick, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp))
             }
         }
         TextButton(onClick = onCancel, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -526,14 +526,7 @@ private fun TicketFields(title: String, onTitleChange: (String) -> Unit, descrip
 
 /** Capsula neutra per stato e priorità: i ticket non usano il rosso, nemmeno con priorità critica, perché non sono emergenze. */
 @Composable
-private fun Chip(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 12.dp, vertical = 4.dp),
-    )
-}
+private fun Chip(text: String) = InfoChip(text)
 
 /** Nome del sentiero o del rifugio del ticket; un ticket aperto da una segnalazione non ha un nome e usa un testo generico. */
 @Composable

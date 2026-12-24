@@ -3,8 +3,10 @@
 // stesso aspetto e lo stesso comportamento (accessibilità, tastiera, safe area).
 package it.unical.geosentinel_mobile.core.ui
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.clickable
+import it.unical.geosentinel_mobile.core.ui.theme.EmergencyOnRed
+import it.unical.geosentinel_mobile.core.ui.theme.EmergencyRed
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -141,9 +143,9 @@ fun FormTextField(
             shape = shape,
             textStyle = MaterialTheme.typography.bodyLarge,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = colors.surfaceContainerLowest,
-                unfocusedContainerColor = colors.surfaceContainerLowest,
-                errorContainerColor = colors.surfaceContainerLowest,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                errorContainerColor = Color.Transparent,
                 disabledContainerColor = colors.surfaceContainerHighest,
                 // Nessuna linea sotto il campo: a indicare focus ed errore è il bordo intero.
                 focusedIndicatorColor = Color.Transparent,
@@ -157,7 +159,9 @@ fun FormTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .border(if (focused || error != null) 2.dp else 1.dp, borderColor, shape),
+                // Il bordo di focus ed errore va prima della card, così si disegna sopra il suo.
+                .then(if (focused || error != null) Modifier.border(2.dp, borderColor, shape) else Modifier)
+                .panel(shape),
         )
         val below = error ?: supporting
         if (below != null) {
@@ -172,8 +176,7 @@ fun FormTextField(
 }
 
 /**
- * Pulsante dell'azione principale della schermata: una capsula color pino (menta nel tema scuro) alta almeno 56 dp,
- * che si rimpicciolisce leggermente sotto il dito.
+ * Pulsante dell'azione principale della schermata: una capsula color pino (verde bosco nel tema scuro) alta almeno 56 dp.
  *
  * @param loading se vero il pulsante è disabilitato e mostra un indicatore di avanzamento al posto del testo.
  * @param fill se vero (predefinito) occupa tutta la larghezza; se falso è largo quanto il testo, per stare accanto
@@ -284,25 +287,26 @@ internal fun TonalPillButton(
 }
 
 /**
- * Pulsante di vetro per l'azione secondaria nella barra fissa in fondo ai dettagli, accanto a [PrimaryPillButton]. Solo
- * sopra un contenuto che scorre: dentro la pagina si usa [TonalPillButton].
+ * Capsula per scegliere una voce tra poche o per filtrare una lista: come le card a riposo, felce tenue quando è scelta, come i
+ * segmenti. Con [emergency] la voce scelta è rossa. Il bersaglio di 48 dp lo garantisce Material anche se è alta 40 dp.
  */
 @Composable
-internal fun GlassPillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
-    GlassSurface(modifier.heightIn(min = 56.dp), elevation = 6.dp) {
-        Row(
-            Modifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                // Icona decorativa: l'azione è già scritta accanto.
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-            }
-            SingleLineLabel(text, MaterialTheme.typography.titleMedium)
-        }
-    }
+internal fun ChoicePill(text: String, selected: Boolean, onClick: () -> Unit, emergency: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text, style = MaterialTheme.typography.labelLarge) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surfaceContainerLowest,
+            labelColor = colors.onSurfaceVariant,
+            selectedContainerColor = if (emergency) EmergencyRed else colors.primaryContainer,
+            selectedLabelColor = if (emergency) EmergencyOnRed else colors.onPrimaryContainer,
+        ),
+        border = if (selected) null else hairline(),
+        modifier = Modifier.heightIn(min = 40.dp),
+    )
 }
 
 /**

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,23 +36,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import geosentinel_mobile.shared.generated.resources.Res
 import geosentinel_mobile.shared.generated.resources.trail_retry
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Tondo di diametro [size] con il cielo dell'ora corrente e le creste dei monti: è l'illustrazione degli stati
- * vuoti e di errore. È solo decorativo, quindi viene nascosto ai lettori di schermo.
- */
-@Composable
-internal fun SkyBadge(size: Dp = 112.dp) {
-    SkyPicture(Modifier.size(size).clip(CircleShape).clearAndSetSemantics { })
-}
-
-/**
- * Stato vuoto di una pagina o di una lista: illustrazione, [title] (annunciato come intestazione), una riga di
+ * Stato vuoto di una pagina o di una lista: [title] (annunciato come intestazione), una riga di
  * spiegazione facoltativa ([body]) e al massimo un'azione ([action], per esempio un pulsante).
  */
 @Composable
@@ -62,8 +51,6 @@ internal fun EmptyState(title: String, body: String? = null, modifier: Modifier 
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
     ) {
-        SkyBadge()
-        Spacer(Modifier.height(24.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         if (body != null) {
             Spacer(Modifier.height(8.dp))
@@ -80,7 +67,7 @@ internal fun EmptyState(title: String, body: String? = null, modifier: Modifier 
  * Errore che lascia una pagina senza contenuto: mostra [message] e il pulsante "Riprova", che chiama [onRetry].
  * Il messaggio è una live region, quindi i lettori di schermo lo annunciano appena compare.
  *
- * @param compact se vero la versione è ridotta, senza illustrazione e con un pulsante tonale, adatta a una sola
+ * @param compact se vero la versione è ridotta, con un pulsante tonale, adatta a una sola
  *   sezione della pagina.
  */
 @Composable
@@ -89,10 +76,6 @@ internal fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 32.dp, vertical = if (compact) 16.dp else 48.dp),
     ) {
-        if (!compact) {
-            SkyBadge()
-            Spacer(Modifier.height(24.dp))
-        }
         Text(
             message,
             style = MaterialTheme.typography.bodyLarge,

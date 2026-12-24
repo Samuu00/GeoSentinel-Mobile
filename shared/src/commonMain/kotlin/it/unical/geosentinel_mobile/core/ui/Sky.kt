@@ -4,6 +4,8 @@
 // della pagina sale sopra le creste come un foglio. Tutto è disegnato in codice con i Path di Compose, senza immagini.
 package it.unical.geosentinel_mobile.core.ui
 
+import kotlin.time.Duration
+import geosentinel_mobile.shared.generated.resources.sky_light_left
 import it.unical.geosentinel_mobile.weather.ui.WeatherChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -25,7 +27,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,9 +48,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -150,19 +147,22 @@ internal fun daylightLabel(daylight: Daylight): String? {
     val sunset = daylight.sunset
     val sunrise = daylight.nextSunrise
     return when {
-        remaining != null && sunset != null -> {
-            val minutes = remaining.inWholeMinutes.toInt()
-            val duration = if (minutes >= 60) {
-                stringResource(Res.string.sky_duration_hm, minutes / 60, minutes % 60)
-            } else {
-                stringResource(Res.string.sky_duration_m, minutes)
-            }
-            stringResource(Res.string.sky_sunset_light, sunset.clock(), duration)
-        }
+        remaining != null && sunset != null -> stringResource(Res.string.sky_sunset_light, sunset.clock(), durationLabel(remaining))
         sunrise != null -> stringResource(Res.string.sky_sunrise, sunrise.clock())
         else -> null
     }
 }
+
+/** Durata in ore e minuti, o solo in minuti sotto l'ora. */
+@Composable
+private fun durationLabel(duration: Duration): String {
+    val minutes = duration.inWholeMinutes.toInt()
+    return if (minutes >= 60) stringResource(Res.string.sky_duration_hm, minutes / 60, minutes % 60) else stringResource(Res.string.sky_duration_m, minutes)
+}
+
+/** Quanta luce resta ("2 h 28 min di luce"); null dopo il tramonto. */
+@Composable
+internal fun daylightLeftLabel(daylight: Daylight): String? = daylight.remaining?.let { stringResource(Res.string.sky_light_left, durationLabel(it)) }
 
 /** Versione corta del testo per i chip sopra la mappa: "Tramonto 17:02" di giorno, "Alba 6:58" di notte; null se non c'è. */
 @Composable
@@ -183,7 +183,7 @@ internal fun daylightShortLabel(daylight: Daylight): String? {
 @Composable
 internal fun DaylightChip(daylight: Daylight, palette: SkyPalette, modifier: Modifier = Modifier) {
     val label = daylightLabel(daylight) ?: return
-    Surface(color = palette.chip, contentColor = palette.content, shape = CircleShape, modifier = modifier) {
+    Surface(color = palette.chip, contentColor = palette.content, shape = MaterialTheme.shapes.extraSmall, modifier = modifier) {
         Row(
             Modifier.heightIn(min = 32.dp).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -204,16 +204,12 @@ internal val RidgeBand = 92.dp
 /**
  * Disegna il cielo con le creste dietro l'elemento (in genere alto quanto la testata).
  *
- * I tracciati si calcolano una volta per dimensione (`drawWithCache`); a ogni frame si applicano solo gli
- * spostamenti, letti da funzioni per non provocare una nuova composizione.
+ * I tracciati si calcolano una volta per dimensione (`drawWithCache`).
  *
- * @param parallax di quanti pixel la testata è salita scorrendo: le creste scendono più lentamente del contenuto,
- *   e gli strati più lontani ancora più piano, per dare profondità.
  * @param sheet il colore del foglio che copre il fondo con gli angoli arrotondati; null se non c'è il foglio.
  */
 internal fun Modifier.skyBackdrop(
     palette: SkyPalette,
-    parallax: () -> Float = { 0f },
     sheet: Color? = null,
 ): Modifier = drawWithCache {
     val w = size.width
@@ -235,26 +231,27 @@ internal fun Modifier.skyBackdrop(
     val stars = if (palette.stars) stars(w, bandTop) else emptyList()
     val lip = Path().apply { addRoundRect(RoundRect(0f, h - corner, w, h + corner, CornerRadius(corner))) }
     onDrawBehind {
-        val lift = parallax().coerceAtLeast(0f)
         drawRect(sky)
         stars.forEach { (p, r) -> drawCircle(Color.White.copy(alpha = 0.8f), r, p) }
         clipRect(0f, 0f, w, h) {
-            translate(top = lift * 0.45f) { drawPath(far, palette.farRidge) }
-            translate(top = lift * 0.25f) { drawPath(near, palette.nearRidge) }
-            translate(top = lift * 0.1f) { drawPath(forest, palette.forest) }
+            drawPath(far, palette.farRidge)
+            drawPath(near, palette.nearRidge)
+            drawPath(forest, palette.forest)
         }
         if (sheet != null) drawPath(lip, sheet)
     }
 }
 
 /**
- * La testata delle pagine principali: il cielo dell'ora, il chip della luce, il titolo grande in Archivo e, sotto
- * le creste, l'inizio del foglio su cui sta il contenuto. Scorrendo, gli strati si muovono con un effetto di parallasse.
+ * La testata delle pagine principali: il cielo dell'ora, il titolo grande in Archivo e, sotto
+ * le creste, l'inizio del foglio su cui sta il contenuto.
  *
  * @param intro una riga facoltativa sotto il titolo.
  * @param trailing un elemento facoltativo a destra del titolo.
  * @param below contenuto (segmenti, link) che sta già sul foglio, sotto le creste.
  * @param topBar se vero lascia spazio in alto per la barra con Indietro e le azioni, che disegna chi usa la testata.
+ * @param overlap se vero le creste finiscono dritte, senza il foglio: ci si appoggia sopra la prima card.
+ * @param outdoor se vero mostra i chip della luce e del meteo.
  * @param daylight la luce da rappresentare; di solito quella attuale.
  * @param onSkySize riceve l'altezza in pixel della sola parte con il cielo.
  */
@@ -266,30 +263,20 @@ internal fun SkyHeader(
     trailing: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
     topBar: Boolean = false,
+    overlap: Boolean = false,
+    outdoor: Boolean = false,
     daylight: Daylight = rememberDaylight(),
     onSkySize: (Int) -> Unit = {},
 ) {
     val palette = skyPalette(daylight.phase)
     val sheet = MaterialTheme.colorScheme.background
     val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-    var placedTop by remember { mutableFloatStateOf(Float.NaN) }
-    var firstTop by remember { mutableFloatStateOf(Float.NaN) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .onSizeChanged { onSkySize(it.height) }
-                .onPlaced {
-                    val y = it.positionInRoot().y
-                    if (firstTop.isNaN()) firstTop = y
-                    placedTop = y
-                }
-                .skyBackdrop(
-                    palette,
-                    // Quanto è salita la testata rispetto alla posizione in cui è comparsa.
-                    parallax = { if (placedTop.isNaN()) 0f else firstTop - placedTop },
-                    sheet = sheet,
-                ),
+                .skyBackdrop(palette, sheet = sheet.takeUnless { overlap }),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CompositionLocalProvider(LocalContentColor provides palette.content) {
@@ -298,14 +285,16 @@ internal fun SkyHeader(
                         .widthIn(max = PageMaxWidth)
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .padding(top = topInset + if (topBar) 56.dp else 12.dp),
+                        .padding(top = topInset + if (topBar) 64.dp else 12.dp),
                 ) {
-                    // A capo se non entrano sulla stessa riga (testo grande).
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DaylightChip(daylight, palette)
-                        WeatherChip(palette, night = daylight.phase == SkyPhase.NIGHT)
+                    if (outdoor) {
+                        // A capo se non entrano sulla stessa riga (testo grande).
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DaylightChip(daylight, palette)
+                            WeatherChip(palette, night = daylight.phase == SkyPhase.NIGHT)
+                        }
+                        Spacer(Modifier.height(12.dp))
                     }
-                    Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             title,

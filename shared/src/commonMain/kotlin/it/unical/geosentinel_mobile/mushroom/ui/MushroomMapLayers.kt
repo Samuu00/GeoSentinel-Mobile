@@ -1,12 +1,14 @@
 // Posti dei funghi sulla mappa principale: i bollini, la card del posto toccato e il menu della pressione lunga.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.IconTile
+import it.unical.geosentinel_mobile.core.ui.theme.isDarkTheme
+import it.unical.geosentinel_mobile.trail.ui.markerInk
+import it.unical.geosentinel_mobile.core.ui.CloseButton
 import it.unical.geosentinel_mobile.core.ui.MapCardShape
-import it.unical.geosentinel_mobile.core.ui.GlassSurface
+import it.unical.geosentinel_mobile.core.ui.FloatingSurface
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
 import androidx.compose.foundation.border
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -82,7 +81,7 @@ import org.maplibre.spatialk.geojson.Point
 /** Bollini dei posti. Le collisioni restano attive come per i rifugi: da lontano non coprono i sentieri. */
 @Composable
 @MaplibreComposable
-fun MushroomSpotMarkers(spots: List<SpotResponse>, onSpotClick: (String) -> Unit) {
+fun MushroomSpotMarkers(spots: List<SpotResponse>, mapIsDark: Boolean, onSpotClick: (String) -> Unit) {
     val features = remember(spots) {
         spots.map { spot ->
             Feature(geometry = Point(spot.location.toGeoPoint().toPosition()), properties = buildJsonObject { put("id", spot.id) })
@@ -123,22 +122,16 @@ fun MushroomSpotCard(
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    GlassSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
+    FloatingSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).background(MarkerMushroom, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(AppIcons.Mushroom, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                }
+                IconTile(AppIcons.Mushroom, tint = markerInk(MarkerMushroom, isDarkTheme()), size = 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     SpotTitle(species)
                     Text(stringResource(Res.string.mushroom_found_on, formatDay(spot.foundOn)), style = MaterialTheme.typography.bodyMedium)
                 }
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(30.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Close, contentDescription = stringResource(Res.string.poi_close), tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                }
+                CloseButton(stringResource(Res.string.poi_close), onClose)
             }
             Column(Modifier.padding(end = 12.dp)) {
                 spot.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp)) }

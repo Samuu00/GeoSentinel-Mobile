@@ -1,7 +1,8 @@
 // Palette dei colori dell'app, in versione chiara e scura.
 // Il colore vivo sta nel cielo delle testate (Sky.kt), che segue l'ora del giorno; il resto dell'interfaccia è
 // quieto: fondo salvia freddo, card bianche, un solo verde (felce) per selezione e link e un verde pino quasi nero
-// per l'azione principale. Di notte: fondo verde molto scuro, card appena più chiare, azione in verde menta.
+// per l'azione principale. Di notte: fondo quasi nero, card appena più chiare con un filo di luce sul bordo, azione in
+// verde bosco pieno e menta per icone, selezione e link.
 // I rapporti di contrasto indicati accanto ai colori sono calcolati sui valori e rispettano almeno WCAG AA.
 // Questi valori vanno usati attraverso `MaterialTheme.colorScheme` (vedi Theme.kt), non direttamente nei
 // componenti; fanno eccezione il rosso d'emergenza e i colori della mappa.
@@ -18,10 +19,10 @@ val CanvasLight = Color(0xFFEEF2EE)
 val CardLight = Color(0xFFFFFFFF)
 // Superficie in rilievo: binari dei segmenti, tessere, sagome di caricamento.
 val RaisedLight = Color(0xFFE2E8E3)
-val CanvasDark = Color(0xFF09110E)
-val CardDark = Color(0xFF17231E)
-val RaisedDark = Color(0xFF22312A)
-val MenuDark = Color(0xFF293932)
+val CanvasDark = Color(0xFF07100C)
+val CardDark = Color(0xFF141F1A)
+val RaisedDark = Color(0xFF1F2D26)
+val MenuDark = Color(0xFF26362F)
 
 // Testo.
 // Testo principale: contrasto 15,6:1 sul fondo.
@@ -32,24 +33,25 @@ val InkDark = Color(0xFFE9F0EC)
 // Testo secondario scuro: 6,6:1 sulla card, 5,6:1 sul rilievo, 5,0:1 sui menu.
 val Ink2Dark = Color(0xFF9AA9A1)
 
-// Azione principale: pino nel tema chiaro, menta nel tema scuro.
+// Azione principale: pino nel tema chiaro, verde bosco nel tema scuro.
 // Il bianco sopra il pino ha contrasto 12,9:1.
 val PineLight = Color(0xFF12382B)
-val PineDark = Color(0xFFA6E2C0)
-// Testo sopra la menta: 11,2:1.
-val OnPineDark = Color(0xFF08241A)
+// Il bianco sopra il verde bosco ha contrasto 6,3:1.
+val PineDark = Color(0xFF226B45)
+// Testo scuro sopra la felce della notte (interruttori, selezioni piene).
+val OnFernDark = Color(0xFF08241A)
 
 // Accento: felce. Usato per selezione, link e valori positivi come i posti liberi.
 // Felce chiara: 6,5:1 sulla card, 5,3:1 sulla felce tenue.
 val FernLight = Color(0xFF226A49)
 val FernSoftLight = Color(0xFFD7EEDF)
-// Felce scura: 9,3:1 sulla card scura, 6,4:1 sulla felce tenue scura.
-val FernDark = Color(0xFF8BD3AB)
-val FernSoftDark = Color(0xFF1D4232)
+// Felce scura: circa 10:1 sulla card scura e 6:1 sulla felce tenue scura.
+val FernDark = Color(0xFF7FE0AC)
+val FernSoftDark = Color(0xFF1C4733)
 
 // Linee di separazione.
 val LineLight = Color(0xFFD5DDD7)
-val LineDark = Color(0xFF2C3B34)
+val LineDark = Color(0xFF2A3A32)
 
 // Emergenza: riservato a SOS, pericoli CRITICAL e sentieri chiusi. Il bianco sopra ha contrasto 5:1.
 val EmergencyRed = Color(0xFFD32F2F)
@@ -72,6 +74,11 @@ val OnErrorPlumContainerDark = Color(0xFFFFD7F3)
 
 // Stati del sentiero, sempre accompagnati da un'icona o da un'etichetta.
 val TrailOpen = Color(0xFF2E7D32)
+
+/** Verde e ambra dei sentieri sulle mappe scure, dove i colori normali si perderebbero. */
+val TrailOpenBright = Color(0xFF35C97C)
+val TrailWarningBright = Color(0xFFF0A04B)
+val TrailClosedBright = Color(0xFFFF6B61)
 // Ambra per linee della mappa e icone: 5:1 sul bianco.
 val TrailWarning = Color(0xFFB45309)
 val TrailClosed = EmergencyRed

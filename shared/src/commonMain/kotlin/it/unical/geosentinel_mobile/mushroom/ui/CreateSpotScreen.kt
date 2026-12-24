@@ -1,6 +1,7 @@
 // Schermata "Nuovo posto dei funghi", aperta dal menu della pressione lunga sulla mappa.
 package it.unical.geosentinel_mobile.mushroom.ui
 
+import it.unical.geosentinel_mobile.core.ui.ChoicePill
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
@@ -103,16 +102,7 @@ fun CreateSpotScreen(start: GeoPoint, onBack: () -> Unit, onCreated: () -> Unit)
                 Text(stringResource(Res.string.mushroom_create_species_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     species.forEach { s ->
-                        FilterChip(
-                            selected = s.code == state.speciesCode,
-                            onClick = { viewModel.onSpeciesChange(s.code) },
-                            label = { Text(s.commonNameIt, style = MaterialTheme.typography.bodyMedium) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.heightIn(min = 40.dp),
-                        )
+                        ChoicePill(s.commonNameIt, s.code == state.speciesCode, onClick = { viewModel.onSpeciesChange(s.code) })
                     }
                 }
             }

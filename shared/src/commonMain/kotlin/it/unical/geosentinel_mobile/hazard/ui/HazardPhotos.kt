@@ -2,6 +2,7 @@
 // delle foto aggiunte, ognuna con lo stato del proprio upload.
 package it.unical.geosentinel_mobile.hazard.ui
 
+import it.unical.geosentinel_mobile.core.ui.panel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -83,7 +84,7 @@ private val TileCorner = 16.dp
 private val TileShape = RoundedCornerShape(TileCorner)
 
 /** Forma della barra "Scatta | Galleria", con gli stessi angoli da 20 dp dei campi dei form. */
-private val BarShape = RoundedCornerShape(24.dp)
+private val BarShape = RoundedCornerShape(22.dp)
 
 /**
  * Mostra le foto della segnalazione come miniature, ognuna con un badge nell'angolo che ne indica lo stato: anello
@@ -152,9 +153,7 @@ private fun AddBar(onTakePhoto: (() -> Unit)?, onPickPhoto: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
-            .clip(BarShape)
-            .background(colors.surfaceContainerLowest)
-            .border(1.dp, colors.outlineVariant, BarShape),
+            .panel(BarShape),
     ) {
         if (onTakePhoto != null) {
             AddAction(CameraIcon, stringResource(Res.string.report_photo_take), onTakePhoto)

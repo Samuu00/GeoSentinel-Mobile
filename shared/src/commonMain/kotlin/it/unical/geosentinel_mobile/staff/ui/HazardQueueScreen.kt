@@ -2,16 +2,16 @@
 // Contiene anche piccoli componenti riusati dalle altre schermate del personale (messaggi, avvisi, date).
 package it.unical.geosentinel_mobile.staff.ui
 
-import it.unical.geosentinel_mobile.core.ui.SkyBadge
+import it.unical.geosentinel_mobile.core.ui.TonalPillButton
+import it.unical.geosentinel_mobile.core.ui.GroupCard
+import it.unical.geosentinel_mobile.hazard.ui.HazardStatusChip
 import it.unical.geosentinel_mobile.core.ui.FadingColumn
 import it.unical.geosentinel_mobile.core.ui.headerScroll
 import it.unical.geosentinel_mobile.core.ui.SkyBarState
 import it.unical.geosentinel_mobile.core.ui.SkyTopBar
-import it.unical.geosentinel_mobile.core.ui.GlassHost
+import it.unical.geosentinel_mobile.core.ui.OverlayPage
 import it.unical.geosentinel_mobile.core.ui.PageMaxWidth
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +27,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -64,7 +60,7 @@ import geosentinel_mobile.shared.generated.resources.staff_queue_verify
 import geosentinel_mobile.shared.generated.resources.trail_retry
 import it.unical.geosentinel_mobile.api.model.HazardResponse
 import it.unical.geosentinel_mobile.api.model.UpdateHazardStatusRequest
-import it.unical.geosentinel_mobile.core.location.decimals5
+import it.unical.geosentinel_mobile.core.ui.coordinatesLabel
 import it.unical.geosentinel_mobile.core.ui.PageHeader
 import it.unical.geosentinel_mobile.core.ui.pageBottomInset
 import it.unical.geosentinel_mobile.core.ui.PrimaryPillButton
@@ -83,8 +79,6 @@ import kotlin.time.Instant
 import it.unical.geosentinel_mobile.core.ui.AppIcons
 import androidx.compose.foundation.lazy.rememberLazyListState
 
-/** Forma delle card delle schermate del personale. */
-internal val CardShape = RoundedCornerShape(24.dp)
 
 /**
  * Coda delle segnalazioni per il gestore. Con [trailId] mostra quelle di un sentiero, come schermata aperta sopra le
@@ -112,7 +106,7 @@ fun HazardQueueScreen(
     val listState = rememberLazyListState()
     val title = stringResource(if (trailId == null) Res.string.staff_pending_title else Res.string.staff_queue_title)
     val skyState = remember { SkyBarState() }
-    GlassHost(Modifier.fillMaxSize(), overlay = { SkyTopBar(title, skyState, listState::headerScroll, onBack) }) {
+    OverlayPage(Modifier.fillMaxSize(), overlay = { SkyTopBar(title, skyState, listState::headerScroll, onBack) }) {
         FadingColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -178,16 +172,8 @@ private fun QueueRow(
     showPlace: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .widthIn(max = PageMaxWidth)
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .clip(CardShape)
-            .background(colors.surfaceContainerLowest)
-            .border(1.dp, colors.outlineVariant, CardShape)
-            .padding(16.dp),
-    ) {
+    GroupCard(Modifier.widthIn(max = PageMaxWidth).padding(horizontal = 20.dp)) {
+    Column(Modifier.padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Icona decorativa: tipo e gravità sono scritti accanto.
             Icon(AppIcons.Alert, contentDescription = null, tint = hazard.severity.color(), modifier = Modifier.size(24.dp))
@@ -198,7 +184,7 @@ private fun QueueRow(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
-            StatusChip(hazard.status)
+            HazardStatusChip(hazard.status)
         }
         Text(
             stringResource(hazard.severity.label()) + " · " + remember(hazard.createdAt) { formatDate(hazard.createdAt) },
@@ -225,7 +211,7 @@ private fun QueueRow(
                 // Segnalazione fatta dalla mappa, senza sentiero: si mostrano le coordinate con 5 decimali (circa un
                 // metro di precisione) per ritrovarla.
                 Text(
-                    stringResource(Res.string.staff_queue_off_trail, hazard.location.lat.decimals5(), hazard.location.lon.decimals5()),
+                    stringResource(Res.string.staff_queue_off_trail, coordinatesLabel(hazard.location.lat, hazard.location.lon)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -242,14 +228,13 @@ private fun QueueRow(
                     enabled = enabled,
                     loading = busy,
                 )
-                OutlinedButton(
+                TonalPillButton(
+                    stringResource(Res.string.staff_queue_reject),
                     onClick = { onChange(UpdateHazardStatusRequest.Status.REJECTED) },
                     enabled = enabled,
                     // Alta come la capsula accanto (56 dp), così le due azioni si leggono come una coppia.
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                ) {
-                    Text(stringResource(Res.string.staff_queue_reject))
-                }
+                )
             }
         } else if (hazard.status == HazardResponse.Status.VERIFIED) {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
@@ -263,17 +248,7 @@ private fun QueueRow(
             }
         }
     }
-}
-
-/** Capsula con lo stato della segnalazione, sempre scritto a parole e in colore neutro: il rosso è riservato alle emergenze. */
-@Composable
-private fun StatusChip(status: HazardResponse.Status) {
-    Text(
-        stringResource(status.label()),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 12.dp, vertical = 4.dp),
-    )
+    }
 }
 
 /** Indicatore di caricamento centrato. */
@@ -310,8 +285,6 @@ internal fun Message(text: String, title: String? = null, isError: Boolean = fal
         modifier = Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 32.dp),
     ) {
         if (title != null) {
-            SkyBadge()
-            Spacer(Modifier.height(24.dp))
             Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
         }

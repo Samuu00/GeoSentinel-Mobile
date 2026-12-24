@@ -4,6 +4,28 @@
 // tratteggiato, così si riconosce senza distinguere i colori.
 package it.unical.geosentinel_mobile.trail.ui
 
+import it.unical.geosentinel_mobile.core.ui.theme.isDarkTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.addPathNodes
+import org.maplibre.compose.expressions.value.IconTextFit
+import org.maplibre.compose.expressions.value.IconRotationAlignment
+import org.maplibre.compose.expressions.value.TextRotationAlignment
+import org.maplibre.compose.util.ImageStretch
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.CornerRadius
+import it.unical.geosentinel_mobile.core.ui.theme.MapMarkerFillDark
+import it.unical.geosentinel_mobile.core.ui.theme.MapMarkerFillLight
+import org.maplibre.compose.expressions.value.SymbolPlacement
+import it.unical.geosentinel_mobile.core.ui.theme.TrailOpenBright
+import it.unical.geosentinel_mobile.core.ui.theme.TrailWarningBright
+import it.unical.geosentinel_mobile.core.ui.theme.TrailClosedBright
+import it.unical.geosentinel_mobile.core.ui.theme.MapMutedDark
+import it.unical.geosentinel_mobile.core.ui.theme.MapMutedLight
 import org.maplibre.spatialk.units.DMS
 import kotlin.math.abs
 import androidx.compose.runtime.getValue
@@ -12,20 +34,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import org.maplibre.spatialk.units.Bearing
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -106,18 +120,43 @@ private const val IdProperty = "id"
 /**
  * Disegna le linee dei sentieri sulla mappa, con una sorgente GeoJSON per ogni stato: in MapLibre il tratteggio non può
  * dipendere da una proprietà dell'elemento, quindi i sentieri chiusi devono stare in un livello a parte. Le linee sono
- * discrete (sottili e senza bordo chiaro), così un percorso evidenziato risalta sopra di loro. [unknownColor] è il
- * colore per uno stato sconosciuto; il tocco su una linea chiama [onTrailClick] con l'id del sentiero.
+ * discrete (sottili e senza bordo chiaro), così un percorso evidenziato risalta sopra di loro; da vicino hanno il nome
+ * in una targhetta. Il tocco su una linea chiama [onTrailClick] con l'id del sentiero.
  */
 @Composable
 @MaplibreComposable
-fun TrailLines(trails: List<TrailSummaryResponse>, unknownColor: Color, onTrailClick: (String) -> Unit) {
+fun TrailLines(trails: List<TrailSummaryResponse>, mapIsDark: Boolean, onTrailClick: (String) -> Unit) {
     val byState = remember(trails) { trails.groupBy { TrailState.of(it.status.value) } }
     val onClick = remember(onTrailClick) { idClickHandler(onTrailClick) }
+    val dark = isDarkTheme()
+    val plate = remember(dark) { PlatePainter(dark, corner = 8.dp) }
     TrailState.entries.forEach { state ->
         val features = remember(byState, state) { byState[state].orEmpty().mapNotNull { it.toFeature() } }
         val source = rememberGeoJsonSource(GeoJsonData.Features(FeatureCollection(features)))
-        PathLayers("sentieri-${state.name.lowercase()}", source, state.lineColor(unknownColor), casing = null, state == TrailState.CLOSED, onClick, TrailMapViewModel.MinTrailZoom, width = QuietLineWidth)
+        val id = "sentieri-${state.name.lowercase()}"
+        val color = state.lineColor(mapIsDark)
+        PathLayers(id, source, color, casing = null, state == TrailState.CLOSED, onClick, TrailMapViewModel.MinTrailZoom, width = QuietLineWidth)
+        SymbolLayer(
+            id = "$id-nome",
+            source = source,
+            minZoom = TrailNameZoom.toFloat(),
+            placement = const(SymbolPlacement.Line),
+            spacing = const(360.dp),
+            // Il nome sta dritto in una targhetta sulla linea: seguendo le curve di un sentiero le lettere si accavallano.
+            iconImage = image(plate, DpSize(40.dp, 24.dp), stretch = ImageStretch.capInsets(left = 9.dp, top = 4.dp, right = 9.dp, bottom = 5.dp)),
+            iconTextFit = const(IconTextFit.Both),
+            iconRotationAlignment = const(IconRotationAlignment.Viewport),
+            iconOpacity = fadeInFrom(TrailNameZoom),
+            textField = format(span(feature[NameProperty].asString())),
+            textFont = MapFont,
+            textSize = const(11.sp),
+            textColor = const(state.lineColor(dark)),
+            textMaxWidth = const(16.em),
+            textRotationAlignment = const(TextRotationAlignment.Viewport),
+            textMaxAngle = const(180f),
+            textOpacity = fadeInFrom(TrailNameZoom),
+            onClick = onClick,
+        )
     }
 }
 
@@ -127,29 +166,28 @@ fun TrailLines(trails: List<TrailSummaryResponse>, unknownColor: Color, onTrailC
  */
 @Composable
 @MaplibreComposable
-fun TrailPath(positions: List<Position>, state: TrailState, casing: Color, unknownColor: Color) {
+fun TrailPath(positions: List<Position>, state: TrailState, casing: Color, mapIsDark: Boolean) {
     if (positions.size < 2) return
     val source = rememberGeoJsonSource(GeoJsonData.Features(LineString(positions)))
-    PathLayers("percorso", source, state.lineColor(unknownColor), casing, state == TrailState.CLOSED, onClick = null)
+    PathLayers("percorso", source, state.lineColor(mapIsDark), casing, state == TrailState.CLOSED, onClick = null)
 }
 
 /**
  * Disegna il percorso dalla posizione dell'utente [from] a [destination], come nelle app di navigazione: linea spessa con
- * il bordo chiaro sopra i sentieri discreti della mappa e tratti fuori dai sentieri tratteggiati.
+ * il bordo sopra i sentieri discreti della mappa e tratti fuori dai sentieri tratteggiati.
  * [drawn] va da 0 a 1 ed è la parte di percorso già disegnata: si legge solo qui, così durante l'animazione non si
- * ricompone tutta la schermata. [color] è il colore `tertiary` del tema (il pino, usato per l'azione principale), non un
- * colore di stato.
+ * ricompone tutta la schermata. La linea è blu ([LocationBlue]) su ogni mappa: in verde si confonderebbe con i sentieri.
  */
 @Composable
 @MaplibreComposable
-fun AnimatedRoute(from: Position, path: List<Position>, destination: Position, drawn: () -> Float, color: Color, casing: Color) {
+fun AnimatedRoute(from: Position, path: List<Position>, destination: Position, drawn: () -> Float) {
     val progress = drawn()
     if (path.isNotEmpty()) {
         // Il tratto fino al primo sentiero si vede subito, quello fino all'arrivo quando la linea lo raggiunge.
         val done = progress >= 1f
-        RouteConnectors(remember(from, path, destination, done) { listOfNotNull(from to path.first(), (path.last() to destination).takeIf { done }) }, color)
+        RouteConnectors(remember(from, path, destination, done) { listOfNotNull(from to path.first(), (path.last() to destination).takeIf { done }) }, LocationBlue)
     }
-    RouteLine(path, color, casing, progress)
+    RouteLine(path, progress)
 }
 
 /**
@@ -158,11 +196,14 @@ fun AnimatedRoute(from: Position, path: List<Position>, destination: Position, d
  */
 @Composable
 @MaplibreComposable
-private fun RouteLine(positions: List<Position>, color: Color, casing: Color, progress: Float) {
+private fun RouteLine(positions: List<Position>, progress: Float) {
     if (positions.size < 2) return
     val data = remember(positions) { GeoJsonData.Features(LineString(positions)) }
     val source = rememberGeoJsonSource(data, RouteSourceOptions)
-    PathLayers("percorso-ab", source, color, casing, dashed = false, onClick = null, progress = progress)
+    PathLayers(
+        "percorso-ab", source, LocationBlue, RouteCasing, dashed = false, onClick = null,
+        width = RouteWidth, casingWidth = RouteCasingWidth, progress = progress,
+    )
 }
 
 /** Opzioni della sorgente del percorso: il gradiente lungo la linea richiede le metriche della linea. */
@@ -194,7 +235,7 @@ private fun RouteConnectors(segments: List<Pair<Position, Position>>, color: Col
 @MaplibreComposable
 fun RouteDestination(at: Position) {
     val source = rememberGeoJsonSource(GeoJsonData.Features(Point(at)))
-    val pin = rememberBadge(AppIcons.MapPin, TrailOpen)
+    val pin = rememberBadge(AppIcons.MapPin, LocationBlue, solid = true)
     SymbolLayer(
         id = "percorso-arrivo",
         source = source,
@@ -204,20 +245,27 @@ fun RouteDestination(at: Position) {
     )
 }
 
-/** Colore della linea di un sentiero in base allo stato; [unknown] per uno stato sconosciuto. */
-private fun TrailState.lineColor(unknown: Color): Color = when (this) {
-    TrailState.OPEN -> TrailOpen
-    TrailState.WARNING -> TrailWarning
-    TrailState.CLOSED -> TrailClosed
-    TrailState.UNKNOWN -> unknown
+/** Colore della linea di un sentiero in base allo stato, più acceso sulle mappe scure. */
+private fun TrailState.lineColor(mapIsDark: Boolean): Color = when (this) {
+    TrailState.OPEN -> if (mapIsDark) TrailOpenBright else TrailOpen
+    TrailState.WARNING -> if (mapIsDark) TrailWarningBright else TrailWarning
+    TrailState.CLOSED -> if (mapIsDark) TrailClosedBright else TrailClosed
+    TrailState.UNKNOWN -> if (mapIsDark) MapMutedDark else MapMutedLight
 }
+
+/** Zoom da cui compaiono i nomi dei sentieri. */
+private const val TrailNameZoom = 13.0
 
 /** Spessore delle linee in funzione dello zoom: sottili da lontano, così i sentieri vicini restano distinguibili. */
 private val LineWidth = interpolate(exponential(1.4f), zoom(), 7 to const(1.dp), 11 to const(2.dp), 14 to const(3.5.dp), 17 to const(5.dp))
 /** Spessore dei sentieri della mappa principale, più sottili del percorso evidenziato. */
-private val QuietLineWidth = interpolate(exponential(1.4f), zoom(), 9 to const(1.dp), 12 to const(1.5.dp), 14 to const(2.5.dp), 17 to const(3.5.dp))
+private val QuietLineWidth = interpolate(exponential(1.4f), zoom(), 9 to const(1.dp), 12 to const(2.dp), 14 to const(3.dp), 17 to const(4.dp))
 /** Spessore del bordo chiaro sotto la linea, sempre un po' più largo della linea per staccarla dalla mappa. */
 private val CasingWidth = interpolate(exponential(1.4f), zoom(), 7 to const(2.5.dp), 11 to const(3.5.dp), 14 to const(6.dp), 17 to const(8.dp))
+/** Spessore del percorso da A a B: circa il doppio dei sentieri, così si segue a colpo d'occhio. */
+private val RouteWidth = interpolate(exponential(1.4f), zoom(), 9 to const(4.dp), 12 to const(5.5.dp), 14 to const(7.dp), 17 to const(9.dp))
+/** Spessore del bordo sotto il percorso: sporge di circa un dp e mezzo per lato. */
+private val RouteCasingWidth = interpolate(exponential(1.4f), zoom(), 9 to const(6.5.dp), 12 to const(8.5.dp), 14 to const(10.dp), 17 to const(12.dp))
 
 /**
  * Espressione di opacità per una comparsa graduale: un livello con `minZoom = from` è invisibile sotto [from] e diventa
@@ -236,6 +284,7 @@ internal const val FadeZoom = 0.6
  * @param onClick gestore del tocco, oppure null se la linea non è toccabile.
  * @param minZoom soglia di zoom da cui il livello compare in dissolvenza; null per una linea sempre visibile.
  * @param width spessore in funzione dello zoom.
+ * @param casingWidth spessore del bordo in funzione dello zoom.
  * @param progress parte iniziale della linea da disegnare, da 0 a 1; sotto 1 la sorgente deve avere le metriche della linea.
  */
 @Composable
@@ -249,6 +298,7 @@ private fun PathLayers(
     onClick: FeaturesClickHandler?,
     minZoom: Double? = null,
     width: Expression<DpValue> = LineWidth,
+    casingWidth: Expression<DpValue> = CasingWidth,
     progress: Float = 1f,
 ) {
     // Senza soglia (come nel dettaglio del sentiero) la linea è sempre a piena opacità.
@@ -261,7 +311,7 @@ private fun PathLayers(
             minZoom = from,
             color = const(casing),
             gradient = drawnUpTo(progress, casing),
-            width = CasingWidth,
+            width = casingWidth,
             opacity = opacity,
             cap = const(LineCap.Round),
             join = const(LineJoin.Round),
@@ -286,14 +336,12 @@ private fun PathLayers(
 }
 
 /**
- * Disegna i POI sulla mappa nello stile delle categorie di Apple Maps: bollino pieno nel colore del tipo, simbolo
- * bianco, anello bianco e un'ombra leggera; da vicino compare il nome sotto. Il simbolo identifica il tipo anche senza
- * distinguere i colori. Il tocco chiama [onPoiClick] con l'id del POI. [label] e [halo] sono il colore del testo dei
- * nomi e del suo alone (scuro su chiaro di giorno, il contrario sulle mappe scure).
+ * Disegna i POI sulla mappa come placchette (vedi [rememberBadge]) con l'icona nel colore del tipo; da vicino compare il nome
+ * sotto. L'icona identifica il tipo anche senza distinguere i colori. Il tocco chiama [onPoiClick] con l'id del POI.
  */
 @Composable
 @MaplibreComposable
-fun PoiMarkers(pois: List<PoiResponse>, label: Color, halo: Color, onPoiClick: (String) -> Unit) {
+fun PoiMarkers(pois: List<PoiResponse>, mapIsDark: Boolean, onPoiClick: (String) -> Unit) {
     val features = remember(pois) {
         pois.map { poi ->
             Feature(
@@ -321,7 +369,7 @@ fun PoiMarkers(pois: List<PoiResponse>, label: Color, halo: Color, onPoiClick: (
             fallback = image(badges.getValue(PoiResponse.Type.unknown_default_open_api), PoiBadge),
         ),
         // Bollini più piccoli da lontano, a grandezza piena da vicino.
-        iconSize = interpolate(linear(), zoom(), from to const(0.7f), 14 to const(1f)),
+        iconSize = interpolate(linear(), zoom(), from to const(0.8f), 13 to const(1f)),
         iconOpacity = fadeInFrom(from),
         // Collisioni attive: un POI che coprirebbe un altro simbolo (o un rifugio, che ha la precedenza) si nasconde in
         // dissolvenza e ricompare avvicinandosi. Il nome è facoltativo: se non c'è spazio resta solo il bollino.
@@ -332,8 +380,8 @@ fun PoiMarkers(pois: List<PoiResponse>, label: Color, halo: Color, onPoiClick: (
         textField = format(span(feature[NameProperty].asString())),
         textFont = MapFont,
         textSize = const(11.sp),
-        textColor = const(label),
-        textHaloColor = const(halo),
+        textColor = const(mapLabelInk(mapIsDark)),
+        textHaloColor = const(mapLabelHalo(mapIsDark)),
         textHaloWidth = const(1.5.dp),
         textAnchor = const(SymbolAnchor.Top),
         textOffset = textOffset(0.em, 1.4.em),
@@ -365,40 +413,58 @@ internal fun mapLabelHalo(mapIsDark: Boolean): Color = if (mapIsDark) Color.Blac
 internal val MapFont = const(listOf("Noto Sans Regular"))
 
 /**
- * Crea un "bollino" da mappa nello stile di Apple Maps: cerchio pieno nel colore [fill] della categoria, anello bianco,
- * simbolo [icon] bianco e un'ombra morbida sotto, tutto in un'unica immagine (così l'intero bollino partecipa alle
- * collisioni). [glyphFraction] è la frazione del diametro occupata dal simbolo. È usato anche per i rifugi
- * (RefugeMapLayers).
+ * Segnaposto di un luogo: una placchetta piena con gli angoli tondi, scura
+ * nel tema scuro e chiara in quello chiaro, anche sul satellite, con dentro l'icona a tratto nel colore [tint] della categoria. Con [solid]
+ * la placchetta è piena nel colore e l'icona bianca: è per ciò che deve spiccare. È un'unica immagine, così il segnaposto
+ * intero partecipa alle collisioni.
  */
 @Composable
-internal fun rememberBadge(icon: ImageVector, fill: Color, glyphFraction: Float = 0.56f): Painter {
+internal fun rememberBadge(icon: ImageVector, tint: Color, solid: Boolean = false): Painter {
+    val dark = isDarkTheme()
     val glyph = rememberVectorPainter(icon)
-    return remember(glyph, fill, glyphFraction) { BadgePainter(glyph, fill, glyphFraction) }
+    return remember(glyph, tint, dark, solid) { BadgePainter(glyph, tint, dark, solid) }
 }
 
-/** Painter che disegna il bollino descritto in rememberBadge. */
-private class BadgePainter(private val glyph: Painter, private val fill: Color, private val glyphFraction: Float) : Painter() {
+/** Colore di una categoria come icona sopra un fondo scuro o chiaro: sul fondo scuro si schiarisce per restare leggibile. */
+internal fun markerInk(color: Color, dark: Boolean): Color = if (dark) lerp(color, Color.White, 0.5f) else color
+
+/** Fondo dei segnaposti e delle targhe: ombra leggera, rettangolo tondo pieno (o del colore [fill]) e bordo sottile. */
+internal fun DrawScope.drawMapPlate(dark: Boolean, corner: Float, fill: Color? = null) {
+    val edge = 1.dp.toPx()
+    val inner = Size(size.width - 2 * edge, size.height - 3 * edge)
+    val at = Offset(edge, edge)
+    drawRoundRect(Color.Black.copy(alpha = if (dark) 0.35f else 0.16f), Offset(edge, 2 * edge), inner, CornerRadius(corner))
+    val base = if (dark) MapMarkerFillDark else MapMarkerFillLight
+    drawRoundRect(fill ?: base, at, inner, CornerRadius(corner))
+    val line = if (dark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f)
+    drawRoundRect(line, at, inner, CornerRadius(corner), style = Stroke(edge))
+}
+
+/** Fondo delle targhe con un nome (rifugi e sentieri); si allarga con il testo. */
+internal class PlatePainter(private val dark: Boolean, private val corner: Dp) : Painter() {
+    override val intrinsicSize: Size get() = Size.Unspecified
+    override fun DrawScope.onDraw() = drawMapPlate(dark, corner.toPx())
+}
+
+/** Painter che disegna il segnaposto descritto in [rememberBadge]. */
+private class BadgePainter(private val glyph: Painter, private val tint: Color, private val dark: Boolean, private val solid: Boolean) : Painter() {
     override val intrinsicSize: Size get() = Size.Unspecified
 
-    /** Disegna ombra, anello bianco, cerchio colorato e simbolo bianco al centro. */
     override fun DrawScope.onDraw() {
-        val ring = 2.dp.toPx()
-        val shadow = 1.5.dp.toPx()
-        // Il cerchio è un po' più piccolo dell'immagine per lasciare spazio all'ombra, spostata leggermente in basso.
-        val radius = size.minDimension / 2 - shadow
-        val center = Offset(size.width / 2, size.height / 2 - shadow / 2)
-        drawCircle(Color.Black.copy(alpha = 0.22f), radius + shadow * 0.4f, center.copy(y = center.y + shadow))
-        drawCircle(Color.White, radius, center)
-        drawCircle(fill, radius - ring, center)
-        val glyphSize = radius * 2 * glyphFraction
-        translate(center.x - glyphSize / 2, center.y - glyphSize / 2) {
-            with(glyph) { draw(Size(glyphSize, glyphSize), colorFilter = ColorFilter.tint(Color.White)) }
+        val corner = size.minDimension * 0.32f
+        if (solid) drawMapPlate(dark = true, corner, fill = tint) else drawMapPlate(dark, corner)
+        val side = size.minDimension * 0.56f
+        translate((size.width - side) / 2, (size.height - 1.dp.toPx() - side) / 2) {
+            with(glyph) { draw(Size(side, side), colorFilter = ColorFilter.tint(if (solid) Color.White else markerInk(tint, dark))) }
         }
     }
 }
 
 /** Blu della posizione dell'utente, lo stesso di Apple Maps, riconoscibile come "sei qui". È un colore della mappa, non del tema. */
 internal val LocationBlue = Color(0xFF0A84FF)
+
+/** Bordo blu scuro del percorso: lo stacca sia dalla mappa chiara sia da quella scura. */
+private val RouteCasing = Color(0xFF0A3F8F)
 
 /**
  * Disegna la posizione dell'utente: pallino blu con l'anello bianco, cerchio della precisione e, come nelle app di
@@ -484,48 +550,36 @@ internal fun PoiResponse.Type.markerColor(): Color = when (this) {
 
 /** Simbolo di un tipo di POI, uguale sulla mappa e nella lista del dettaglio. */
 fun PoiResponse.Type.icon(): ImageVector = when (this) {
-    PoiResponse.Type.SHELTER -> Icons.Filled.Home
-    PoiResponse.Type.WATER_SOURCE -> WaterDrop
-    PoiResponse.Type.VIEWPOINT -> Peak
+    PoiResponse.Type.SHELTER -> SolidIcons.Tent
+    PoiResponse.Type.WATER_SOURCE -> SolidIcons.Drop
+    PoiResponse.Type.VIEWPOINT -> SolidIcons.Peak
     PoiResponse.Type.DANGER_ZONE -> Icons.Filled.Warning
     PoiResponse.Type.EQUIPMENT_POINT -> Icons.Filled.Build
     PoiResponse.Type.INFORMATION -> Icons.Filled.Info
     PoiResponse.Type.unknown_default_open_api -> Icons.Filled.Place
 }
 
-/** Icona del punto panoramico: due cime. Disegnata a mano perché material-icons-core non ha né montagne né binocolo. */
-private val Peak: ImageVector by lazy {
-    ImageVector.Builder("Peak", 24.dp, 24.dp, 24f, 24f).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(2f, 19.5f)
-            lineTo(9f, 7f)
-            lineTo(12.6f, 13.4f)
-            lineTo(15f, 10f)
-            lineTo(22f, 19.5f)
-            close()
-        }
-    }.build()
-}
+/** Icone piene dei posti che material-icons-core non ha. Sulla mappa si usano quelle piene, che si leggono anche piccole. */
+private object SolidIcons {
+    /** Bivacco: una tenda con l'ingresso aperto. */
+    val Tent by lazy { solid("tent", "M12 3 22 20.5h-6.6L12 13.6 8.6 20.5H2z") }
+    val Drop by lazy { solid("drop", "M12 2.5S5.5 9.8 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.8 12 2.5 12 2.5z") }
+    val Peak by lazy { solid("peak", "M2 19.5 9 7l3.6 6.4L15 10l7 9.5z") }
 
-/** Icona a goccia per le sorgenti d'acqua, disegnata a mano perché material-icons-core non la include. */
-private val WaterDrop: ImageVector by lazy {
-    ImageVector.Builder("WaterDrop", 24.dp, 24.dp, 24f, 24f).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(12f, 2.5f)
-            curveTo(12f, 2.5f, 5.5f, 9.8f, 5.5f, 14.5f)
-            curveTo(5.5f, 18.1f, 8.4f, 21f, 12f, 21f)
-            curveTo(15.6f, 21f, 18.5f, 18.1f, 18.5f, 14.5f)
-            curveTo(18.5f, 9.8f, 12f, 2.5f, 12f, 2.5f)
-            close()
-        }
-    }.build()
+    private fun solid(name: String, data: String) =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes(data), fill = SolidColor(Color.Black)).build()
 }
 
 /** Converte un sentiero in feature GeoJSON con il suo id; null se il percorso ha meno di due punti. */
 private fun TrailSummaryResponse.toFeature(): Feature<LineString, JsonObject>? {
     val positions = path.toPositions()
     if (positions.size < 2) return null
-    return Feature(geometry = LineString(positions), properties = buildJsonObject { put(IdProperty, id) })
+    return Feature(geometry = LineString(positions), properties = buildJsonObject {
+        put(IdProperty, id)
+        // Come sui cartelli: "Sentiero 404" se c'è il numero, altrimenti il nome intero.
+        val (number, title) = splitTrailName(name)
+        put(NameProperty, if (number != null) "Sentiero $number" else title)
+    })
 }
 
 /**

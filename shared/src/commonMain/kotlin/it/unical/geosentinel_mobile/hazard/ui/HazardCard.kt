@@ -1,7 +1,8 @@
 // Card che compare sopra la mappa quando l'utente tocca il simbolo di un pericolo.
 package it.unical.geosentinel_mobile.hazard.ui
 
-import it.unical.geosentinel_mobile.core.ui.GlassSurface
+import it.unical.geosentinel_mobile.core.ui.FloatingSurface
+import it.unical.geosentinel_mobile.core.ui.CloseButton
 import it.unical.geosentinel_mobile.core.ui.MapCardShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,7 +44,7 @@ import it.unical.geosentinel_mobile.core.ui.AppIcons
  */
 @Composable
 fun HazardCard(hazard: HazardResponse, onOpenTrail: (() -> Unit)?, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    GlassSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
+    FloatingSurface(modifier.widthIn(max = 420.dp).semantics { liveRegion = LiveRegionMode.Polite }, shape = MapCardShape) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             // Icona decorativa (contentDescription null): tipo e gravità sono già scritti accanto.
             Icon(
@@ -79,9 +79,7 @@ fun HazardCard(hazard: HazardResponse, onOpenTrail: (() -> Unit)?, onClose: () -
                     }
                 }
             }
-            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                Icon(AppIcons.Close, contentDescription = stringResource(Res.string.poi_close))
-            }
+            CloseButton(stringResource(Res.string.poi_close), onClose)
         }
     }
 }

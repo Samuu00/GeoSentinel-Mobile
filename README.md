@@ -35,12 +35,12 @@ Un solo codice Kotlin per Android e iOS.
     <th nowrap>8 · Gestione</th>
   </tr>
   <tr>
-    <td><img src="docs/images/mappa.webp" width="270" alt="Mappa della Sila con sentieri, rifugi, cime e il pannello di vetro Vicino a te"></td>
-    <td><img src="docs/images/percorso.webp" width="270" alt="Percorso a piedi di 15,1 km tracciato sulla mappa fino a un sentiero"></td>
+    <td><img src="docs/images/mappa.webp" width="270" alt="Mappa della Sila con sentieri, rifugi, cime e il pannello Vicino a te"></td>
+    <td><img src="docs/images/percorso.webp" width="270" alt="Percorso a piedi di 6,9 km tracciato sulla mappa fino a un sentiero"></td>
     <td><img src="docs/images/sentiero.webp" width="270" alt="Dettaglio di un sentiero con lunghezza, dislivello, tempo e rischio meteo"></td>
     <td><img src="docs/images/rifugio.webp" width="270" alt="Pagina di un rifugio con foto, prezzo e posti liberi per notte"></td>
     <td><img src="docs/images/skipass.webp" width="270" alt="Pagina di un impianto sciistico con stato, piste, prezzo e giorni prenotabili"></td>
-    <td><img src="docs/images/funghi.webp" width="270" alt="Risultato del riconoscimento di un ovolo malefico con gli avvisi sulle specie mortali e tossiche"></td>
+    <td><img src="docs/images/funghi.webp" width="270" alt="Risultato del riconoscimento di un ovolo malefico con l'avviso di specie tossica"></td>
     <td><img src="docs/images/sos.webp" width="270" alt="Schermata SOS con il pulsante da tenere premuto e la chiamata al 112"></td>
     <td><img src="docs/images/gestione.webp" width="270" alt="Sezione riservata ai gestori per cambiare lo stato di un sentiero"></td>
   </tr>
@@ -186,7 +186,7 @@ Progetto di tesi triennale, Università della Calabria.
 - Sentieri, punti e rifugi: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
 - Meteo: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Foto nella schermata del rifugio, illustrativa e ritagliata:
-  [Rifugio Le terrazze](https://commons.wikimedia.org/wiki/File:Rifugio_Le_terrazze.jpg) di Anonimo camminatore,
+  [Rifugio Coppo dell'Orso](https://commons.wikimedia.org/wiki/File:Serra_Lunga_(AQ)_Rifugio_Coppo_dell_orso_04.jpg) di Piecon,
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Foto del fungo: `joseramon11` su [iNaturalist](https://www.inaturalist.org/observations/417643867) (CC0).
 - Icone dell'interfaccia: [Lucide](https://lucide.dev) (ISC).

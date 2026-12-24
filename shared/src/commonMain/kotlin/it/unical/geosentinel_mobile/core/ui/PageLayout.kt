@@ -4,13 +4,17 @@
 // scorre sotto la barra di navigazione in basso, che galleggia sopra la pagina come un'isola.
 package it.unical.geosentinel_mobile.core.ui
 
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Stable
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -106,6 +109,8 @@ internal fun pageBottomInset(): Dp = LocalBottomBarInset.current
  * adatto al cielo.
  *
  * @param hasBack vero se la pagina ha il pulsante Indietro in alto, che richiede spazio sopra il titolo.
+ * @param overlap vero se la prima card della pagina si appoggia sulle creste ([ridgeOverlap]) al posto del foglio.
+ * @param outdoor vero se mostrare luce e meteo: solo dove si decide di uscire (rifugi, impianti, allerte).
  */
 @Composable
 internal fun PageHeader(
@@ -114,6 +119,8 @@ internal fun PageHeader(
     trailing: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
     hasBack: Boolean = false,
+    overlap: Boolean = false,
+    outdoor: Boolean = false,
     skyState: SkyBarState,
 ) {
     SkyHeader(
@@ -122,9 +129,21 @@ internal fun PageHeader(
         trailing = trailing,
         below = below,
         topBar = hasBack,
+        overlap = overlap,
+        outdoor = outdoor,
         modifier = Modifier.onSizeChanged { skyState.height = it.height },
         onSkySize = { skyState.sky = it },
     )
+}
+
+/** Di quanto la prima card sale sopra le creste, nelle pagine con [PageHeader] e `overlap`. */
+internal val RidgeOverlap = 36.dp
+
+/** Fa salire l'elemento di [RidgeOverlap] sopra le creste, senza lasciare un vuoto sotto. */
+internal fun Modifier.ridgeOverlap(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val up = RidgeOverlap.roundToPx()
+    layout(placeable.width, (placeable.height - up).coerceAtLeast(0)) { placeable.place(0, -up) }
 }
 
 /** Misure della testata con il cielo, con cui [SkyTopBar] capisce cosa le sta passando sotto. */
@@ -188,22 +207,77 @@ internal fun Modifier.cardShadow(shape: Shape = MaterialTheme.shapes.medium): Mo
     return shadow(3.dp, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
+/** Il bordo sottile di tutte le superfici piene: una linea di un solo tono. */
+@Composable
+internal fun hairline(): BorderStroke = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+
+/** Aspetto delle card: colore pieno, bordo sottile e, solo nel tema chiaro, un'ombra appena accennata. */
+@Composable
+internal fun Modifier.panel(shape: Shape = MaterialTheme.shapes.medium): Modifier =
+    cardShadow(shape).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLowest).border(hairline(), shape)
+
+/** Superficie piena che galleggia sopra il contenuto (Indietro, card sopra la mappa, barra in basso fuori dalla mappa). */
+@Composable
+internal fun FloatingSurface(modifier: Modifier = Modifier, shape: Shape = CircleShape, elevation: Dp = 12.dp, border: BorderStroke? = hairline(), content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier.islandShadow(shape, elevation), shape = shape, color = colors.surfaceContainerHigh, contentColor = colors.onSurface, border = border, content = content)
+}
+
+/** Pagina con comandi fissi ([overlay]: barra in alto, Indietro) sopra il contenuto che scorre. */
+@Composable
+internal fun OverlayPage(modifier: Modifier = Modifier, overlay: @Composable BoxScope.() -> Unit, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier.background(MaterialTheme.colorScheme.background)) {
+        Box(Modifier.matchParentSize(), content = content)
+        overlay()
+    }
+}
+
+/**
+ * Bordo di scorrimento: la fascia in cui il contenuto svanisce prima di arrivare sotto una barra. Si applica a uno Spacer
+ * grande quanto la fascia.
+ *
+ * @param top vero in cima alla pagina (svanisce verso il basso), falso in fondo.
+ * @param tint il colore verso cui il contenuto svanisce.
+ * @param strength opacità della fascia, da 0 a 1; letta solo durante il disegno.
+ */
+@Composable
+internal fun Modifier.scrollEdge(top: Boolean, tint: Color = MaterialTheme.colorScheme.background, strength: () -> Float = { 1f }): Modifier = drawBehind {
+    val clear = tint.copy(alpha = 0f)
+    val brush = if (top) Brush.verticalGradient(0f to tint, 0.7f to tint, 1f to clear) else Brush.verticalGradient(0f to clear, 0.38f to tint, 1f to tint)
+    drawRect(brush, alpha = strength())
+}
+
 /** Card che raccoglie un gruppo di righe separate da linee sottili, così l'occhio le legge come un insieme. */
 @Composable
 internal fun GroupCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shape = MaterialTheme.shapes.medium
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        modifier = modifier.fillMaxWidth().cardShadow(shape),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.fillMaxWidth().panel(shape),
     ) {
         Column { content() }
     }
 }
 
+/** La X che chiude una card sopra la mappa: un tondo da 30 dp dentro un'area toccabile da 48 dp. */
+@Composable
+internal fun CloseButton(label: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(30.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Close, contentDescription = label, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
 /** Linea sottile tra due righe di un gruppo, rientrata di [indent] per allinearsi al testo (dopo l'eventuale icona). */
 @Composable
-internal fun GroupDivider(indent: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = indent), color = MaterialTheme.colorScheme.outlineVariant)
+internal fun GroupDivider(indent: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = indent, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 /** Rientro della linea dopo una riga con l'icona: 16 dp di margine, 24 dp di icona e 16 dp di spazio. */
 internal val GroupIconIndent = 56.dp
@@ -251,12 +325,12 @@ internal fun GroupRow(
             .fillMaxWidth()
             .heightIn(min = 60.dp)
             .clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = if (chevron) 10.dp else 16.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = if (chevron) 12.dp else 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             // Senza tessera colorata: tutte uguali, non distinguerebbero una riga dall'altra.
-            Icon(icon, contentDescription = null, tint = if (action) color else colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = null, tint = if (action) color else colors.primary, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -280,7 +354,7 @@ internal fun GroupRow(
 }
 
 // Raggio degli angoli dei gruppi, uguale a quello delle card (shapes.medium).
-private val GroupRadius = 24.dp
+private val GroupRadius = 20.dp
 
 /**
  * Fa apparire una riga di una LazyColumn come parte di una card di gruppo. Serve per le liste paginate (allerte,
@@ -289,14 +363,22 @@ private val GroupRadius = 24.dp
  */
 @Composable
 internal fun Modifier.groupedItem(first: Boolean, last: Boolean): Modifier {
-    val fill = MaterialTheme.colorScheme.surfaceContainerLowest
     val shape = RoundedCornerShape(
         topStart = if (first) GroupRadius else 0.dp,
         topEnd = if (first) GroupRadius else 0.dp,
         bottomStart = if (last) GroupRadius else 0.dp,
         bottomEnd = if (last) GroupRadius else 0.dp,
     )
-    return this.clip(shape).background(fill)
+    val rim = MaterialTheme.colorScheme.outlineVariant
+    return this.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLowest).drawWithContent {
+        drawContent()
+        // Il bordo è quello di una card intera, che esce dalla riga dove il gruppo continua: lì resta tagliato.
+        val radius = GroupRadius.toPx()
+        val line = 1.dp.toPx()
+        val top = if (first) line / 2 else -radius * 2
+        val bottom = if (last) size.height - line / 2 else size.height + radius * 2
+        drawRoundRect(rim, Offset(line / 2, top), Size(size.width - line, bottom - top), CornerRadius(radius), style = Stroke(line))
+    }
 }
 
 /**
@@ -305,7 +387,7 @@ internal fun Modifier.groupedItem(first: Boolean, last: Boolean): Modifier {
  */
 @Composable
 internal fun Modifier.islandShadow(shape: Shape, elevation: Dp = 12.dp): Modifier {
-    val tint = Color(0xFF06140E).copy(alpha = if (isDarkTheme()) 0.5f else 0.18f)
+    val tint = Color.Black.copy(alpha = if (isDarkTheme()) 0.5f else 0.18f)
     return shadow(elevation, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
@@ -336,6 +418,7 @@ internal fun LargeTitlePage(
     onBack: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
+    outdoor: Boolean = false,
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
@@ -349,12 +432,12 @@ internal fun LargeTitlePage(
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "large-title") {
-                PageHeader(title = title, intro = subtitle, below = below, hasBack = onBack != null || actions != null, skyState = skyState)
+                PageHeader(title = title, intro = subtitle, below = below, hasBack = onBack != null || actions != null, outdoor = outdoor, skyState = skyState)
             }
             content()
         }
     }
-    GlassHost(
+    OverlayPage(
         modifier.fillMaxSize(),
         overlay = { SkyTopBar(title, skyState, listState::headerScroll, onBack, actions) },
     ) {
@@ -370,7 +453,7 @@ internal fun LargeTitlePage(
 
 /**
  * La barra in cima alla pagina: trasparente a pagina ferma; con [collapsed] compare il titolo piccolo e il contenuto che
- * scorre sotto si sfoca e svanisce, senza un fondo pieno né una linea. Il passaggio avviene in dissolvenza.
+ * scorre sotto svanisce, senza un fondo pieno né una linea. Il passaggio avviene in dissolvenza.
  *
  * @param overSky i colori del cielo finché la barra ci sta sopra; null per usare quelli del tema.
  */
@@ -430,7 +513,7 @@ internal fun CappedTextScale(max: Float, content: @Composable () -> Unit) {
 
 /**
  * Selettore tra due o tre viste della stessa pagina (per esempio Esplora | Prenotazioni, Segnalazioni | Ticket): un
- * binario in rilievo su cui la voce scelta è evidenziata da una card bianca che si sposta con un'animazione a molla.
+ * binario su cui la voce scelta è una capsula verde che si sposta.
  * Le voci sono annunciate come schede.
  *
  * @param badges per ogni indice di voce, la descrizione letta dai lettori di schermo di un pallino mostrato accanto
@@ -446,31 +529,24 @@ internal fun SegmentedControl(
 ) {
     CappedTextScale(1.3f) {
     val colors = MaterialTheme.colorScheme
-    // Bianco di giorno; di notte un tono appena più chiaro del binario.
-    val thumbColor = colors.surfaceContainerHigh
-    val dark = isDarkTheme()
-    val position by animateFloatAsState(selected.toFloat(), spring(stiffness = Spring.StiffnessMediumLow))
+    val thumbColor = colors.primaryContainer
+    val position by animateFloatAsState(selected.toFloat(), tween(TabMillis, easing = Decelerate))
     Row(
         modifier
             .fillMaxWidth()
-            .clip(CircleShape)
-            .background(colors.surfaceContainerHighest)
+            .panel(CircleShape)
             .padding(4.dp)
             .drawBehind {
                 val width = size.width / options.size
                 val corner = CornerRadius(size.height / 2)
                 val topLeft = Offset(width * position, 0f)
-                if (!dark) {
-                    // Un'ombra appena accennata sotto la voce selezionata, solo nel tema chiaro.
-                    drawRoundRect(Color.Black.copy(alpha = 0.06f), topLeft + Offset(0f, 2.dp.toPx()), Size(width, size.height), corner)
-                }
                 drawRoundRect(thumbColor, topLeft, Size(width, size.height), corner)
             }
             .selectableGroup(),
     ) {
         options.forEachIndexed { index, label ->
             val isSelected = index == selected
-            val labelColor by animateColorAsState(if (isSelected) colors.onSurface else colors.onSurfaceVariant)
+            val labelColor by animateColorAsState(if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant)
             val badge = badges[index]
             Row(
                 horizontalArrangement = Arrangement.Center,
@@ -500,21 +576,18 @@ internal fun SegmentedControl(
 }
 
 /**
- * Barra fissa in fondo ai dettagli e ai form, con l'azione principale nella zona raggiungibile dal pollice. Non
- * ha un fondo proprio: il contenuto che scorre sotto si sfoca e svanisce ([scrollEdge]).
+ * Barra fissa in fondo ai form, con l'azione principale nella zona raggiungibile dal pollice. Sta sotto il contenuto, che
+ * svanisce in una sfumatura appena sopra il suo bordo.
  */
 @Composable
 internal fun StickyActionBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    // Nei form la barra sta sotto il contenuto e non sopra: lì basta una sfumatura che esce verso l'alto.
-    val floating = LocalGlassBackdrop.current != null
     val bg = MaterialTheme.colorScheme.background
-    val fade = if (floating) Modifier else Modifier.drawBehind {
+    val fade = Modifier.drawBehind {
         val height = 24.dp.toPx()
         drawRect(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg), startY = -height, endY = 0f), Offset(0f, -height), Size(size.width, height))
     }
     Box(modifier.fillMaxWidth().then(fade)) {
-        if (floating) Spacer(Modifier.matchParentSize().scrollEdge(top = false))
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (floating) 32.dp else 8.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth(), content = content)
         }
     }
@@ -545,18 +618,6 @@ internal fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing
     }
 }
 
-/** Azione secondaria sotto il titolo della pagina, mostrata come link (per esempio "Nuova squadra di soccorso"). */
-@Composable
-internal fun HeaderLink(text: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 0.dp),
-        modifier = Modifier.heightIn(min = 48.dp),
-    ) {
-        Text(text, fontWeight = FontWeight.SemiBold)
-    }
-}
-
 /** Un dato in evidenza, come "Quota 1 760 m": etichetta, valore e unità di misura facoltativa. */
 internal data class Stat(val label: String, val value: String, val unit: String? = null)
 
@@ -576,8 +637,9 @@ internal fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
     // Con un solo dato la card è larga quanto il contenuto, invece di diventare una fascia quasi vuota.
     Surface(
         shape = shape,
-        color = colors.surfaceContainerLowest,
-        modifier = modifier.then(if (single) Modifier else Modifier.fillMaxWidth()).cardShadow(shape),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.then(if (single) Modifier else Modifier.fillMaxWidth()).panel(shape),
     ) {
         Row(Modifier.padding(vertical = 16.dp)) {
             stats.forEachIndexed { index, stat ->
@@ -612,7 +674,7 @@ internal fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
 private fun StatRows(stats: List<Stat>, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
-    Surface(shape = shape, color = colors.surfaceContainerLowest, modifier = modifier.fillMaxWidth().cardShadow(shape)) {
+    Surface(shape = shape, color = Color.Transparent, contentColor = colors.onSurface, modifier = modifier.fillMaxWidth().panel(shape)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             stats.forEach { stat ->
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
@@ -626,20 +688,37 @@ private fun StatRows(stats: List<Stat>, modifier: Modifier) {
 }
 
 /**
- * Capsula di stato (Aperto, Attenzione, Chiuso, Confermata): icona facoltativa e testo nel colore [color], su un
- * fondo tenue dello stesso colore oppure su [container] se indicato.
+ * Etichetta di stato, squadrata perché non si tocca (Aperto, Attenzione, Chiuso, Confermata): testo nel colore [color], preceduto da [icon] o, senza icona,
+ * da un pallino, su un fondo tenue dello stesso colore oppure su [container] se indicato.
  */
 @Composable
 internal fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, container: Color? = null) {
     Surface(
         color = container ?: color.copy(alpha = if (isDarkTheme()) 0.18f else 0.12f),
         contentColor = color,
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.extraSmall,
         modifier = modifier,
     ) {
-        Row(Modifier.heightIn(min = 30.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 28.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            } else {
+                Box(Modifier.size(8.dp).background(color, CircleShape))
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** Etichetta neutra per un dato breve (quota, posti, un servizio): l'icona è decorativa, il testo dice tutto. */
+@Composable
+internal fun InfoChip(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.surfaceContainerHighest, contentColor = colors.onSurface, shape = MaterialTheme.shapes.extraSmall, modifier = modifier) {
+        Row(Modifier.heightIn(min = 28.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
             }
             Text(text, style = MaterialTheme.typography.labelMedium)
@@ -648,7 +727,7 @@ internal fun StatusChip(text: String, color: Color, modifier: Modifier = Modifie
 }
 
 /**
- * Card toccabile delle liste: bianca, angoli da 24 dp e ombra morbida.
+ * Card toccabile delle liste, con lo stesso aspetto di [GroupCard].
  *
  * @param onClickLabel descrizione dell'azione per i lettori di schermo.
  */
@@ -662,10 +741,10 @@ internal fun TapCard(
     val shape = MaterialTheme.shapes.medium
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .cardShadow(shape)
-            .clip(shape)
+            .panel(shape)
             .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
     ) {
         Column(content = content)
@@ -673,14 +752,14 @@ internal fun TapCard(
 }
 
 /**
- * Formatta una posizione come "39,3121 N · 16,4211 E": quattro decimali (circa 10 metri di precisione), virgola
+ * Formatta una posizione come "39,31214 N · 16,42108 E": cinque decimali (circa un metro), virgola
  * decimale ed emisfero indicato con N/S ed E/O, come la leggono i soccorritori.
  */
 internal fun coordinatesLabel(lat: Double, lon: Double): String {
-    /** Valore assoluto con quattro decimali e la virgola come separatore. */
-    fun Double.four(): String {
-        val scaled = kotlin.math.round(kotlin.math.abs(this) * 10_000).toLong()
-        return "${scaled / 10_000},${(scaled % 10_000).toString().padStart(4, '0')}"
+    /** Valore assoluto con cinque decimali e la virgola come separatore. */
+    fun Double.five(): String {
+        val scaled = kotlin.math.round(kotlin.math.abs(this) * 100_000).toLong()
+        return "${scaled / 100_000},${(scaled % 100_000).toString().padStart(5, '0')}"
     }
-    return "${lat.four()} ${if (lat >= 0) "N" else "S"} · ${lon.four()} ${if (lon >= 0) "E" else "O"}"
+    return "${lat.five()} ${if (lat >= 0) "N" else "S"} · ${lon.five()} ${if (lon >= 0) "E" else "O"}"
 }

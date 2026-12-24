@@ -3,6 +3,7 @@
 // form con lo scheletro comune; i passi con dati segreti bloccano gli screenshot.
 package it.unical.geosentinel_mobile.profile.ui
 
+import it.unical.geosentinel_mobile.core.ui.TonalPillButton
 import it.unical.geosentinel_mobile.core.ui.Fading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -223,10 +223,11 @@ private fun SetupKey(state: MfaUiState, onOpenFailed: (UiMessage) -> Unit) {
     val scope = rememberCoroutineScope()
     val secret = state.secret ?: return
     state.otpauthUri?.let { uri ->
-        OutlinedButton(
+        TonalPillButton(
+            stringResource(Res.string.mfa_setup_open_app),
             onClick = { runCatching { uriHandler.openUri(uri) }.onFailure { onOpenFailed(UiMessage(Res.string.error_mfa_no_app)) } },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) { Text(stringResource(Res.string.mfa_setup_open_app), fontWeight = FontWeight.SemiBold) }
+        )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(Res.string.mfa_setup_key), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
